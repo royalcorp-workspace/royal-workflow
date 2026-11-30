@@ -32,18 +32,51 @@ def forms_workflows(request):
     sidebar_categories = []
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:
-        if user.is_superuser or user.is_staff:
+        if user.is_superuser:
             user_is_approver = True
         else:
             from .models import ApprovalTask, StageApprovalGroup
 
             user_groups = user.groups.all()
-            user_is_approver = (
-                ApprovalTask.objects.filter(
-                    Q(assigned_to=user) | Q(assigned_group__in=user_groups)
-                ).exists()
-                or StageApprovalGroup.objects.filter(group__in=user_groups).exists()
+            user_group_names = set(user_groups.values_list("name", flat=True))
+
+            # Roles that are strictly Pemohon / Submitter (no managerial approval authority)
+            is_only_kasir = (
+                "Kasir Cabang (Pemohon)" in user_group_names
+                and not user_group_names.intersection({
+                    "Atasan Cabang (Manager Cabang)",
+                    "Area Sales Manager (L1)",
+                    "PIC Pusat (Operasional & Umum)",
+                    "Atasan PIC Pusat (Head of Division)",
+                    "General Manager Sales",
+                    "Finance (Transfer & Pencairan)",
+                    "Finance (Verifikasi Realisasi Closing)",
+                    "Regional Sales Operation Manager (L2)",
+                    "Direksi",
+                })
             )
+
+            if is_only_kasir:
+                user_is_approver = False
+            elif user.is_staff and not is_only_kasir:
+                user_is_approver = True
+            else:
+                user_is_approver = (
+                    ApprovalTask.objects.filter(
+                        Q(assigned_to=user) | Q(assigned_group__in=user_groups)
+                    )
+                    .exclude(
+                        workflow_stage__order=5,
+                        submission__form_definition__slug="pengajuan-biaya",
+                    )
+                    .exists()
+                    or StageApprovalGroup.objects.filter(group__in=user_groups)
+                    .exclude(
+                        stage__order=5,
+                        stage__workflow__form_definition__slug="pengajuan-biaya",
+                    )
+                    .exists()
+                )
 
         try:
             from .models import FormCategory, FormDefinition

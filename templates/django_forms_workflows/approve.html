@@ -994,15 +994,6 @@
                     data-bs-target="#direkturSignModal">
                     <i class="bi bi-pen me-1"></i> Approve
                   </button>
-                {% elif submission.form_definition.slug == 'pengajuan-biaya' %}
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-success btn-decision-approve d-inline-flex align-items-center justify-content-center gap-1.5 flex-fill flex-md-grow-0 shadow-sm"
-                    style="padding: 0.45rem 1.25rem; font-weight: 600; font-size: 0.875rem; border-radius: 6px;"
-                    data-bs-toggle="modal"
-                    data-bs-target="#eSignatureBiayaModal">
-                    <i class="bi bi-patch-check-fill me-1"></i> Bubuhi Cap &amp; E-Signature
-                  </button>
                 {% else %}
                   <button
                     type="button"
@@ -1081,100 +1072,7 @@
       </div>
     {% endif %}
 
-    {# ── Modal E-Signature & Cap Digital (Pengajuan Biaya) ── #}
-    {% if submission.form_definition.slug == 'pengajuan-biaya' %}
-      <div class="modal fade" id="eSignatureBiayaModal" tabindex="-1" aria-labelledby="eSignatureBiayaModalLabel" aria-hidden="true" data-bs-backdrop="static">
-        <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content border shadow-sm">
-            <div class="modal-header bg-success bg-opacity-10 border-bottom border-success-subtle py-3">
-              <div>
-                <h5 class="modal-title h6 fw-bold text-success mb-0 d-flex align-items-center gap-1.5" id="eSignatureBiayaModalLabel">
-                  <i class="bi bi-patch-check-fill fs-5"></i> Pengesahan Dokumen &mdash; E-Signature &amp; Cap Digital
-                </h5>
-                <div class="text-muted small mt-0.5" style="font-size: 11.5px;">
-                  Tahap: <strong>{{ task.workflow_stage.name|default:"Verifikasi Pengajuan" }}</strong> &bull; Ref: #{{ submission.id }}
-                </div>
-              </div>
-              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
 
-            <div class="modal-body p-3">
-              <div class="alert alert-success border-success-subtle py-2.5 px-3 small text-success-emphasis mb-3 d-flex align-items-center gap-2" style="font-size: 12px; background: #f0fdf4;">
-                <i class="bi bi-shield-lock-fill fs-5 text-success"></i>
-                <span>Menyetujui pengajuan ini akan membubuhkan <strong>Stempel Digital Resmi Korporat</strong> dan tanda tangan elektronik atas nama Anda.</span>
-              </div>
-
-              <!-- Pratinjau Cap Stempel Digital Resmi -->
-              <label class="form-label text-secondary fw-semibold small mb-1" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;">
-                Pratinjau Stempel Digital yang Dibubuhkan:
-              </label>
-              <div class="p-3 rounded-3 text-start position-relative shadow-xs mb-3" style="background: rgba(236, 253, 245, 0.75); border: 2px dashed #059669;">
-                <div class="d-flex align-items-center justify-content-between pb-1 mb-2 border-bottom border-success-subtle" style="font-size: 10px;">
-                  <span class="fw-bold text-success" style="letter-spacing: 0.06em;">&bull; PT ROYAL ABADI SEJAHTERA &bull;</span>
-                  <span class="badge bg-success text-white px-2 py-0.5" style="font-size: 9px;"><i class="bi bi-patch-check-fill me-1"></i>DISETUJUI RESMI</span>
-                </div>
-                <div class="text-center py-2">
-                  <div class="font-serif fst-italic fw-bold text-success fs-5" style="letter-spacing: 1px; font-family: 'Playfair Display', Georgia, serif; color: #047857 !important;" id="modalBiayaSignName">
-                    {{ request.user.get_full_name|default:request.user.username }}
-                  </div>
-                  <div class="text-success fw-semibold mt-0.5" style="font-size: 8.5px; letter-spacing: 0.08em;">[ TANDA TANGAN &amp; CAP DIGITAL VERIFIED ]</div>
-                </div>
-                <div class="d-flex justify-content-between align-items-center pt-2 mt-1 border-top border-success-subtle text-muted" style="font-size: 10px;">
-                  <div><strong>Oleh:</strong> <span class="text-dark fw-bold">{{ request.user.get_full_name|default:request.user.username }}</span></div>
-                  <div><strong>Tahap:</strong> <span class="text-dark">{{ task.workflow_stage.name|default:"Reviewer" }}</span></div>
-                </div>
-              </div>
-
-              <!-- Pilihan Mode: Cap Otomatis / TTD Manual Kanvas -->
-              <ul class="nav nav-pills nav-fill mb-2" id="biayaSigTab" role="tablist">
-                <li class="nav-item" role="presentation">
-                  <button class="nav-link active py-1.5 px-2 fw-semibold" style="font-size: 12px;" id="tab-instant-cap" data-bs-toggle="pill" data-bs-target="#pill-instant-cap" type="button" role="tab">
-                    <i class="bi bi-award-fill me-1"></i> 1-Click Cap Stempel Sah
-                  </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                  <button class="nav-link py-1.5 px-2 fw-semibold" style="font-size: 12px;" id="tab-manual-canvas" data-bs-toggle="pill" data-bs-target="#pill-manual-canvas" type="button" role="tab">
-                    <i class="bi bi-pencil-fill me-1"></i> Gores TTD Manual
-                  </button>
-                </li>
-              </ul>
-
-              <div class="tab-content" id="biayaSigTabContent">
-                <div class="tab-pane fade show active" id="pill-instant-cap" role="tabpanel">
-                  <div class="p-2.5 bg-light rounded border text-muted small" style="font-size: 11.5px;">
-                    <i class="bi bi-check2-circle text-success me-1"></i>
-                    Sistem akan secara instan membubuhkan stempel digital korporat <strong>PT Royal Abadi Sejahtera</strong> berstatus <em>VERIFIED</em> bersama kredensial akun Anda.
-                  </div>
-                </div>
-
-                <div class="tab-pane fade" id="pill-manual-canvas" role="tabpanel">
-                  <div class="position-relative border rounded-2 bg-white" style="border: 1.5px dashed #cbd5e1 !important; touch-action: none; overflow: hidden; height: 140px;">
-                    <canvas id="biayaSigCanvas" style="width: 100%; height: 100%; display: block; cursor: crosshair;"></canvas>
-                    <div id="biayaCanvasPlaceholder" class="position-absolute top-50 start-50 translate-middle text-muted small text-center select-none" style="pointer-events: none; opacity: 0.5;">
-                      <i class="bi bi-pencil-square d-block fs-4 mb-0.5"></i>
-                      <span style="font-size: 11px;">Goreskan tanda tangan di sini (opsional)</span>
-                    </div>
-                  </div>
-                  <div class="d-flex justify-content-end mt-1">
-                    <button type="button" id="btnResetBiayaSig" class="btn btn-link btn-sm text-decoration-none text-secondary p-0" style="font-size: 11px;">
-                      <i class="bi bi-arrow-counterclockwise me-1"></i> Bersihkan Kanvas
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="modal-footer bg-light border-top d-flex justify-content-between py-2.5">
-              <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-dismiss="modal">Batal</button>
-              <button type="button" id="btnConfirmBiayaStamp" class="btn btn-sm btn-success fw-bold px-4 d-inline-flex align-items-center gap-1.5 shadow-sm">
-                <i class="bi bi-patch-check-fill"></i>
-                <span>Bubuhi Cap Sah &amp; Setujui</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    {% endif %}
         {# ── Modal Konfirmasi Persetujuan Universal ── #}
     <div class="modal fade" id="approveConfirmModal" tabindex="-1" aria-labelledby="approveConfirmModalLabel" aria-hidden="true" data-bs-backdrop="static">
       <div class="modal-dialog modal-dialog-centered" style="max-width: 500px;">

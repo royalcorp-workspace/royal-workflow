@@ -94,6 +94,11 @@ urlpatterns = [
         name="resubmit_submission",
     ),
     path(
+        "submissions/<int:submission_id>/submit-realisasi-biaya/",
+        views.submit_realisasi_biaya,
+        name="submit_realisasi_biaya",
+    ),
+    path(
         "submissions/<int:submission_id>/pdf/",
         views.submission_pdf,
         name="submission_pdf",

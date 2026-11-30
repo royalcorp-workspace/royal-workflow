@@ -403,9 +403,6 @@
             Sisa Limit Lalu: <span class="font-mono">Rp {{ form_data.sisa_limit_pengajuan_lalu|default:"1.000.000" }}</span> | 
             Sisa Limit Saat Ini: <span class="font-mono fw-bold" style="color: #15803d;">Rp {{ form_data.sisa_limit_saat_ini|default:"-" }}</span>
           </div>
-          <div style="font-size: 7.5pt; color: #64748b; margin-top: 1pt;">
-            Proses Manual GM: <strong>{{ form_data.perlu_proses_manual|default:"Tidak" }}</strong>
-          </div>
         </td>
       </tr>
     </table>
@@ -483,26 +480,12 @@
         <div class="sig-role-header">4. GM Pusat</div>
         <div class="sig-space">
           {% if submission.sig_stage_3 or submission.current_stage_order > 3 or submission.status == 'approved' %}
-            {% if form_data.perlu_proses_manual == 'Ya' %}
-              <div class="sig-manual-badge">
-                ✍️ TTD MANUAL<br>
-                <span style="font-size: 6pt; color: #b45309;">Dokumen Fisik Sah</span>
-              </div>
-            {% else %}
-              <div class="sig-approved-badge">
-                ✓ DISETUJUI GM<br>
-                <span style="font-size: 6pt; color: #166534;">Digital Sign</span>
-              </div>
-            {% endif %}
+            <div class="sig-approved-badge">
+              ✓ DISETUJUI GM<br>
+              <span style="font-size: 6pt; color: #166534;">Digital Sign</span>
+            </div>
           {% else %}
-            {% if form_data.perlu_proses_manual == 'Ya' %}
-              <div class="sig-manual-badge">
-                [ TTD MANUAL ]<br>
-                <span style="font-size: 6pt;">Cetak &amp; TTD Basah</span>
-              </div>
-            {% else %}
-              <div style="color: #94a3b8; font-size: 7pt; font-style: italic;">(Menunggu Approval)</div>
-            {% endif %}
+            <div style="color: #94a3b8; font-size: 7pt; font-style: italic;">(Menunggu Approval)</div>
           {% endif %}
         </div>
         <div class="sig-name">{% if submission.sig_stage_3 %}{{ submission.sig_stage_3.approver_name }}{% else %}General Manager Pusat{% endif %}</div>

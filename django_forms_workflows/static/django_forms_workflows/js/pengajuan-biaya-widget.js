@@ -179,7 +179,7 @@
 
         // Hide downstream & non-initial submission fields
         var downstreamNames = [
-            'perlu_proses_manual', 'status_transfer_dana', 'tanggal_transfer_dana',
+            'status_transfer_dana', 'tanggal_transfer_dana',
             'nomor_referensi_transfer', 'nomor_ppvm', 'realisasi_nominal',
             'catatan_realisasi', 'lampiran_realisasi', 'atas_nama_rekening',
             'department_pembuat', 'bagian_pembuat', 'nama_atasan', 'inisiator_nama',

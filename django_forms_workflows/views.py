@@ -1649,7 +1649,10 @@ def _filter_tasks_for_user_scope(tasks_qs, user):
     )
     delegated_id_set = set(delegated_ids)
 
-    scoped_qs = tasks_qs.filter(
+    scoped_qs = tasks_qs.exclude(
+        workflow_stage__order=5,
+        submission__form_definition__slug="pengajuan-biaya"
+    ).filter(
         models.Q(assigned_to=user)
         | models.Q(completed_by=user)
         | models.Q(id__in=delegated_ids)
@@ -3247,7 +3250,19 @@ def approval_inbox(request):
     # Filters are exclusive (replace, not additive). Pills are only rendered
     # for roles the user actually has memberships for.
     user_groups = request.user.groups.all()
+    user_group_names = set(user_groups.values_list("name", flat=True))
     is_super = _is_global_admin_user(request.user)
+
+    # Restriksi Role Kasir Cabang (Pemohon): Kasir tidak memiliki akses ke menu / inbox Approvals
+    if "Kasir Cabang (Pemohon)" in user_group_names and not is_super:
+        if not user_group_names.intersection({
+            "Atasan Cabang (Manager Cabang)", "Area Sales Manager (L1)",
+            "PIC Pusat (Operasional & Umum)", "Atasan PIC Pusat (Head of Division)",
+            "General Manager Sales", "Finance (Transfer & Pencairan)",
+            "Finance (Verifikasi Realisasi Closing)", "Regional Sales Operation Manager (L2)", "Direksi"
+        }):
+            messages.warning(request, "Role Kasir Cabang tidak memiliki akses ke menu Approvals.")
+            return redirect("forms_workflows:form_submission_hub", slug="pengajuan-biaya")
 
     reviewer_form_ids = list(
         FormDefinition.objects.filter(reviewer_groups__in=user_groups)
@@ -3500,6 +3515,25 @@ def approve_submission(request, task_id):
 
     if getattr(form_def, "slug", "") == "release-credit-limit" and request.method == "GET":
         return redirect("forms_workflows:submission_detail", submission_id=submission.id)
+
+    # ── Restriksi Role Kasir Cabang (Pemohon) ──
+    user_groups = request.user.groups.all()
+    user_group_names = set(user_groups.values_list("name", flat=True))
+    if "Kasir Cabang (Pemohon)" in user_group_names and not _is_global_admin_user(request.user):
+        if not user_group_names.intersection({
+            "Atasan Cabang (Manager Cabang)", "Area Sales Manager (L1)",
+            "PIC Pusat (Operasional & Umum)", "Atasan PIC Pusat (Head of Division)",
+            "General Manager Sales", "Finance (Transfer & Pencairan)",
+            "Finance (Verifikasi Realisasi Closing)", "Regional Sales Operation Manager (L2)", "Direksi"
+        }):
+            if task.workflow_stage and task.workflow_stage.order == 5 and getattr(form_def, "slug", "") == "pengajuan-biaya":
+                messages.info(request, "Silakan masukkan Laporan Realisasi dan Nomor PPVM melalui halaman detail pengajuan.")
+                return redirect("forms_workflows:submission_detail", submission_id=submission.id)
+            if request.method == "POST":
+                from django.http import HttpResponseForbidden
+                return HttpResponseForbidden("Role Kasir Cabang tidak memiliki kewenangan approval.")
+            messages.error(request, "Role Kasir Cabang tidak memiliki kewenangan approval.")
+            return redirect("forms_workflows:submission_detail", submission_id=submission.id)
 
     # For sub-workflow tasks, approval step fields belong to the sub-workflow's
     # form definition, not the parent form.  Use field_form_def for all field
@@ -4950,6 +4984,95 @@ def resubmit_submission(request, submission_id):
             "existing_draft": existing_draft,
         },
     )
+
+
+@login_required
+@require_http_methods(["POST"])
+def submit_realisasi_biaya(request, submission_id):
+    """
+    Pemohon inputs Nomor PPVM (JDE) and Realisasi report on Stage 5 of Pengajuan Biaya.
+    Validates mandatory Nomor PPVM, updates submission form_data, and advances workflow to Stage 6 (Finance Pusat Closing).
+    """
+    submission = get_object_or_404(FormSubmission, id=submission_id)
+    form_def = submission.form_definition
+
+    if getattr(form_def, "slug", "") != "pengajuan-biaya":
+        messages.error(request, "Endpoint ini hanya untuk formulir Pengajuan Biaya.")
+        return redirect("forms_workflows:submission_detail", submission_id=submission_id)
+
+    # Permission check: Submitter or superuser/staff
+    is_submitter = (submission.submitter == request.user)
+    if not (is_submitter or request.user.is_superuser or request.user.is_staff):
+        return HttpResponseForbidden("Hanya Pemohon yang berwenang mengisi Laporan Realisasi.")
+
+    if submission.current_stage_order != 5:
+        messages.warning(request, f"Pengajuan tidak berada pada tahap input realisasi (saat ini tahap {submission.current_stage_order}).")
+        return redirect("forms_workflows:submission_detail", submission_id=submission_id)
+
+    nomor_ppvm = (request.POST.get("nomor_ppvm") or "").strip()
+    if not nomor_ppvm:
+        messages.error(request, "Nomor Dokumen PPVM (JDE) wajib diisi sebelum submit laporan realisasi.")
+        return redirect("forms_workflows:submission_detail", submission_id=submission_id)
+
+    realisasi_nominal = request.POST.get("realisasi_nominal")
+    catatan_realisasi = (request.POST.get("catatan_realisasi") or "").strip()
+
+    submission.form_data = submission.form_data or {}
+    submission.form_data["nomor_ppvm"] = nomor_ppvm
+
+    if realisasi_nominal:
+        try:
+            cleaned_nominal = str(realisasi_nominal).replace("Rp", "").replace(".", "").replace(",", ".").strip()
+            submission.form_data["realisasi_nominal"] = float(cleaned_nominal)
+        except (ValueError, TypeError):
+            submission.form_data["realisasi_nominal"] = realisasi_nominal
+
+    if catatan_realisasi:
+        submission.form_data["catatan_realisasi"] = catatan_realisasi
+
+    if "lampiran_realisasi" in request.FILES:
+        from django.core.files.storage import default_storage
+        up_file = request.FILES["lampiran_realisasi"]
+        saved_path = default_storage.save(f"realisasi_biaya/{submission.id}_{up_file.name}", up_file)
+        submission.form_data["lampiran_realisasi"] = saved_path
+
+    submission.form_data["realisasi_submitted_at"] = timezone.now().strftime("%d %b %Y, %H:%M WIB")
+    submission.save(update_fields=["form_data"])
+
+    # Complete Stage 5 approval task and advance workflow to Stage 6 (Finance Closing)
+    task = submission.approval_tasks.filter(status="pending", workflow_stage__order=5).first()
+    if not task:
+        task = submission.approval_tasks.filter(status="pending").first()
+
+    if task:
+        task.status = "approved"
+        task.completed_by = request.user
+        task.completed_at = timezone.now()
+        task.comment = f"Laporan Realisasi & No. PPVM '{nomor_ppvm}' diserahkan oleh Pemohon."
+        task.save()
+
+        from .workflow_engine import handle_approval
+        workflow = task.workflow_stage.workflow if (task.workflow_stage and task.workflow_stage.workflow) else getattr(submission.form_definition, "workflow", None)
+        if workflow:
+            handle_approval(submission, task, workflow)
+
+    AuditLog.objects.create(
+        action="realisasi_submitted",
+        object_type="FormSubmission",
+        object_id=str(submission.id),
+        user=request.user,
+        user_ip=get_client_ip(request),
+        changes={
+            "nomor_ppvm": nomor_ppvm,
+            "realisasi_nominal": submission.form_data.get("realisasi_nominal"),
+        },
+    )
+
+    messages.success(
+        request,
+        f"Laporan Realisasi dengan No. Dokumen PPVM (JDE) '{nomor_ppvm}' berhasil diserahkan dan diteruskan ke Finance Pusat untuk penutupan akhir (Closing)."
+    )
+    return redirect("forms_workflows:submission_detail", submission_id=submission_id)
 
 
 def _resolve_spk_pdf_filename(submission_or_data, submission_id=None, suffix="") -> str:
@@ -7550,7 +7673,18 @@ def approval_inbox_ajax(request):
     # active filter pill.
     user_groups = request.user.groups.all()
     user_group_ids = set(user_groups.values_list("id", flat=True))
+    user_group_names = set(user_groups.values_list("name", flat=True))
     is_super = _is_global_admin_user(request.user)
+
+    # Restriksi Kasir Cabang pada AJAX inbox
+    if "Kasir Cabang (Pemohon)" in user_group_names and not is_super:
+        if not user_group_names.intersection({
+            "Atasan Cabang (Manager Cabang)", "Area Sales Manager (L1)",
+            "PIC Pusat (Operasional & Umum)", "Atasan PIC Pusat (Head of Division)",
+            "General Manager Sales", "Finance (Transfer & Pencairan)",
+            "Finance (Verifikasi Realisasi Closing)", "Regional Sales Operation Manager (L2)", "Direksi"
+        }):
+            return JsonResponse({"draw": draw, "recordsTotal": 0, "recordsFiltered": 0, "data": []})
     if requested_role == "reviewing":
         privileged_form_ids = list(
             FormDefinition.objects.filter(reviewer_groups__in=user_groups)
