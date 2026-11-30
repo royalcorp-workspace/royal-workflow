@@ -71,6 +71,7 @@ class Command(BaseCommand):
 
         created_user_objs = {}
         for uname, fname, lname, email, grps, nik, pos, dept, branch in test_users_config:
+            is_kasir = (uname == "kasir.cabang")
             u, _ = User.objects.get_or_create(
                 username=uname,
                 defaults={
@@ -78,7 +79,7 @@ class Command(BaseCommand):
                     "last_name": lname,
                     "email": email,
                     "is_active": True,
-                    "is_staff": True,
+                    "is_staff": not is_kasir,
                 },
             )
             u.set_password(default_pwd)
@@ -86,7 +87,7 @@ class Command(BaseCommand):
             u.last_name = lname
             u.email = email
             u.is_active = True
-            u.is_staff = True
+            u.is_staff = not is_kasir
             u.save()
             u.groups.set(grps)
             created_user_objs[uname] = u
@@ -545,22 +546,7 @@ class Command(BaseCommand):
                 "help_text": "",
             },
 
-            # ── PROSES MANUAL & WORKFLOW DOWNSTREAM (Stages 2, 4, 5) ──
-            {
-                "field_name": "perlu_proses_manual",
-                "field_label": "Perlu Proses Cetak & Persetujuan Manual GM Pusat?",
-                "field_type": "select",
-                "required": False,
-                "order": 18,
-                "width": "half",
-                "workflow_stage": stages_by_order[2],
-                "choices": [
-                    {"value": "Tidak", "label": "Tidak (Persetujuan Digital Sistem)"},
-                    {"value": "Ya", "label": "Ya (Perlu Cetak PDF & Tanda Tangan Fisik GM Pusat)"},
-                ],
-                "default_value": "Tidak",
-                "help_text": "Keputusan PIC Pusat apakah pengajuan ini perlu dicetak PDF dan ditandatangani manual oleh GM Pusat.",
-            },
+            # ── WORKFLOW DOWNSTREAM (Stages 4, 5, 6) ──
             {
                 "field_name": "status_transfer_dana",
                 "field_label": "Status Transfer Dana (Finance)",
@@ -603,12 +589,12 @@ class Command(BaseCommand):
                 "field_name": "nomor_ppvm",
                 "field_label": "No. Dokumen PPVM (JDE)",
                 "field_type": "text",
-                "required": False,
+                "required": True,
                 "order": 22,
                 "width": "half",
                 "workflow_stage": stages_by_order[5],
-                "placeholder": "",
-                "help_text": "Nomor dokumen Payment Without Voucher Match yang diperoleh dari JDE saat realisasi.",
+                "placeholder": "Contoh: PPVM-2026-00123",
+                "help_text": "Nomor dokumen Payment Without Voucher Match yang diperoleh dari JDE saat realisasi. Wajib diisi sebelum submit laporan realisasi.",
             },
             {
                 "field_name": "realisasi_nominal",

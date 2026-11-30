@@ -19,7 +19,7 @@
                 <span>Dashboard</span>
             </a>
             {# Menu 'My Submissions' dinonaktifkan sesuai arahan: pelacakan pengajuan berpusat di hub formulir masing-masing #}
-            {% if user.is_staff or user_is_approver %}
+            {% if user_is_approver %}
             <a class="sidebar-link {% if 'approvals' in request.path %}active{% endif %}" href="/forms/approvals/">
                 <i class="bi bi-check2-square"></i>
                 <span>Approvals</span>

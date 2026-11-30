@@ -84,346 +84,573 @@
       white-space: pre-wrap;
     }
 
-    /* ── Multi-Stage Approval Stepper Styling ── */
-    .bpmn-stepper-wrapper {
-      display: flex;
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      gap: 0.5rem;
-      padding: 0.75rem 0.25rem;
-      margin: 0;
+    /* ── Multi-Stage Approval Vertical Timeline (Accordion Downwards) ── */
+    .biaya-vertical-timeline {
+      position: relative;
+      padding-left: 2rem;
+      margin: 0.25rem 0;
     }
-    .bpmn-step-card {
-      flex: 1 0 170px;
-      min-width: 165px;
+    .biaya-vertical-timeline::before {
+      content: '';
+      position: absolute;
+      left: 0.85rem;
+      top: 0.75rem;
+      bottom: 1.5rem;
+      width: 2px;
+      background: #e2e8f0;
+      z-index: 1;
+    }
+    .biaya-vstep-item {
+      position: relative;
+      margin-bottom: 0.75rem;
+    }
+    .biaya-vstep-item:last-child {
+      margin-bottom: 0;
+    }
+    .biaya-vstep-dot {
+      position: absolute;
+      left: -2rem;
+      top: 0.5rem;
+      width: 1.75rem;
+      height: 1.75rem;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748b;
+      z-index: 2;
+      box-shadow: 0 0 0 2px #ffffff;
+    }
+    .biaya-vstep-item.done .biaya-vstep-dot {
+      background: #16a34a;
+      border-color: #16a34a;
+      color: #ffffff;
+    }
+    .biaya-vstep-item.active .biaya-vstep-dot {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+    }
+    .biaya-vstep-item.rejected .biaya-vstep-dot {
+      background: #dc2626;
+      border-color: #dc2626;
+      color: #ffffff;
+    }
+    .biaya-vstep-card {
       background: #ffffff;
       border: 1px solid #e2e8f0;
       border-radius: 8px;
-      padding: 0.75rem 0.85rem;
-      position: relative;
-      transition: all 0.2s ease;
+      padding: 0.75rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      transition: all 0.15s ease;
     }
-    .bpmn-step-card.done {
-      border-color: #86efac;
-      background-color: #f0fdf4;
+    .biaya-vstep-item.done .biaya-vstep-card {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
     }
-    .bpmn-step-card.active {
-      border-color: #3b82f6;
-      background-color: #eff6ff;
-      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+    .biaya-vstep-item.active .biaya-vstep-card {
+      background: #ffffff;
+      border: 2px solid #3b82f6;
+      box-shadow: 0 2px 4px rgba(59, 130, 246, 0.08);
     }
-    .bpmn-step-card.upcoming {
-      border-color: #e2e8f0;
-      background-color: #f8fafc;
-      opacity: 0.8;
+    .biaya-vstep-item.upcoming .biaya-vstep-card {
+      background: #f8fafc;
+      opacity: 0.85;
     }
-    .bpmn-step-card.rejected {
+    .biaya-vstep-item.rejected .biaya-vstep-card {
+      background: #fef2f2;
       border-color: #fca5a5;
-      background-color: #fef2f2;
     }
-    .bpmn-step-lane {
-      font-size: 9.5px;
+    .biaya-vstep-lane {
+      font-size: 10px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      margin-bottom: 4px;
+      margin-bottom: 2px;
     }
-    .bpmn-step-card.done .bpmn-step-lane { color: #166534; }
-    .bpmn-step-card.active .bpmn-step-lane { color: #1d4ed8; }
-    .bpmn-step-card.upcoming .bpmn-step-lane { color: #64748b; }
-    .bpmn-step-card.rejected .bpmn-step-lane { color: #991b1b; }
+    .biaya-vstep-item.done .biaya-vstep-lane { color: #166534; }
+    .biaya-vstep-item.active .biaya-vstep-lane { color: #1d4ed8; }
+    .biaya-vstep-item.upcoming .biaya-vstep-lane { color: #64748b; }
+    .biaya-vstep-item.rejected .biaya-vstep-lane { color: #991b1b; }
 
-    .bpmn-step-title {
-      font-size: 12px;
+    .biaya-vstep-title {
+      font-size: 13px;
       font-weight: 700;
       color: #0f172a;
       line-height: 1.3;
-      margin-bottom: 4px;
     }
-    .bpmn-step-status {
-      font-size: 11px;
+    .biaya-vstep-status {
+      font-size: 11.5px;
+      font-weight: 600;
       display: inline-flex;
       align-items: center;
-      gap: 3px;
-      font-weight: 600;
+      gap: 4px;
     }
-    .bpmn-step-card.done .bpmn-step-status { color: #15803d; }
-    .bpmn-step-card.active .bpmn-step-status { color: #2563eb; }
-    .bpmn-step-card.upcoming .bpmn-step-status { color: #94a3b8; }
-    .bpmn-step-card.rejected .bpmn-step-status { color: #dc2626; }
 
-    /* ── E-Signature & Corporate Stamp Card Styling ── */
-    .biaya-stamp-card {
+    /* ── Accordion Specific Styling ── */
+    .biaya-accordion-item {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px !important;
+      margin-bottom: 0.65rem;
       background: #ffffff;
-      border: 1.5px dashed #cbd5e1;
-      border-radius: 8px;
-      padding: 0.85rem;
-      text-align: center;
-      position: relative;
-      min-height: 180px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      transition: all 0.2s ease;
+      overflow: hidden;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      transition: all 0.15s ease-in-out;
     }
-    .biaya-stamp-card.signed {
-      border: 2px solid #059669;
-      background: linear-gradient(145deg, rgba(236, 253, 245, 0.6) 0%, rgba(255, 255, 255, 0.95) 100%);
-      box-shadow: 0 4px 10px rgba(5, 150, 105, 0.08);
-    }
-    .biaya-stamp-card.waiting {
-      background: #f8fafc;
+    .biaya-accordion-item:hover {
       border-color: #cbd5e1;
     }
-    .biaya-stamp-header {
-      font-size: 11px;
+    .biaya-accordion-btn {
+      background-color: #ffffff;
+      color: #0f172a;
       font-weight: 700;
-      color: #334155;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      padding-bottom: 6px;
-      border-bottom: 1px solid #f1f5f9;
-      margin-bottom: 6px;
+      font-size: 13px;
+      padding: 0.75rem 1rem;
+      box-shadow: none !important;
+      transition: background-color 0.15s ease;
     }
-    .biaya-watermark-seal {
-      border: 1.5px solid #059669;
-      border-radius: 6px;
-      padding: 6px 8px;
-      background: rgba(236, 253, 245, 0.85);
-      position: relative;
-      margin: 4px 0;
-      transform: rotate(-1.5deg);
-      box-shadow: 0 1px 3px rgba(5, 150, 105, 0.1);
+    .biaya-accordion-btn:not(.collapsed) {
+      background-color: #f8fafc;
+      color: #1e3a8a;
+      border-bottom: 1px solid #e2e8f0;
     }
-    .biaya-seal-top {
-      font-size: 8px;
-      font-weight: 800;
-      letter-spacing: 0.07em;
-      text-transform: uppercase;
-      color: #047857;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1px dashed #6ee7b7;
-      padding-bottom: 2px;
-      margin-bottom: 4px;
+    .biaya-accordion-btn::after {
+      background-size: 0.85rem;
+      transition: transform 0.2s ease-in-out;
     }
-    .biaya-cursive-sign {
-      font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
-      font-style: italic;
-      font-size: 1.15rem;
-      font-weight: 700;
-      color: #047857;
-      letter-spacing: 0.5px;
-      line-height: 1.2;
-    }
-    .biaya-seal-footer {
-      font-size: 8px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      color: #059669;
-      margin-top: 2px;
-    }
-    .biaya-stamp-meta {
-      font-size: 10.5px;
-      color: #64748b;
-      margin-top: 4px;
-      line-height: 1.35;
+    .biaya-section-meta {
+      font-size: 11.5px;
+      font-weight: 500;
     }
   </style>
 
-  <!-- ==================== VISUAL WORKFLOW PROGRESS TRACKER (SWIMLANES: PEMOHON -> ASM -> PIC PUSAT -> GM PUSAT -> FINANCE) ==================== -->
-  <div class="biaya-review-card mb-3">
-    <div class="biaya-card-header">
-      <h6 class="biaya-card-title">
-        <i class="bi bi-diagram-3-fill text-primary"></i>
-        <span>Alur Persetujuan &amp; Status Pengajuan Biaya (5-Tier Flowchart)</span>
-      </h6>
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-        <a href="{% url 'forms_workflows:submission_pdf' submission.id %}Pengajuan_Biaya_{{ submission.id }}.pdf" target="_blank" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1.5 shadow-sm fw-semibold" style="font-size: 11.5px;" title="Cetak Dokumen Pengajuan Biaya resmi untuk arsip atau Tanda Tangan Manual">
-          <i class="bi bi-printer-fill text-danger"></i>
-          <span>Cetak Dokumen (PDF)</span>
-        </a>
-        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1 fw-semibold font-monospace" style="font-size: 11.5px;">
-          <i class="bi bi-activity me-1"></i>Status: {{ submission.get_status_display }}
-        </span>
-      </div>
-    </div>
-    <div class="card-body p-2 p-md-3">
-      <div class="bpmn-stepper-wrapper">
-        {# Step 1: Submit Pengajuan (Pemohon) #}
-        <div class="bpmn-step-card done">
-          <div class="bpmn-step-lane"><i class="bi bi-person-fill me-1"></i>1. Pemohon</div>
-          <div class="bpmn-step-title">Submit Pengajuan</div>
-          <div class="bpmn-step-status"><i class="bi bi-check-circle-fill"></i> Limit Valid &bull; Diajukan</div>
+  <!-- ==================== ALUR PERSETUJUAN & STATUS PENGAJUAN BIAYA (ACCORDION / VERTICAL DROPDOWN) ==================== -->
+  <div class="accordion mb-3" id="biayaWorkflowAccordion">
+    <div class="accordion-item biaya-accordion-item">
+      <h2 class="accordion-header" id="headingBiayaWorkflowTracker">
+        <button class="accordion-button collapsed biaya-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBiayaWorkflowTracker" aria-expanded="false" aria-controls="collapseBiayaWorkflowTracker">
+          <div class="d-flex align-items-center justify-content-between w-100 pe-3 flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-diagram-3-fill text-primary" style="font-size: 15px;"></i>
+              <span>Alur Persetujuan &amp; Status Pengajuan Biaya (Digital Workflow)</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <a href="{% url 'forms_workflows:submission_pdf' submission.id %}Pengajuan_Biaya_{{ submission.id }}.pdf" target="_blank" class="btn btn-xs btn-outline-danger d-inline-flex align-items-center gap-1 shadow-sm fw-semibold py-0.5 px-2" style="font-size: 11px;" title="Cetak Dokumen Pengajuan Biaya resmi" onclick="event.stopPropagation();">
+                <i class="bi bi-printer-fill text-danger"></i>
+                <span>Cetak PDF</span>
+              </a>
+              <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 font-monospace" style="font-size: 11px;">
+                <i class="bi bi-activity me-1"></i>Status: {{ submission.get_status_display }}
+              </span>
+            </div>
+          </div>
+        </button>
+      </h2>
+      <div id="collapseBiayaWorkflowTracker" class="accordion-collapse collapse" aria-labelledby="headingBiayaWorkflowTracker">
+        <div class="accordion-body biaya-card-body bg-white border-top">
+          <div class="biaya-vertical-timeline">
+            {# Step 1: Submit Pengajuan (Pemohon) #}
+            <div class="biaya-vstep-item done">
+              <div class="biaya-vstep-dot"><i class="bi bi-check-lg"></i></div>
+              <div class="biaya-vstep-card">
+                <div>
+                  <div class="biaya-vstep-lane"><i class="bi bi-person-fill me-1"></i>1. Pemohon</div>
+                  <div class="biaya-vstep-title">Submit Pengajuan</div>
+                  <div class="text-muted small mt-0.5">Pengajuan dibuat oleh kasir cabang &bull; Limit anggaran tervalidasi</div>
+                </div>
+                <div class="text-end">
+                  <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace py-1 px-2" style="font-size: 11px;">
+                    <i class="bi bi-check-circle-fill me-1"></i>Diajukan
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {# Step 2: Review Pengajuan oleh ASM #}
+            {% if submission.current_stage_order > 1 or submission.status == 'approved' %}
+              <div class="biaya-vstep-item done">
+                <div class="biaya-vstep-dot"><i class="bi bi-check-lg"></i></div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-briefcase-fill me-1"></i>2. ASM</div>
+                    <div class="biaya-vstep-title">Review oleh ASM</div>
+                    <div class="text-muted small mt-0.5">Persetujuan manajerial oleh Area Sales Manager</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-check-circle-fill me-1"></i>Disetujui ASM
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% elif submission.current_stage_order == 1 and submission.status != 'rejected' %}
+              <div class="biaya-vstep-item active">
+                <div class="biaya-vstep-dot">2</div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-briefcase-fill me-1"></i>2. ASM</div>
+                    <div class="biaya-vstep-title">Review oleh ASM</div>
+                    <div class="text-primary small mt-0.5 fw-medium">Sedang menunggu evaluasi Area Sales Manager</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-primary text-white font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-play-circle-fill me-1"></i>Menunggu ASM
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% elif submission.status == 'rejected' and submission.current_stage_order == 1 %}
+              <div class="biaya-vstep-item rejected">
+                <div class="biaya-vstep-dot"><i class="bi bi-x-lg"></i></div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-briefcase-fill me-1"></i>2. ASM</div>
+                    <div class="biaya-vstep-title">Review oleh ASM</div>
+                    <div class="text-danger small mt-0.5">Ditolak / Perlu Perbaikan</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-danger text-white font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-x-circle-fill me-1"></i>Ditolak ASM
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% else %}
+              <div class="biaya-vstep-item upcoming">
+                <div class="biaya-vstep-dot">2</div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-briefcase me-1"></i>2. ASM</div>
+                    <div class="biaya-vstep-title">Review oleh ASM</div>
+                    <div class="text-muted small mt-0.5">Menunggu tahapan sebelumnya</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-light text-secondary border font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-circle me-1"></i>Upcoming
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% endif %}
+
+            {# Step 3: Review Pengajuan oleh PIC Pusat #}
+            {% if submission.current_stage_order > 2 or submission.status == 'approved' %}
+              <div class="biaya-vstep-item done">
+                <div class="biaya-vstep-dot"><i class="bi bi-check-lg"></i></div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-shield-check me-1"></i>3. PIC Pusat</div>
+                    <div class="biaya-vstep-title">Review PIC Pusat</div>
+                    <div class="text-muted small mt-0.5">Verifikasi administrasi operasional pusat</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-check-circle-fill me-1"></i>Disetujui PIC
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% elif submission.current_stage_order == 2 and submission.status != 'rejected' %}
+              <div class="biaya-vstep-item active">
+                <div class="biaya-vstep-dot">3</div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-shield-check me-1"></i>3. PIC Pusat</div>
+                    <div class="biaya-vstep-title">Review PIC Pusat</div>
+                    <div class="text-primary small mt-0.5 fw-medium">Sedang verifikasi administrasi di PIC Pusat</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-primary text-white font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-play-circle-fill me-1"></i>Verifikasi Administrasi
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% elif submission.status == 'rejected' and submission.current_stage_order == 2 %}
+              <div class="biaya-vstep-item rejected">
+                <div class="biaya-vstep-dot"><i class="bi bi-x-lg"></i></div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-shield-check me-1"></i>3. PIC Pusat</div>
+                    <div class="biaya-vstep-title">Review PIC Pusat</div>
+                    <div class="text-danger small mt-0.5">Ditolak oleh PIC Pusat</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-danger text-white font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-x-circle-fill me-1"></i>Ditolak PIC
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% else %}
+              <div class="biaya-vstep-item upcoming">
+                <div class="biaya-vstep-dot">3</div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-shield me-1"></i>3. PIC Pusat</div>
+                    <div class="biaya-vstep-title">Review PIC Pusat</div>
+                    <div class="text-muted small mt-0.5">Menunggu tahapan sebelumnya</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-light text-secondary border font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-circle me-1"></i>Upcoming
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% endif %}
+
+            {# Step 4: Review Pengajuan oleh GM Pusat #}
+            {% if submission.current_stage_order > 3 or submission.status == 'approved' %}
+              <div class="biaya-vstep-item done">
+                <div class="biaya-vstep-dot"><i class="bi bi-check-lg"></i></div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-award-fill me-1"></i>4. GM Pusat</div>
+                    <div class="biaya-vstep-title">Review GM Pusat</div>
+                    <div class="text-muted small mt-0.5">Otorisasi final anggaran oleh General Manager</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-check-circle-fill me-1"></i>Disetujui GM
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% elif submission.current_stage_order == 3 and submission.status != 'rejected' %}
+              <div class="biaya-vstep-item active">
+                <div class="biaya-vstep-dot">4</div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-award-fill me-1"></i>4. GM Pusat</div>
+                    <div class="biaya-vstep-title">Review GM Pusat</div>
+                    <div class="text-primary small mt-0.5 fw-medium">Sedang evaluasi digital General Manager</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-primary text-white font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-play-circle-fill me-1"></i>Evaluasi Digital GM
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% elif submission.status == 'rejected' and submission.current_stage_order == 3 %}
+              <div class="biaya-vstep-item rejected">
+                <div class="biaya-vstep-dot"><i class="bi bi-x-lg"></i></div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-award-fill me-1"></i>4. GM Pusat</div>
+                    <div class="biaya-vstep-title">Review GM Pusat</div>
+                    <div class="text-danger small mt-0.5">Ditolak oleh GM Pusat</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-danger text-white font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-x-circle-fill me-1"></i>Ditolak GM
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% else %}
+              <div class="biaya-vstep-item upcoming">
+                <div class="biaya-vstep-dot">4</div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-award me-1"></i>4. GM Pusat</div>
+                    <div class="biaya-vstep-title">Review GM Pusat</div>
+                    <div class="text-muted small mt-0.5">Menunggu persetujuan sebelumnya</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-light text-secondary border font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-circle me-1"></i>Upcoming
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% endif %}
+
+            {# Step 5: Transfer Dana (Finance) #}
+            {% if submission.current_stage_order > 4 or submission.status == 'approved' %}
+              <div class="biaya-vstep-item done">
+                <div class="biaya-vstep-dot"><i class="bi bi-check-lg"></i></div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-cash-stack me-1"></i>5. Finance Cabang</div>
+                    <div class="biaya-vstep-title">Transfer Dana</div>
+                    <div class="text-muted small mt-0.5">Eksekusi pencairan ke rekening cabang berhasil</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-check-circle-fill me-1"></i>Dana Ditransfer
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% elif submission.current_stage_order == 4 and submission.status != 'rejected' %}
+              <div class="biaya-vstep-item active">
+                <div class="biaya-vstep-dot">5</div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-cash-stack me-1"></i>5. Finance Cabang</div>
+                    <div class="biaya-vstep-title">Transfer Dana</div>
+                    <div class="text-primary small mt-0.5 fw-medium">Antrean pencairan &amp; transfer rekening oleh Finance</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-primary text-white font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-play-circle-fill me-1"></i>Antrean Pencairan
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% elif submission.status == 'rejected' and submission.current_stage_order == 4 %}
+              <div class="biaya-vstep-item rejected">
+                <div class="biaya-vstep-dot"><i class="bi bi-x-lg"></i></div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-cash-stack me-1"></i>5. Finance Cabang</div>
+                    <div class="biaya-vstep-title">Transfer Dana</div>
+                    <div class="text-danger small mt-0.5">Ditolak / Pencairan Gagal</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-danger text-white font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-x-circle-fill me-1"></i>Ditolak Finance
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% else %}
+              <div class="biaya-vstep-item upcoming">
+                <div class="biaya-vstep-dot">5</div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-cash me-1"></i>5. Finance Cabang</div>
+                    <div class="biaya-vstep-title">Transfer Dana</div>
+                    <div class="text-muted small mt-0.5">Pencairan dilakukan setelah disetujui GM</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-light text-secondary border font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-circle me-1"></i>Upcoming
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% endif %}
+
+            {# Step 6: Realisasi & Input No. PPVM (Pemohon) #}
+            {% if submission.current_stage_order > 5 or submission.status == 'approved' %}
+              <div class="biaya-vstep-item done">
+                <div class="biaya-vstep-dot"><i class="bi bi-check-lg"></i></div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-receipt me-1"></i>6. Pemohon</div>
+                    <div class="biaya-vstep-title">Input Realisasi &amp; PPVM</div>
+                    <div class="text-muted small mt-0.5">Nomor PPVM (JDE) dan bukti closing telah dilaporkan</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-check-circle-fill me-1"></i>PPVM Diinput
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% elif submission.current_stage_order == 5 and submission.status != 'rejected' %}
+              <div class="biaya-vstep-item active">
+                <div class="biaya-vstep-dot">6</div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-receipt me-1"></i>6. Pemohon</div>
+                    <div class="biaya-vstep-title">Input Realisasi &amp; PPVM</div>
+                    <div class="text-warning-emphasis small mt-0.5 fw-semibold">Menunggu input Nomor Dokumen PPVM (JDE) dari Pemohon</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-warning text-dark font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-play-circle-fill me-1"></i>Input JDE &amp; PPVM
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% else %}
+              <div class="biaya-vstep-item upcoming">
+                <div class="biaya-vstep-dot">6</div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-receipt me-1"></i>6. Pemohon</div>
+                    <div class="biaya-vstep-title">Input Realisasi &amp; PPVM</div>
+                    <div class="text-muted small mt-0.5">Dilakukan kasir setelah dana cair dan transaksi JDE selesai</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-light text-secondary border font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-circle me-1"></i>Upcoming
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% endif %}
+
+            {# Step 7: Pencocokan PPVM & Approval Realisasi (Finance Pusat) #}
+            {% if submission.status == 'approved' %}
+              <div class="biaya-vstep-item done">
+                <div class="biaya-vstep-dot"><i class="bi bi-check-lg"></i></div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-patch-check-fill me-1"></i>7. Finance Pusat &bull; Selesai</div>
+                    <div class="biaya-vstep-title">Pencocokan PPVM &amp; Closing</div>
+                    <div class="text-success small mt-0.5 fw-medium">Dokumen PPVM cocok dengan JDE &bull; Tiket selesai (Closed)</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-success text-white font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-check-all me-1"></i>PPVM Cocok &bull; Closed
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% elif submission.current_stage_order == 6 and submission.status != 'rejected' %}
+              <div class="biaya-vstep-item active">
+                <div class="biaya-vstep-dot">7</div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-patch-check me-1"></i>7. Finance Pusat</div>
+                    <div class="biaya-vstep-title">Pencocokan PPVM &amp; Closing</div>
+                    <div class="text-primary small mt-0.5 fw-medium">Verifikasi pencocokan nomor dokumen JDE PPVM oleh Finance Pusat</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-primary text-white font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-play-circle-fill me-1"></i>Verifikasi JDE PPVM
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% else %}
+              <div class="biaya-vstep-item upcoming">
+                <div class="biaya-vstep-dot">7</div>
+                <div class="biaya-vstep-card">
+                  <div>
+                    <div class="biaya-vstep-lane"><i class="bi bi-patch-check me-1"></i>7. Finance Pusat</div>
+                    <div class="biaya-vstep-title">Pencocokan PPVM &amp; Closing</div>
+                    <div class="text-muted small mt-0.5">Penutupan akhir oleh Finance Pusat</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-light text-secondary border font-monospace py-1 px-2" style="font-size: 11px;">
+                      <i class="bi bi-circle me-1"></i>Upcoming
+                    </span>
+                  </div>
+                </div>
+              </div>
+            {% endif %}
+          </div>
         </div>
-
-        {# Step 2: Review Pengajuan oleh ASM #}
-        {% if submission.current_stage_order > 1 or submission.status == 'approved' %}
-          <div class="bpmn-step-card done">
-            <div class="bpmn-step-lane"><i class="bi bi-briefcase-fill me-1"></i>2. ASM</div>
-            <div class="bpmn-step-title">Review oleh ASM</div>
-            <div class="bpmn-step-status"><i class="bi bi-check-circle-fill"></i> Disetujui ASM</div>
-          </div>
-        {% elif submission.current_stage_order == 1 and submission.status != 'rejected' %}
-          <div class="bpmn-step-card active">
-            <div class="bpmn-step-lane"><i class="bi bi-briefcase-fill me-1"></i>2. ASM</div>
-            <div class="bpmn-step-title">Review oleh ASM</div>
-            <div class="bpmn-step-status"><i class="bi bi-play-circle-fill"></i> Menunggu ASM</div>
-          </div>
-        {% elif submission.status == 'rejected' and submission.current_stage_order == 1 %}
-          <div class="bpmn-step-card rejected">
-            <div class="bpmn-step-lane"><i class="bi bi-briefcase-fill me-1"></i>2. ASM</div>
-            <div class="bpmn-step-title">Review oleh ASM</div>
-            <div class="bpmn-step-status"><i class="bi bi-arrow-return-left"></i> Ditolak / Revisi</div>
-          </div>
-        {% else %}
-          <div class="bpmn-step-card upcoming">
-            <div class="bpmn-step-lane"><i class="bi bi-briefcase me-1"></i>2. ASM</div>
-            <div class="bpmn-step-title">Review oleh ASM</div>
-            <div class="bpmn-step-status"><i class="bi bi-circle"></i> Menunggu</div>
-          </div>
-        {% endif %}
-
-        {# Step 3: Review Pengajuan oleh PIC Pusat #}
-        {% if submission.current_stage_order > 2 or submission.status == 'approved' %}
-          <div class="bpmn-step-card done">
-            <div class="bpmn-step-lane"><i class="bi bi-shield-check me-1"></i>3. PIC Pusat</div>
-            <div class="bpmn-step-title">Review PIC Pusat</div>
-            <div class="bpmn-step-status"><i class="bi bi-check-circle-fill"></i> Disetujui PIC</div>
-          </div>
-        {% elif submission.current_stage_order == 2 and submission.status != 'rejected' %}
-          <div class="bpmn-step-card active">
-            <div class="bpmn-step-lane"><i class="bi bi-shield-check me-1"></i>3. PIC Pusat</div>
-            <div class="bpmn-step-title">Review PIC Pusat</div>
-            <div class="bpmn-step-status"><i class="bi bi-play-circle-fill"></i> Verifikasi Administrasi</div>
-          </div>
-        {% elif submission.status == 'rejected' and submission.current_stage_order == 2 %}
-          <div class="bpmn-step-card rejected">
-            <div class="bpmn-step-lane"><i class="bi bi-shield-check me-1"></i>3. PIC Pusat</div>
-            <div class="bpmn-step-title">Review PIC Pusat</div>
-            <div class="bpmn-step-status"><i class="bi bi-arrow-return-left"></i> Ditolak / Revisi</div>
-          </div>
-        {% else %}
-          <div class="bpmn-step-card upcoming">
-            <div class="bpmn-step-lane"><i class="bi bi-shield me-1"></i>3. PIC Pusat</div>
-            <div class="bpmn-step-title">Review PIC Pusat</div>
-            <div class="bpmn-step-status"><i class="bi bi-circle"></i> Menunggu</div>
-          </div>
-        {% endif %}
-
-        {# Step 4: Review Pengajuan oleh GM Pusat #}
-        {% if submission.current_stage_order > 3 or submission.status == 'approved' %}
-          <div class="bpmn-step-card done">
-            <div class="bpmn-step-lane"><i class="bi bi-award-fill me-1"></i>4. GM Pusat</div>
-            <div class="bpmn-step-title">Review GM Pusat</div>
-            <div class="bpmn-step-status">
-              {% if form_data.perlu_proses_manual == 'Ya' %}
-                <i class="bi bi-pen-fill text-warning"></i> TTD Manual Sah
-              {% else %}
-                <i class="bi bi-check-circle-fill"></i> Disetujui GM
-              {% endif %}
-            </div>
-          </div>
-        {% elif submission.current_stage_order == 3 and submission.status != 'rejected' %}
-          <div class="bpmn-step-card active">
-            <div class="bpmn-step-lane"><i class="bi bi-award-fill me-1"></i>4. GM Pusat</div>
-            <div class="bpmn-step-title">Review GM Pusat</div>
-            <div class="bpmn-step-status">
-              {% if form_data.perlu_proses_manual == 'Ya' %}
-                <i class="bi bi-printer"></i> Tunggu TTD Dokumen
-              {% else %}
-                <i class="bi bi-play-circle-fill"></i> Evaluasi Digital
-              {% endif %}
-            </div>
-          </div>
-        {% elif submission.status == 'rejected' and submission.current_stage_order == 3 %}
-          <div class="bpmn-step-card rejected">
-            <div class="bpmn-step-lane"><i class="bi bi-award-fill me-1"></i>4. GM Pusat</div>
-            <div class="bpmn-step-title">Review GM Pusat</div>
-            <div class="bpmn-step-status"><i class="bi bi-arrow-return-left"></i> Ditolak / Revisi</div>
-          </div>
-        {% else %}
-          <div class="bpmn-step-card upcoming">
-            <div class="bpmn-step-lane"><i class="bi bi-award me-1"></i>4. GM Pusat</div>
-            <div class="bpmn-step-title">Review GM Pusat</div>
-            <div class="bpmn-step-status"><i class="bi bi-circle"></i> Menunggu</div>
-          </div>
-        {% endif %}
-
-        {# Step 5: Transfer Dana (Finance) #}
-        {% if submission.current_stage_order > 4 or submission.status == 'approved' %}
-          <div class="bpmn-step-card done">
-            <div class="bpmn-step-lane"><i class="bi bi-cash-stack me-1"></i>5. Finance</div>
-            <div class="bpmn-step-title">Transfer Dana</div>
-            <div class="bpmn-step-status"><i class="bi bi-check-circle-fill"></i> Dana Ditransfer</div>
-          </div>
-        {% elif submission.current_stage_order == 4 and submission.status != 'rejected' %}
-          <div class="bpmn-step-card active">
-            <div class="bpmn-step-lane"><i class="bi bi-cash-stack me-1"></i>5. Finance</div>
-            <div class="bpmn-step-title">Transfer Dana</div>
-            <div class="bpmn-step-status"><i class="bi bi-play-circle-fill"></i> Antrean Pencairan</div>
-          </div>
-        {% elif submission.status == 'rejected' and submission.current_stage_order == 4 %}
-          <div class="bpmn-step-card rejected">
-            <div class="bpmn-step-lane"><i class="bi bi-cash-stack me-1"></i>5. Finance</div>
-            <div class="bpmn-step-title">Transfer Dana</div>
-            <div class="bpmn-step-status"><i class="bi bi-arrow-return-left"></i> Ditolak Finance</div>
-          </div>
-        {% else %}
-          <div class="bpmn-step-card upcoming">
-            <div class="bpmn-step-lane"><i class="bi bi-cash me-1"></i>5. Finance</div>
-            <div class="bpmn-step-title">Transfer Dana</div>
-            <div class="bpmn-step-status"><i class="bi bi-circle"></i> Menunggu</div>
-          </div>
-        {% endif %}
-
-        {# Step 6: Realisasi & Input No. PPVM (Pemohon) #}
-        {% if submission.current_stage_order > 5 or submission.status == 'approved' %}
-          <div class="bpmn-step-card done">
-            <div class="bpmn-step-lane"><i class="bi bi-receipt me-1"></i>6. Pemohon</div>
-            <div class="bpmn-step-title">Input Realisasi &amp; PPVM</div>
-            <div class="bpmn-step-status"><i class="bi bi-check-circle-fill"></i> PPVM Diinput</div>
-          </div>
-        {% elif submission.current_stage_order == 5 and submission.status != 'rejected' %}
-          <div class="bpmn-step-card active">
-            <div class="bpmn-step-lane"><i class="bi bi-receipt me-1"></i>6. Pemohon</div>
-            <div class="bpmn-step-title">Input Realisasi &amp; PPVM</div>
-            <div class="bpmn-step-status"><i class="bi bi-play-circle-fill"></i> Input JDE &amp; PPVM</div>
-          </div>
-        {% else %}
-          <div class="bpmn-step-card upcoming">
-            <div class="bpmn-step-lane"><i class="bi bi-receipt me-1"></i>6. Pemohon</div>
-            <div class="bpmn-step-title">Input Realisasi &amp; PPVM</div>
-            <div class="bpmn-step-status"><i class="bi bi-circle"></i> Menunggu</div>
-          </div>
-        {% endif %}
-
-        {# Step 7: Pencocokan PPVM & Approval Realisasi (Finance) -> Selesai #}
-        {% if submission.status == 'approved' %}
-          <div class="bpmn-step-card done">
-            <div class="bpmn-step-lane"><i class="bi bi-patch-check-fill me-1"></i>7. Finance &bull; Selesai</div>
-            <div class="bpmn-step-title">Pencocokan PPVM</div>
-            <div class="bpmn-step-status"><i class="bi bi-check-all"></i> PPVM Cocok &bull; Closed</div>
-          </div>
-        {% elif submission.current_stage_order == 6 and submission.status != 'rejected' %}
-          <div class="bpmn-step-card active">
-            <div class="bpmn-step-lane"><i class="bi bi-patch-check me-1"></i>7. Finance</div>
-            <div class="bpmn-step-title">Pencocokan PPVM</div>
-            <div class="bpmn-step-status"><i class="bi bi-play-circle-fill"></i> Verifikasi JDE PPVM</div>
-          </div>
-        {% else %}
-          <div class="bpmn-step-card upcoming">
-            <div class="bpmn-step-lane"><i class="bi bi-patch-check me-1"></i>7. Finance</div>
-            <div class="bpmn-step-title">Pencocokan PPVM</div>
-            <div class="bpmn-step-status"><i class="bi bi-circle"></i> Menunggu</div>
-          </div>
-        {% endif %}
       </div>
     </div>
   </div>
 
-  <!-- ==================== TOP HERO: RINGKASAN NOMINAL & URGENSI ==================== -->
+  <!-- ==================== TOP HERO: RINGKASAN NOMINAL & URGENSI (SELALU TERLIHAT) ==================== -->
   <div class="biaya-review-card border-primary-subtle mb-3">
     <div class="card-body p-3 p-md-4">
       <div class="row align-items-center g-3">
@@ -460,364 +687,11 @@
             <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1.5 fw-semibold font-monospace" style="font-size: 12px;">
               <i class="bi bi-credit-card-2-front me-1"></i>{{ form_data.metode_pencairan|default:"Transfer Rekening Bank" }}
             </span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
 
-  <!-- ==================== BAGIAN 1: INFORMASI PENGAJUAN ==================== -->
-  <div class="biaya-review-card mb-3">
-    <div class="biaya-card-header">
-      <h6 class="biaya-card-title">
-        <i class="bi bi-file-earmark-text text-primary"></i>
-        <span>1. Informasi Pengajuan</span>
-      </h6>
-      <span class="badge bg-light text-secondary border px-2 py-1 font-monospace" style="font-size: 11px;">
-        <i class="bi bi-tag-fill me-1 text-primary"></i>{{ form_data.kategori_barang|default:"ATK" }}
-      </span>
-    </div>
-    <div class="biaya-card-body">
-      <div class="row g-3">
-        <div class="col-sm-6 col-lg-4">
-          <div class="biaya-kv-item">
-            <span class="biaya-kv-label">Nomor Pengajuan</span>
-            <div class="biaya-kv-value font-monospace fw-bold text-dark">
-              {{ form_data.nomor_pengajuan|default:submission.id }}
-            </div>
-          </div>
-        </div>
-        <div class="col-sm-6 col-lg-4">
-          <div class="biaya-kv-item">
-            <span class="biaya-kv-label">Tanggal Pengajuan</span>
-            <div class="biaya-kv-value font-monospace fw-semibold text-dark">
-              <i class="bi bi-calendar-event text-primary me-1"></i>{{ form_data.tanggal_pengajuan|default:submission.created_at|date:"Y-m-d" }}
-            </div>
-          </div>
-        </div>
-        <div class="col-sm-6 col-lg-4">
-          <div class="biaya-kv-item">
-            <span class="biaya-kv-label">Cabang</span>
-            <div class="biaya-kv-value fw-semibold text-dark">
-              <i class="bi bi-geo-alt-fill text-danger me-1"></i>{{ form_data.cabang|default:"Kantor Pusat / Holding" }}
-            </div>
-          </div>
-        </div>
-        <div class="col-sm-6 col-lg-4">
-          <div class="biaya-kv-item">
-            <span class="biaya-kv-label">Kategori Barang</span>
-            <div class="biaya-kv-value fw-semibold text-dark">
-              <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">{{ form_data.kategori_barang|default:"ATK" }}</span>
-            </div>
-          </div>
-        </div>
-        <div class="col-sm-6 col-lg-4">
-          <div class="biaya-kv-item">
-            <span class="biaya-kv-label">PIC (Mapping Sistem)</span>
-            <div class="biaya-kv-value fw-semibold text-dark">
-              <i class="bi bi-person-badge-fill text-success me-1"></i>{{ form_data.pic|default:"General Affair (GA)" }}
-            </div>
-          </div>
-        </div>
-        <div class="col-sm-6 col-lg-4">
-          <div class="biaya-kv-item">
-            <span class="biaya-kv-label">Pemohon (Kasir Cabang)</span>
-            <div class="biaya-kv-value fw-semibold text-dark">
-              <i class="bi bi-person-fill text-primary me-1"></i>{% if form_data.inisiator_nama %}{{ form_data.inisiator_nama }}{% elif submission and submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}-{% endif %}
-            </div>
-          </div>
-        </div>
-        <div class="col-12">
-          <div class="biaya-kv-item">
-            <span class="biaya-kv-label">Catatan Pengajuan</span>
-            <div class="p-2.5 bg-light border rounded text-secondary small" style="white-space: pre-wrap; font-size: 13px;">
-              {{ form_data.catatan_pengajuan|default:"(Tidak ada catatan pengajuan tambahan)" }}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== BAGIAN 2: INFORMASI LIMIT (4 CARD DALAM 1 ROW) ==================== -->
-  <div class="biaya-review-card mb-3">
-    <div class="biaya-card-header">
-      <h6 class="biaya-card-title">
-        <i class="bi bi-speedometer2 text-primary"></i>
-        <span>2. Informasi Limit</span>
-      </h6>
-      <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1" style="font-size: 11px;">
-        <i class="bi bi-info-circle me-1"></i>Informatif
-      </span>
-    </div>
-    <div class="biaya-card-body">
-      <div class="row g-3 row-cols-2 row-cols-md-4">
-        <div class="col">
-          <div class="p-3 rounded border bg-light h-100">
-            <div class="text-uppercase text-muted fw-bold" style="font-size: 11px;">Limit</div>
-            <div class="fs-5 fw-bolder text-dark mt-1 font-monospace">{{ form_data.limit_anggaran|default:10000000|rupiah_format }}</div>
-            <div class="text-muted small" style="font-size: 11px;">Plafon Operasional</div>
-          </div>
-        </div>
-        <div class="col">
-          <div class="p-3 rounded border bg-light h-100">
-            <div class="text-uppercase text-muted fw-bold" style="font-size: 11px;">Terpakai</div>
-            <div class="fs-5 fw-bolder text-secondary mt-1 font-monospace">{{ form_data.limit_terpakai|default:4500000|rupiah_format }}</div>
-            <div class="text-muted small" style="font-size: 11px;">Realisasi Berjalan</div>
-          </div>
-        </div>
-        <div class="col">
-          <div class="p-3 rounded border bg-light h-100">
-            <div class="text-uppercase text-muted fw-bold" style="font-size: 11px;">Sisa Limit</div>
-            <div class="fs-5 fw-bolder text-success mt-1 font-monospace">{{ form_data.sisa_limit|default:5500000|rupiah_format }}</div>
-            <div class="text-muted small" style="font-size: 11px;">Sisa Plafon Anggaran</div>
-          </div>
-        </div>
-        <div class="col">
-          <div class="p-3 rounded border bg-primary-subtle border-primary-subtle h-100">
-            <div class="text-uppercase text-primary fw-bold" style="font-size: 11px;">Nominal Pengajuan (Estimasi)</div>
-            <div class="fs-5 fw-bolder text-primary mt-1 font-monospace">{{ form_data.total_nominal|default:0|rupiah_format }}</div>
-            <div class="text-primary-emphasis small" style="font-size: 11px;">Total Akumulasi Item</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== BAGIAN 3: DETAIL ITEM PENGAJUAN (STRUKTUR TABEL) ==================== -->
-  <div class="biaya-review-card mb-3">
-    <div class="biaya-card-header">
-      <h6 class="biaya-card-title">
-        <i class="bi bi-table text-primary"></i>
-        <span>3. Detail Item Pengajuan</span>
-      </h6>
-    </div>
-    <div class="biaya-card-body">
-      {% if form_data.items_data and form_data.items_data != '[]' %}
-        <div class="table-responsive">
-          <table class="table table-bordered table-sm align-middle mb-2 font-monospace" style="font-size: 12.5px;">
-            <thead class="table-light font-sans-serif" style="font-family: inherit;">
-              <tr>
-                <th style="width: 40px;" class="text-center">No</th>
-                <th>Deskripsi</th>
-                <th style="width: 80px;" class="text-center">Qty</th>
-                <th style="width: 90px;" class="text-center">Satuan</th>
-                <th style="width: 140px;" class="text-end">Harga Satuan</th>
-                <th style="width: 150px;" class="text-end">Subtotal</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for it in form_data.items_list %}
-                <tr>
-                  <td class="text-center">{{ forloop.counter }}</td>
-                  <td class="font-sans-serif fw-semibold text-dark" style="font-family: inherit;">{{ it.deskripsi|default:"Item" }}</td>
-                  <td class="text-center">{{ it.qty|default:"1" }}</td>
-                  <td class="text-center">{{ it.satuan|default:"Pcs" }}</td>
-                  <td class="text-end">{{ it.harga_satuan|default:0|rupiah_format }}</td>
-                  <td class="text-end fw-bold text-dark">{{ it.subtotal|default:0|rupiah_format }}</td>
-                </tr>
-              {% empty %}
-                <tr>
-                  <td colspan="6" class="text-center py-2 text-muted font-sans-serif">Tidak ada rincian item.</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-            <tfoot class="table-light fw-bold font-sans-serif" style="font-family: inherit;">
-              <tr>
-                <td colspan="5" class="text-end">Total Pengajuan:</td>
-                <td class="text-end text-primary font-monospace fs-6">{{ form_data.total_nominal|default:0|rupiah_format }}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      {% else %}
-        <div class="biaya-item-list">{{ form_data.rincian_item|default:"(Belum ada rincian item kebutuhan)" }}</div>
-      {% endif %}
-    </div>
-  </div>
-
-  <!-- ==================== BAGIAN 4: INFORMASI PENCAIRAN DANA ==================== -->
-  <div class="biaya-review-card mb-3">
-    <div class="biaya-card-header">
-      <h6 class="biaya-card-title">
-        <i class="bi bi-bank text-primary"></i>
-        <span>4. Informasi Pencairan Dana</span>
-      </h6>
-    </div>
-    <div class="biaya-card-body">
-      <div class="row g-3">
-        <div class="col-md-4">
-          <div class="biaya-kv-item">
-            <span class="biaya-kv-label">Metode Pembayaran</span>
-            <div class="fw-bold text-dark mt-0.5">
-              <i class="bi bi-cash-stack text-success me-1"></i>{{ form_data.metode_pembayaran|default:"Transfer Rekening Bank" }}
-            </div>
-          </div>
-        </div>
-        <div class="col-md-4">
-          <div class="biaya-kv-item">
-            <span class="biaya-kv-label">Nama Bank</span>
-            <div class="fw-semibold text-dark mt-0.5">
-              <i class="bi bi-building text-secondary me-1"></i>{{ form_data.nama_bank|default:"-" }}
-            </div>
-          </div>
-        </div>
-        <div class="col-md-4">
-          <div class="biaya-kv-item">
-            <span class="biaya-kv-label">Nomor Rekening Tujuan</span>
-            <div class="biaya-code-badge mt-0.5">
-              <i class="bi bi-credit-card text-secondary"></i>
-              <span>{{ form_data.nomor_rekening|default:"(Opsional / Tidak diisi)" }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== BAGIAN 5: LAMPIRAN ==================== -->
-  <div class="biaya-review-card mb-3">
-    <div class="biaya-card-header">
-      <h6 class="biaya-card-title">
-        <i class="bi bi-paperclip text-primary"></i>
-        <span>5. Lampiran Dokumen</span>
-      </h6>
-      <span class="badge bg-light text-secondary border px-2 py-1 font-monospace" style="font-size: 11px;">
-        <i class="bi bi-files me-1"></i>Berkas Pendukung
-      </span>
-    </div>
-    <div class="biaya-card-body">
-      {% if form_data.lampiran_list and form_data.lampiran_list|length > 0 %}
-        <div class="row g-2">
-          {% for lamp in form_data.lampiran_list %}
-            <div class="col-12 col-md-6">
-              <div class="p-2.5 rounded border bg-light d-flex align-items-center justify-content-between gap-2">
-                <div class="d-flex align-items-center gap-2 text-truncate">
-                  <i class="bi bi-file-earmark-pdf-fill text-danger fs-4"></i>
-                  <div class="text-truncate">
-                    <div class="fw-bold text-dark text-truncate" style="font-size: 12.5px;">{{ lamp.nama|default:"Dokumen Lampiran" }}</div>
-                    <div class="text-muted text-truncate" style="font-size: 11px;">
-                      {% if lamp.filename %}
-                        {{ lamp.filename }}
-                      {% elif lamp.path %}
-                        {{ lamp.path }}
-                      {% else %}
-                        <span class="text-secondary fst-italic">Tidak ada berkas file</span>
-                      {% endif %}
-                    </div>
-                  </div>
-                </div>
-                {% if lamp.url %}
-                  <a href="{{ lamp.url }}" target="_blank" class="btn btn-sm btn-outline-primary text-nowrap px-2.5 py-1" style="font-size: 11.5px;">
-                    <i class="bi bi-box-arrow-up-right me-1"></i>Buka
-                  </a>
-                {% elif lamp.path %}
-                  <a href="/media/{{ lamp.path }}" target="_blank" class="btn btn-sm btn-outline-primary text-nowrap px-2.5 py-1" style="font-size: 11.5px;">
-                    <i class="bi bi-box-arrow-up-right me-1"></i>Buka
-                  </a>
-                {% else %}
-                  <span class="badge bg-secondary-subtle text-secondary px-2 py-1" style="font-size: 10.5px;">Tanpa Berkas</span>
-                {% endif %}
-              </div>
-            </div>
-          {% endfor %}
-        </div>
-      {% elif form_data.dokumen_pendukung %}
-        <div class="p-3 bg-light rounded border d-flex align-items-center justify-content-between gap-2">
-          <div class="d-flex align-items-center gap-2 text-truncate">
-            <i class="bi bi-file-earmark-pdf-fill fs-3 text-danger"></i>
-            <div class="text-truncate">
-              <div class="fw-semibold text-dark text-truncate" style="font-size: 12.5px;">{{ form_data.dokumen_pendukung }}</div>
-              <span class="text-muted" style="font-size: 11px;">Berkas Terlampir</span>
-            </div>
-          </div>
-          <a href="/media/{{ form_data.dokumen_pendukung }}" target="_blank" class="btn btn-sm btn-outline-primary px-2.5 py-1 text-nowrap" style="font-size: 11.5px;">
-            <i class="bi bi-box-arrow-up-right me-1"></i>Buka
-          </a>
-        </div>
-      {% else %}
-        <div class="text-secondary small d-flex align-items-center gap-2 p-2 bg-light rounded">
-          <i class="bi bi-info-circle text-muted fs-5"></i>
-          <span>Tidak ada dokumen lampiran file yang diunggah.</span>
-        </div>
-      {% endif %}
-    </div>
-  </div>
-
-  <!-- ==================== BAGIAN 3.5: EKSEKUSI TRANSFER DANA & PENCOCOKAN PPVM JDE ==================== -->
-  <div class="biaya-review-card mt-3 mb-0">
-    <div class="biaya-card-header">
-      <h6 class="biaya-card-title">
-        <i class="bi bi-journal-check text-primary"></i>
-        <span>3b. Informasi Transfer Dana &amp; Pencocokan Dokumen PPVM (JDE)</span>
-      </h6>
-      <div class="d-flex align-items-center gap-1.5">
-        {% if form_data.perlu_proses_manual == 'Ya' %}
-          <span class="badge bg-warning text-dark border border-warning px-2 py-1 font-monospace" style="font-size: 11px;">
-            <i class="bi bi-printer me-1"></i>Proses Manual GM
-          </span>
-        {% else %}
-          <span class="badge bg-light text-secondary border px-2 py-1 font-monospace" style="font-size: 11px;">
-            <i class="bi bi-cpu me-1"></i>Approval Full Digital
-          </span>
-        {% endif %}
-      </div>
-    </div>
-    <div class="biaya-card-body">
-      <div class="row g-3">
-        {# Detail Eksekusi Transfer Finance #}
-        <div class="col-12 col-md-6">
-          <div class="p-3 rounded border bg-light h-100">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-              <span class="biaya-kv-label"><i class="bi bi-send-check text-success me-1"></i>Status Transfer Dana (Finance)</span>
-              {% if form_data.status_transfer_dana == 'Berhasil' or submission.current_stage_order > 4 or submission.status == 'approved' %}
-                <span class="badge bg-success text-white font-monospace" style="font-size: 10px;">BERHASIL / CAIR</span>
-              {% elif form_data.status_transfer_dana == 'Gagal' %}
-                <span class="badge bg-danger text-white font-monospace" style="font-size: 10px;">TRANSFER GAGAL / ULANG</span>
-              {% else %}
-                <span class="badge bg-secondary font-monospace" style="font-size: 10px;">PENDING TRANSFER</span>
-              {% endif %}
-            </div>
-            <div class="small text-dark mt-1">
-              Tanggal Pencairan: <strong>{{ form_data.tanggal_transfer_dana|default:"-" }}</strong>
-            </div>
-            <div class="small text-dark mt-0.5">
-              No. Referensi Bank: <span class="biaya-code-badge font-monospace">{{ form_data.nomor_referensi_transfer|default:"-" }}</span>
-            </div>
-          </div>
-        </div>
-
-        {# Detail Realisasi & No. PPVM JDE #}
-        <div class="col-12 col-md-6">
-          <div class="p-3 rounded border bg-white h-100">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-              <span class="biaya-kv-label"><i class="bi bi-receipt text-primary me-1"></i>Dokumen PPVM (JDE) &amp; Realisasi</span>
-              {% if submission.status == 'approved' %}
-                <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace" style="font-size: 10px;">PPVM TERCOCOKKAN SAH</span>
-              {% elif submission.current_stage_order >= 5 %}
-                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace" style="font-size: 10px;">TAHAP CLOSING</span>
-              {% else %}
-                <span class="badge bg-light text-muted border font-monospace" style="font-size: 10px;">MENUNGGU PENCAIRAN</span>
-              {% endif %}
-            </div>
-            <div class="small text-dark mt-1">
-              No. Dokumen PPVM (JDE): 
-              {% if form_data.nomor_ppvm %}
-                <span class="biaya-code-badge fw-bold text-primary font-monospace">{{ form_data.nomor_ppvm }}</span>
-              {% else %}
-                <span class="text-muted fst-italic">(Menunggu input kasir setelah transaksi JDE)</span>
-              {% endif %}
-            </div>
-            <div class="small text-dark mt-0.5">
-              Total Realisasi Biaya: <strong>Rp {{ form_data.realisasi_nominal|default:0 }}</strong>
-            </div>
-            {% if form_data.lampiran_realisasi %}
-              <div class="mt-2 pt-2 border-top d-flex align-items-center justify-content-between">
-                <span class="text-muted small"><i class="bi bi-paperclip me-1"></i>Bukti Nota Closing:</span>
-                <a href="/media/{{ form_data.lampiran_realisasi }}" target="_blank" class="btn btn-xs btn-outline-primary py-0.5 px-2" style="font-size: 11px;">
-                  Lihat Nota
-                </a>
-              </div>
+            {% if form_data.nomor_ppvm %}
+              <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 fw-bold font-monospace" style="font-size: 12px;">
+                <i class="bi bi-receipt me-1"></i>PPVM: {{ form_data.nomor_ppvm }}
+              </span>
             {% endif %}
           </div>
         </div>
@@ -825,312 +699,653 @@
     </div>
   </div>
 
-  <!-- ==================== BAGIAN 4: LEMBAR PENGESAHAN & E-SIGNATURE / CAP DIGITAL ==================== -->
-  <div class="biaya-review-card mt-3 mb-0">
-    <div class="biaya-card-header">
-      <h6 class="biaya-card-title">
-        <i class="bi bi-patch-check-fill text-success"></i>
-        <span>4. Lembar Pengesahan &amp; E-Signature / Cap Digital Resmi</span>
-      </h6>
-      <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 fw-semibold font-monospace" style="font-size: 11px;">
-        <i class="bi bi-shield-check me-1"></i>5-Tier Stamped Flow
-      </span>
-    </div>
-    <div class="biaya-card-body">
-      <div class="row g-2 g-md-3">
-        {# ── 1. Pemohon (Kasir Cabang) ── #}
-        <div class="col-12 col-sm-6 col-lg">
-          <div class="biaya-stamp-card signed h-100">
-            <div>
-              <div class="biaya-stamp-header"><i class="bi bi-person-fill text-primary me-1"></i>1. Pemohon</div>
-              <div class="biaya-watermark-seal">
-                <div class="biaya-seal-top">
-                  <span>&bull; ROYAL WORKFLOW &bull;</span>
-                  <span class="badge bg-success text-white py-0.5 px-1" style="font-size: 7.5px;">SUBMITTED</span>
+  <!-- ==================== ACCORDION SECTIONS (COLLAPSIBLE / EXPANDABLE) ==================== -->
+  <div class="accordion" id="pengajuanBiayaAccordion">
+
+    <!-- ── 1. INFORMASI PENGAJUAN & PEMOHON ── -->
+    <div class="accordion-item biaya-accordion-item">
+      <h2 class="accordion-header" id="headingBiayaInfo">
+        <button class="accordion-button collapsed biaya-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBiayaInfo" aria-expanded="false" aria-controls="collapseBiayaInfo">
+          <div class="d-flex align-items-center justify-content-between w-100 pe-3 flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-file-earmark-text text-primary" style="font-size: 15px;"></i>
+              <span>1. Informasi Pengajuan &amp; Pemohon</span>
+            </div>
+            <span class="biaya-section-meta text-muted font-monospace">
+              <i class="bi bi-geo-alt text-danger me-1"></i>{{ form_data.cabang|default:"Cabang" }} &bull; {{ form_data.kategori_barang|default:"ATK" }}
+            </span>
+          </div>
+        </button>
+      </h2>
+      <div id="collapseBiayaInfo" class="accordion-collapse collapse" aria-labelledby="headingBiayaInfo">
+        <div class="accordion-body biaya-card-body bg-white border-top">
+          <div class="row g-3">
+            <div class="col-sm-6 col-lg-4">
+              <div class="biaya-kv-item">
+                <span class="biaya-kv-label">Nomor Pengajuan</span>
+                <div class="biaya-kv-value font-monospace fw-bold text-dark">
+                  {{ form_data.nomor_pengajuan|default:submission.id }}
                 </div>
-                <div class="biaya-cursive-sign">
-                  {{ form_data.inisiator_nama|default:submission.submitter.username }}
-                </div>
-                <div class="biaya-seal-footer">[ DIAJUKAN PEMOHON ]</div>
               </div>
             </div>
-            <div class="biaya-stamp-meta">
-              <div class="fw-bold text-dark text-truncate">{{ form_data.inisiator_nama|default:submission.submitter.username }}</div>
-              <div class="text-muted" style="font-size: 9.5px;">{{ submission.created_at|date:"d M Y, H:i" }} WIB</div>
+            <div class="col-sm-6 col-lg-4">
+              <div class="biaya-kv-item">
+                <span class="biaya-kv-label">Tanggal Pengajuan</span>
+                <div class="biaya-kv-value font-monospace fw-semibold text-dark">
+                  <i class="bi bi-calendar-event text-primary me-1"></i>{{ form_data.tanggal_pengajuan|default:submission.created_at|date:"Y-m-d" }}
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6 col-lg-4">
+              <div class="biaya-kv-item">
+                <span class="biaya-kv-label">Cabang</span>
+                <div class="biaya-kv-value fw-semibold text-dark">
+                  <i class="bi bi-geo-alt-fill text-danger me-1"></i>{{ form_data.cabang|default:"Kantor Pusat / Holding" }}
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6 col-lg-4">
+              <div class="biaya-kv-item">
+                <span class="biaya-kv-label">Kategori Barang</span>
+                <div class="biaya-kv-value fw-semibold text-dark">
+                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">{{ form_data.kategori_barang|default:"ATK" }}</span>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6 col-lg-4">
+              <div class="biaya-kv-item">
+                <span class="biaya-kv-label">PIC (Mapping Sistem)</span>
+                <div class="biaya-kv-value fw-semibold text-dark">
+                  <i class="bi bi-person-badge-fill text-success me-1"></i>{{ form_data.pic|default:"Operasional & Umum" }}
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6 col-lg-4">
+              <div class="biaya-kv-item">
+                <span class="biaya-kv-label">Pemohon (Kasir Cabang)</span>
+                <div class="biaya-kv-value fw-semibold text-dark">
+                  <i class="bi bi-person-fill text-primary me-1"></i>{% if form_data.inisiator_nama %}{{ form_data.inisiator_nama }}{% elif submission and submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}-{% endif %}
+                </div>
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="biaya-kv-item">
+                <span class="biaya-kv-label">Catatan Pengajuan</span>
+                <div class="p-2.5 bg-light border rounded text-secondary small" style="white-space: pre-wrap; font-size: 13px;">
+                  {{ form_data.catatan_pengajuan|default:"(Tidak ada catatan pengajuan tambahan)" }}
+                </div>
+              </div>
             </div>
           </div>
         </div>
+      </div>
+    </div>
 
-        {# ── 2. ASM (Area Sales Manager) ── #}
-        <div class="col-12 col-sm-6 col-lg">
-          {% if submission.sig_stage_1 or submission.current_stage_order > 1 or submission.status == 'approved' %}
-            <div class="biaya-stamp-card signed h-100">
-              <div>
-                <div class="biaya-stamp-header"><i class="bi bi-briefcase-fill text-success me-1"></i>2. ASM</div>
-                <div class="biaya-watermark-seal">
-                  <div class="biaya-seal-top">
-                    <span>&bull; PT ROYAL CORP &bull;</span>
-                    <span class="badge bg-success text-white py-0.5 px-1" style="font-size: 7.5px;">DISETUJUI</span>
-                  </div>
-                  {% if submission.sig_stage_1.signature_image %}
-                    <img src="{{ submission.sig_stage_1.signature_image }}" alt="TTD ASM" style="max-height: 38px; max-width: 110px; object-fit: contain;">
-                  {% else %}
-                    <div class="biaya-cursive-sign">
-                      {{ submission.sig_stage_1.approver_name|default:"Sales Area Manager" }}
-                    </div>
-                  {% endif %}
-                  <div class="biaya-seal-footer">[ PERSETUJUAN ASM SAH ]</div>
-                </div>
-              </div>
-              <div class="biaya-stamp-meta">
-                <div class="fw-bold text-dark text-truncate">{{ submission.sig_stage_1.approver_name|default:"Sales Area Manager" }}</div>
-                <div class="text-muted" style="font-size: 9.5px;">{{ submission.sig_stage_1.stamped_at|default:"Terverifikasi Sistem" }}</div>
+    <!-- ── 2. INFORMASI LIMIT & ANGGARAN ── -->
+    <div class="accordion-item biaya-accordion-item">
+      <h2 class="accordion-header" id="headingBiayaLimit">
+        <button class="accordion-button collapsed biaya-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBiayaLimit" aria-expanded="false" aria-controls="collapseBiayaLimit">
+          <div class="d-flex align-items-center justify-content-between w-100 pe-3 flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-speedometer2 text-primary" style="font-size: 15px;"></i>
+              <span>2. Informasi Limit &amp; Anggaran</span>
+            </div>
+            <span class="biaya-section-meta text-muted font-monospace">
+              Sisa Limit: <strong class="text-success">{{ form_data.sisa_limit|default:5500000|rupiah_format }}</strong>
+            </span>
+          </div>
+        </button>
+      </h2>
+      <div id="collapseBiayaLimit" class="accordion-collapse collapse" aria-labelledby="headingBiayaLimit">
+        <div class="accordion-body biaya-card-body bg-white border-top">
+          <div class="row g-3 row-cols-2 row-cols-md-4">
+            <div class="col">
+              <div class="p-3 rounded border bg-light h-100">
+                <div class="text-uppercase text-muted fw-bold" style="font-size: 11px;">Limit</div>
+                <div class="fs-5 fw-bolder text-dark mt-1 font-monospace">{{ form_data.limit_anggaran|default:10000000|rupiah_format }}</div>
+                <div class="text-muted small" style="font-size: 11px;">Plafon Operasional</div>
               </div>
             </div>
-          {% else %}
-            <div class="biaya-stamp-card waiting h-100">
-              <div>
-                <div class="biaya-stamp-header text-muted"><i class="bi bi-briefcase me-1"></i>2. ASM</div>
-                <div class="py-3 text-center">
-                  <i class="bi bi-pen text-muted fs-3 d-block mb-1"></i>
-                  <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace" style="font-size: 10px;">
-                    <i class="bi bi-clock me-1"></i>Menunggu ASM
-                  </span>
-                  {% if task and task.workflow_stage and task.workflow_stage.order == 1 %}
-                    <div class="mt-2">
-                      <button type="button" class="btn btn-sm btn-success fw-bold px-2.5 py-1 shadow-sm w-100" style="font-size: 11px;" data-bs-toggle="modal" data-bs-target="#eSignatureBiayaModal">
-                        <i class="bi bi-patch-check-fill me-1"></i>Bubuhi Cap / E-Signature
-                      </button>
-                    </div>
-                  {% endif %}
-                </div>
-              </div>
-              <div class="biaya-stamp-meta text-muted" style="font-size: 10px;">
-                Belum ditandatangani
+            <div class="col">
+              <div class="p-3 rounded border bg-light h-100">
+                <div class="text-uppercase text-muted fw-bold" style="font-size: 11px;">Terpakai</div>
+                <div class="fs-5 fw-bolder text-secondary mt-1 font-monospace">{{ form_data.limit_terpakai|default:4500000|rupiah_format }}</div>
+                <div class="text-muted small" style="font-size: 11px;">Realisasi Berjalan</div>
               </div>
             </div>
-          {% endif %}
+            <div class="col">
+              <div class="p-3 rounded border bg-light h-100">
+                <div class="text-uppercase text-muted fw-bold" style="font-size: 11px;">Sisa Limit</div>
+                <div class="fs-5 fw-bolder text-success mt-1 font-monospace">{{ form_data.sisa_limit|default:5500000|rupiah_format }}</div>
+                <div class="text-muted small" style="font-size: 11px;">Sisa Plafon Anggaran</div>
+              </div>
+            </div>
+            <div class="col">
+              <div class="p-3 rounded border bg-primary-subtle border-primary-subtle h-100">
+                <div class="text-uppercase text-primary fw-bold" style="font-size: 11px;">Nominal Pengajuan</div>
+                <div class="fs-5 fw-bolder text-primary mt-1 font-monospace">{{ form_data.total_nominal|default:0|rupiah_format }}</div>
+                <div class="text-primary-emphasis small" style="font-size: 11px;">Estimasi Kebutuhan</div>
+              </div>
+            </div>
+          </div>
         </div>
+      </div>
+    </div>
 
-        {# ── 3. PIC Pusat ── #}
-        <div class="col-12 col-sm-6 col-lg">
-          {% if submission.sig_stage_2 or submission.current_stage_order > 2 or submission.status == 'approved' %}
-            <div class="biaya-stamp-card signed h-100">
-              <div>
-                <div class="biaya-stamp-header"><i class="bi bi-shield-check text-success me-1"></i>3. PIC Pusat</div>
-                <div class="biaya-watermark-seal">
-                  <div class="biaya-seal-top">
-                    <span>&bull; PT ROYAL CORP &bull;</span>
-                    <span class="badge bg-success text-white py-0.5 px-1" style="font-size: 7.5px;">TERVERIFIKASI</span>
-                  </div>
-                  {% if submission.sig_stage_2.signature_image %}
-                    <img src="{{ submission.sig_stage_2.signature_image }}" alt="TTD PIC" style="max-height: 38px; max-width: 110px; object-fit: contain;">
-                  {% else %}
-                    <div class="biaya-cursive-sign">
-                      {{ submission.sig_stage_2.approver_name|default:"PIC Divisi Pusat" }}
-                    </div>
-                  {% endif %}
-                  <div class="biaya-seal-footer">[ VERIFIKASI PIC SAH ]</div>
-                </div>
-              </div>
-              <div class="biaya-stamp-meta">
-                <div class="fw-bold text-dark text-truncate">{{ submission.sig_stage_2.approver_name|default:"PIC Divisi Pusat" }}</div>
-                <div class="text-muted" style="font-size: 9.5px;">{{ submission.sig_stage_2.stamped_at|default:"Terverifikasi Sistem" }}</div>
-              </div>
+    <!-- ── 3. DETAIL ITEM PENGAJUAN (TABEL RINCIAN) ── -->
+    <div class="accordion-item biaya-accordion-item">
+      <h2 class="accordion-header" id="headingBiayaItems">
+        <button class="accordion-button collapsed biaya-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBiayaItems" aria-expanded="false" aria-controls="collapseBiayaItems">
+          <div class="d-flex align-items-center justify-content-between w-100 pe-3 flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-table text-primary" style="font-size: 15px;"></i>
+              <span>3. Detail Item Pengajuan</span>
             </div>
-          {% else %}
-            <div class="biaya-stamp-card waiting h-100">
-              <div>
-                <div class="biaya-stamp-header text-muted"><i class="bi bi-shield me-1"></i>3. PIC Pusat</div>
-                <div class="py-3 text-center">
-                  <i class="bi bi-pen text-muted fs-3 d-block mb-1"></i>
-                  <span class="badge bg-light text-secondary border font-monospace" style="font-size: 10px;">
-                    <i class="bi bi-clock me-1"></i>Menunggu Verifikasi
-                  </span>
-                  {% if task and task.workflow_stage and task.workflow_stage.order == 2 %}
-                    <div class="mt-2">
-                      <button type="button" class="btn btn-sm btn-success fw-bold px-2.5 py-1 shadow-sm w-100" style="font-size: 11px;" data-bs-toggle="modal" data-bs-target="#eSignatureBiayaModal">
-                        <i class="bi bi-patch-check-fill me-1"></i>Bubuhi Cap / E-Signature
-                      </button>
-                    </div>
-                  {% endif %}
-                </div>
-              </div>
-              <div class="biaya-stamp-meta text-muted" style="font-size: 10px;">
-                Belum diverifikasi
-              </div>
-            </div>
-          {% endif %}
-        </div>
-
-        {# ── 4. GM Pusat (Digital / TTD Manual) ── #}
-        <div class="col-12 col-sm-6 col-lg">
-          {% if submission.sig_stage_3 or submission.current_stage_order > 3 or submission.status == 'approved' %}
-            <div class="biaya-stamp-card signed h-100">
-              <div>
-                <div class="biaya-stamp-header"><i class="bi bi-award-fill text-success me-1"></i>4. GM Pusat</div>
-                <div class="biaya-watermark-seal">
-                  <div class="biaya-seal-top">
-                    <span>&bull; PT ROYAL CORP &bull;</span>
-                    {% if form_data.perlu_proses_manual == 'Ya' %}
-                      <span class="badge bg-warning text-dark py-0.5 px-1 font-monospace" style="font-size: 7.5px;">TTD MANUAL</span>
-                    {% else %}
-                      <span class="badge bg-success text-white py-0.5 px-1 font-monospace" style="font-size: 7.5px;">DISETUJUI</span>
-                    {% endif %}
-                  </div>
-                  {% if submission.sig_stage_3.signature_image %}
-                    <img src="{{ submission.sig_stage_3.signature_image }}" alt="TTD GM" style="max-height: 38px; max-width: 110px; object-fit: contain;">
-                  {% else %}
-                    <div class="biaya-cursive-sign">
-                      {{ submission.sig_stage_3.approver_name|default:"General Manager Pusat" }}
-                    </div>
-                  {% endif %}
-                  <div class="biaya-seal-footer">
-                    {% if form_data.perlu_proses_manual == 'Ya' %}
-                      [ TTD FISIK GM SAH ]
-                    {% else %}
-                      [ PERSETUJUAN GM SAH ]
-                    {% endif %}
-                  </div>
-                </div>
-              </div>
-              <div class="biaya-stamp-meta">
-                <div class="fw-bold text-dark text-truncate">{{ submission.sig_stage_3.approver_name|default:"General Manager Pusat" }}</div>
-                <div class="text-muted" style="font-size: 9.5px;">{{ submission.sig_stage_3.stamped_at|default:"Terverifikasi Sistem" }}</div>
-              </div>
-            </div>
-          {% else %}
-            <div class="biaya-stamp-card waiting h-100">
-              <div>
-                <div class="biaya-stamp-header text-muted"><i class="bi bi-award me-1"></i>4. GM Pusat</div>
-                <div class="py-3 text-center">
-                  {% if form_data.perlu_proses_manual == 'Ya' %}
-                    <i class="bi bi-printer text-warning fs-3 d-block mb-1"></i>
-                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace" style="font-size: 10px;">
-                      <i class="bi bi-pen me-1"></i>Cetak &amp; TTD Fisik
-                    </span>
-                  {% else %}
-                    <i class="bi bi-pen text-muted fs-3 d-block mb-1"></i>
-                    <span class="badge bg-light text-secondary border font-monospace" style="font-size: 10px;">
-                      <i class="bi bi-clock me-1"></i>Menunggu GM
-                    </span>
-                  {% endif %}
-                  {% if task and task.workflow_stage and task.workflow_stage.order == 3 %}
-                    <div class="mt-2">
-                      <button type="button" class="btn btn-sm btn-success fw-bold px-2.5 py-1 shadow-sm w-100" style="font-size: 11px;" data-bs-toggle="modal" data-bs-target="#eSignatureBiayaModal">
-                        <i class="bi bi-patch-check-fill me-1"></i>Bubuhi Cap / E-Signature
-                      </button>
-                    </div>
-                  {% endif %}
-                </div>
-              </div>
-              <div class="biaya-stamp-meta text-muted" style="font-size: 10px;">
-                Belum disahkan GM
-              </div>
-            </div>
-          {% endif %}
-        </div>
-
-        {# ── 5. Finance (Pencairan & Closing PPVM) ── #}
-        <div class="col-12 col-sm-6 col-lg">
-          {% if submission.status == 'approved' or submission.current_stage_order > 4 or submission.sig_stage_4 or submission.sig_stage_6 %}
-            <div class="biaya-stamp-card signed h-100">
-              <div>
-                <div class="biaya-stamp-header"><i class="bi bi-cash-stack text-success me-1"></i>5. Finance</div>
-                <div class="biaya-watermark-seal">
-                  <div class="biaya-seal-top">
-                    <span>&bull; PT ROYAL CORP &bull;</span>
-                    <span class="badge bg-success text-white py-0.5 px-1" style="font-size: 7.5px;">CAIR &amp; CLOSED</span>
-                  </div>
-                  {% if submission.sig_stage_6.signature_image %}
-                    <img src="{{ submission.sig_stage_6.signature_image }}" alt="TTD Finance" style="max-height: 38px; max-width: 110px; object-fit: contain;">
-                  {% elif submission.sig_stage_4.signature_image %}
-                    <img src="{{ submission.sig_stage_4.signature_image }}" alt="TTD Finance" style="max-height: 38px; max-width: 110px; object-fit: contain;">
-                  {% else %}
-                    <div class="biaya-cursive-sign">
-                      {% if submission.sig_stage_6.approver_name %}{{ submission.sig_stage_6.approver_name }}{% elif submission.sig_stage_4.approver_name %}{{ submission.sig_stage_4.approver_name }}{% else %}Finance Dept{% endif %}
-                    </div>
-                  {% endif %}
-                  <div class="biaya-seal-footer">[ PPVM CLOSING SAH ]</div>
-                </div>
-              </div>
-              <div class="biaya-stamp-meta">
-                <div class="fw-bold text-dark text-truncate">{% if submission.sig_stage_6.approver_name %}{{ submission.sig_stage_6.approver_name }}{% elif submission.sig_stage_4.approver_name %}{{ submission.sig_stage_4.approver_name }}{% else %}Finance Dept{% endif %}</div>
-                <div class="text-muted" style="font-size: 9.5px;">{% if submission.sig_stage_6.stamped_at %}{{ submission.sig_stage_6.stamped_at }}{% elif submission.sig_stage_4.stamped_at %}{{ submission.sig_stage_4.stamped_at }}{% else %}Terverifikasi Sistem{% endif %}</div>
-              </div>
-            </div>
-          {% else %}
-            <div class="biaya-stamp-card waiting h-100">
-              <div>
-                <div class="biaya-stamp-header text-muted"><i class="bi bi-cash me-1"></i>5. Finance</div>
-                <div class="py-3 text-center">
-                  <i class="bi bi-pen text-muted fs-3 d-block mb-1"></i>
-                  <span class="badge bg-light text-secondary border font-monospace" style="font-size: 10px;">
-                    <i class="bi bi-clock me-1"></i>Menunggu Finance
-                  </span>
-                  {% if task and task.workflow_stage and task.workflow_stage.order >= 4 %}
-                    <div class="mt-2">
-                      <button type="button" class="btn btn-sm btn-success fw-bold px-2.5 py-1 shadow-sm w-100" style="font-size: 11px;" data-bs-toggle="modal" data-bs-target="#eSignatureBiayaModal">
-                        <i class="bi bi-patch-check-fill me-1"></i>Bubuhi Cap / E-Signature
-                      </button>
-                    </div>
-                  {% endif %}
-                </div>
-              </div>
-              <div class="biaya-stamp-meta text-muted" style="font-size: 10px;">
-                Belum dicairkan/closing
-              </div>
-            </div>
-          {% endif %}
-        </div>
-
-        {# Riwayat Telaah Delegasi Staf jika ada #}
-        {% if form_data.delegation_history %}
-          <div class="mt-3 pt-3 border-top w-100">
-            <h6 class="fw-bold text-dark small mb-2 d-flex align-items-center gap-1.5">
-              <i class="bi bi-person-gear text-primary"></i>
-              <span>Riwayat Telaah Delegasi Staf (HRMS Sub-Review):</span>
-            </h6>
+            <span class="biaya-section-meta text-muted font-monospace">
+              Total: <strong class="text-primary">{{ form_data.total_nominal|default:0|rupiah_format }}</strong>
+            </span>
+          </div>
+        </button>
+      </h2>
+      <div id="collapseBiayaItems" class="accordion-collapse collapse" aria-labelledby="headingBiayaItems">
+        <div class="accordion-body biaya-card-body bg-white border-top">
+          {% if form_data.items_data and form_data.items_data != '[]' %}
             <div class="table-responsive">
-              <table class="table table-bordered table-sm table-hover align-middle mb-0" style="font-size: 12px;">
-                <thead class="table-light text-secondary" style="font-size: 11px; text-transform: uppercase;">
+              <table class="table table-bordered table-sm align-middle mb-2 font-monospace" style="font-size: 12.5px;">
+                <thead class="table-light font-sans-serif" style="font-family: inherit;">
                   <tr>
-                    <th class="py-2 px-2" style="width: 25%;">Staf Pelaksana</th>
-                    <th class="py-2 px-2" style="width: 25%;">Pendelegasi &amp; Tahap</th>
-                    <th class="py-2 px-2" style="width: 18%;">Waktu Selesai</th>
-                    <th class="py-2 px-2">Catatan &amp; Rekomendasi Staf</th>
+                    <th style="width: 40px;" class="text-center">No</th>
+                    <th>Deskripsi</th>
+                    <th style="width: 80px;" class="text-center">Qty</th>
+                    <th style="width: 90px;" class="text-center">Satuan</th>
+                    <th style="width: 140px;" class="text-end">Harga Satuan</th>
+                    <th style="width: 150px;" class="text-end">Subtotal</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {% for dh in form_data.delegation_history %}
-                  <tr>
-                    <td class="px-2">
-                      <div class="fw-bold text-dark">
-                        <i class="bi bi-person-check-fill text-success me-1"></i>{{ dh.delegated_to }}
-                      </div>
-                      <span class="badge bg-light text-secondary border font-monospace" style="font-size: 9.5px;">Staf Penelaah</span>
-                    </td>
-                    <td class="px-2">
-                      <div class="fw-semibold text-dark">{{ dh.delegated_by }}</div>
-                      <div class="text-muted small" style="font-size: 10.5px;">{{ dh.stage_name }}</div>
-                    </td>
-                    <td class="px-2 text-nowrap text-secondary font-monospace" style="font-size: 11px;">
-                      {{ dh.completed_at }}
-                    </td>
-                    <td class="px-2">
-                      <div class="text-success small fw-medium">
-                        {{ dh.staff_notes }}
-                      </div>
-                    </td>
-                  </tr>
+                  {% for it in form_data.items_list %}
+                    <tr>
+                      <td class="text-center">{{ forloop.counter }}</td>
+                      <td class="font-sans-serif fw-semibold text-dark" style="font-family: inherit;">{{ it.deskripsi|default:"Item" }}</td>
+                      <td class="text-center">{{ it.qty|default:"1" }}</td>
+                      <td class="text-center">{{ it.satuan|default:"Pcs" }}</td>
+                      <td class="text-end">{{ it.harga_satuan|default:0|rupiah_format }}</td>
+                      <td class="text-end fw-bold text-dark">{{ it.subtotal|default:0|rupiah_format }}</td>
+                    </tr>
+                  {% empty %}
+                    <tr>
+                      <td colspan="6" class="text-center py-2 text-muted font-sans-serif">Tidak ada rincian item.</td>
+                    </tr>
                   {% endfor %}
                 </tbody>
+                <tfoot class="table-light fw-bold font-sans-serif" style="font-family: inherit;">
+                  <tr>
+                    <td colspan="5" class="text-end">Total Pengajuan:</td>
+                    <td class="text-end text-primary font-monospace fs-6">{{ form_data.total_nominal|default:0|rupiah_format }}</td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
-          </div>
-        {% endif %}
+          {% else %}
+            <div class="biaya-item-list">{{ form_data.rincian_item|default:"(Belum ada rincian item kebutuhan)" }}</div>
+          {% endif %}
+        </div>
       </div>
     </div>
+
+    <!-- ── 4. INFORMASI PENCAIRAN DANA ── -->
+    <div class="accordion-item biaya-accordion-item">
+      <h2 class="accordion-header" id="headingBiayaPencairan">
+        <button class="accordion-button collapsed biaya-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBiayaPencairan" aria-expanded="false" aria-controls="collapseBiayaPencairan">
+          <div class="d-flex align-items-center justify-content-between w-100 pe-3 flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-bank text-primary" style="font-size: 15px;"></i>
+              <span>4. Informasi Pencairan Dana &amp; Rekening</span>
+            </div>
+            <span class="biaya-section-meta text-muted font-monospace">
+              {{ form_data.metode_pembayaran|default:"Transfer Rekening Bank" }} &bull; {{ form_data.nama_bank|default:"Bank" }}
+            </span>
+          </div>
+        </button>
+      </h2>
+      <div id="collapseBiayaPencairan" class="accordion-collapse collapse" aria-labelledby="headingBiayaPencairan">
+        <div class="accordion-body biaya-card-body bg-white border-top">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <div class="biaya-kv-item">
+                <span class="biaya-kv-label">Metode Pembayaran</span>
+                <div class="fw-bold text-dark mt-0.5">
+                  <i class="bi bi-cash-stack text-success me-1"></i>{{ form_data.metode_pembayaran|default:"Transfer Rekening Bank" }}
+                </div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="biaya-kv-item">
+                <span class="biaya-kv-label">Nama Bank</span>
+                <div class="fw-semibold text-dark mt-0.5">
+                  <i class="bi bi-building text-secondary me-1"></i>{{ form_data.nama_bank|default:"-" }}
+                </div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="biaya-kv-item">
+                <span class="biaya-kv-label">Nomor Rekening Tujuan</span>
+                <div class="biaya-code-badge mt-0.5">
+                  <i class="bi bi-credit-card text-secondary"></i>
+                  <span>{{ form_data.nomor_rekening|default:"(Opsional / Tidak diisi)" }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── 5. LAMPIRAN DOKUMEN ── -->
+    <div class="accordion-item biaya-accordion-item">
+      <h2 class="accordion-header" id="headingBiayaLampiran">
+        <button class="accordion-button collapsed biaya-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBiayaLampiran" aria-expanded="false" aria-controls="collapseBiayaLampiran">
+          <div class="d-flex align-items-center justify-content-between w-100 pe-3 flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-paperclip text-primary" style="font-size: 15px;"></i>
+              <span>5. Dokumen Lampiran Pengajuan</span>
+            </div>
+            <span class="biaya-section-meta text-muted font-monospace">
+              {% if form_data.lampiran_list %}{{ form_data.lampiran_list|length }} Berkas{% elif form_data.dokumen_pendukung %}1 Berkas{% else %}Tanpa Berkas{% endif %}
+            </span>
+          </div>
+        </button>
+      </h2>
+      <div id="collapseBiayaLampiran" class="accordion-collapse collapse" aria-labelledby="headingBiayaLampiran">
+        <div class="accordion-body biaya-card-body bg-white border-top">
+          {% if form_data.lampiran_list and form_data.lampiran_list|length > 0 %}
+            <div class="row g-2">
+              {% for lamp in form_data.lampiran_list %}
+                <div class="col-12 col-md-6">
+                  <div class="p-2.5 rounded border bg-light d-flex align-items-center justify-content-between gap-2">
+                    <div class="d-flex align-items-center gap-2 text-truncate">
+                      <i class="bi bi-file-earmark-pdf-fill text-danger fs-4"></i>
+                      <div class="text-truncate">
+                        <div class="fw-bold text-dark text-truncate" style="font-size: 12.5px;">{{ lamp.nama|default:"Dokumen Lampiran" }}</div>
+                        <div class="text-muted text-truncate" style="font-size: 11px;">
+                          {% if lamp.filename %}
+                            {{ lamp.filename }}
+                          {% elif lamp.path %}
+                            {{ lamp.path }}
+                          {% else %}
+                            <span class="text-secondary fst-italic">Tidak ada berkas file</span>
+                          {% endif %}
+                        </div>
+                      </div>
+                    </div>
+                    {% if lamp.url %}
+                      <a href="{{ lamp.url }}" target="_blank" class="btn btn-sm btn-outline-primary text-nowrap px-2.5 py-1" style="font-size: 11.5px;">
+                        <i class="bi bi-box-arrow-up-right me-1"></i>Buka
+                      </a>
+                    {% elif lamp.path %}
+                      <a href="/media/{{ lamp.path }}" target="_blank" class="btn btn-sm btn-outline-primary text-nowrap px-2.5 py-1" style="font-size: 11.5px;">
+                        <i class="bi bi-box-arrow-up-right me-1"></i>Buka
+                      </a>
+                    {% else %}
+                      <span class="badge bg-secondary-subtle text-secondary px-2 py-1" style="font-size: 10.5px;">Tanpa Berkas</span>
+                    {% endif %}
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          {% elif form_data.dokumen_pendukung %}
+            <div class="p-3 bg-light rounded border d-flex align-items-center justify-content-between gap-2">
+              <div class="d-flex align-items-center gap-2 text-truncate">
+                <i class="bi bi-file-earmark-pdf-fill fs-3 text-danger"></i>
+                <div class="text-truncate">
+                  <div class="fw-semibold text-dark text-truncate" style="font-size: 12.5px;">{{ form_data.dokumen_pendukung }}</div>
+                  <span class="text-muted" style="font-size: 11px;">Berkas Terlampir</span>
+                </div>
+              </div>
+              <a href="/media/{{ form_data.dokumen_pendukung }}" target="_blank" class="btn btn-sm btn-outline-primary px-2.5 py-1 text-nowrap" style="font-size: 11.5px;">
+                <i class="bi bi-box-arrow-up-right me-1"></i>Buka
+              </a>
+            </div>
+          {% else %}
+            <div class="text-secondary small d-flex align-items-center gap-2 p-2 bg-light rounded">
+              <i class="bi bi-info-circle text-muted fs-5"></i>
+              <span>Tidak ada dokumen lampiran file yang diunggah.</span>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- ── 6. REALISASI PENGELUARAN & DOKUMEN PPVM (JDE) ── -->
+    <div class="accordion-item biaya-accordion-item">
+      <h2 class="accordion-header" id="headingBiayaRealisasi">
+        <button class="accordion-button collapsed biaya-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBiayaRealisasi" aria-expanded="false" aria-controls="collapseBiayaRealisasi">
+          <div class="d-flex align-items-center justify-content-between w-100 pe-3 flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-receipt text-primary" style="font-size: 15px;"></i>
+              <span>6. Informasi Transfer Dana &amp; Realisasi Dokumen PPVM (JDE)</span>
+            </div>
+            <span class="biaya-section-meta text-muted font-monospace">
+              {% if form_data.nomor_ppvm %}
+                PPVM: <strong class="text-primary">{{ form_data.nomor_ppvm }}</strong>
+              {% elif submission.current_stage_order >= 5 %}
+                <span class="text-warning fw-semibold">Menunggu Input PPVM</span>
+              {% else %}
+                <span class="text-muted">Menunggu Transfer</span>
+              {% endif %}
+            </span>
+          </div>
+        </button>
+      </h2>
+      <div id="collapseBiayaRealisasi" class="accordion-collapse collapse" aria-labelledby="headingBiayaRealisasi">
+        <div class="accordion-body biaya-card-body bg-white border-top">
+          <div class="row g-3">
+            {# Detail Eksekusi Transfer Finance #}
+            <div class="col-12 col-md-6">
+              <div class="p-3 rounded border bg-light h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                  <span class="biaya-kv-label"><i class="bi bi-send-check text-success me-1"></i>Status Transfer Dana (Finance)</span>
+                  {% if form_data.status_transfer_dana == 'Berhasil' or submission.current_stage_order > 4 or submission.status == 'approved' %}
+                    <span class="badge bg-success text-white font-monospace" style="font-size: 10px;">BERHASIL / CAIR</span>
+                  {% elif form_data.status_transfer_dana == 'Gagal' %}
+                    <span class="badge bg-danger text-white font-monospace" style="font-size: 10px;">TRANSFER GAGAL / ULANG</span>
+                  {% else %}
+                    <span class="badge bg-secondary font-monospace" style="font-size: 10px;">PENDING TRANSFER</span>
+                  {% endif %}
+                </div>
+                <div class="small text-dark mt-1">
+                  Tanggal Pencairan: <strong>{{ form_data.tanggal_transfer_dana|default:"-" }}</strong>
+                </div>
+                <div class="small text-dark mt-0.5">
+                  No. Referensi Bank: <span class="biaya-code-badge font-monospace">{{ form_data.nomor_referensi_transfer|default:"-" }}</span>
+                </div>
+              </div>
+            </div>
+
+            {# Detail Realisasi & No. PPVM JDE #}
+            <div class="col-12 col-md-6">
+              <div class="p-3 rounded border bg-white h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                  <span class="biaya-kv-label"><i class="bi bi-receipt text-primary me-1"></i>Dokumen PPVM (JDE) &amp; Realisasi</span>
+                  {% if submission.status == 'approved' %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace" style="font-size: 10px;">PPVM TERCOCOKKAN SAH</span>
+                  {% elif submission.current_stage_order >= 5 %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace" style="font-size: 10px;">TAHAP REALISASI / CLOSING</span>
+                  {% else %}
+                    <span class="badge bg-light text-muted border font-monospace" style="font-size: 10px;">MENUNGGU PENCAIRAN</span>
+                  {% endif %}
+                </div>
+                <div class="small text-dark mt-1">
+                  No. Dokumen PPVM (JDE): 
+                  {% if form_data.nomor_ppvm %}
+                    <span class="biaya-code-badge fw-bold text-primary font-monospace fs-6">{{ form_data.nomor_ppvm }}</span>
+                  {% else %}
+                    <span class="text-danger fw-semibold fst-italic">(Wajib diisi oleh Pemohon pada Tahap Realisasi)</span>
+                  {% endif %}
+                </div>
+                <div class="small text-dark mt-1">
+                  Total Realisasi Biaya: <strong>{{ form_data.realisasi_nominal|default:form_data.total_nominal|rupiah_format }}</strong>
+                </div>
+                {% if form_data.catatan_realisasi %}
+                  <div class="small text-muted mt-1 p-2 bg-light rounded">
+                    Catatan: {{ form_data.catatan_realisasi }}
+                  </div>
+                {% endif %}
+                {% if form_data.lampiran_realisasi %}
+                  <div class="mt-2 pt-2 border-top d-flex align-items-center justify-content-between">
+                    <span class="text-muted small"><i class="bi bi-paperclip me-1"></i>Bukti Nota Closing:</span>
+                    <a href="/media/{{ form_data.lampiran_realisasi }}" target="_blank" class="btn btn-xs btn-outline-primary py-0.5 px-2" style="font-size: 11px;">
+                      Lihat Nota
+                    </a>
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── 7. RIWAYAT & OTORISASI PERSETUJUAN DIGITAL ── -->
+    <div class="accordion-item biaya-accordion-item">
+      <h2 class="accordion-header" id="headingBiayaRiwayat">
+        <button class="accordion-button collapsed biaya-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBiayaRiwayat" aria-expanded="false" aria-controls="collapseBiayaRiwayat">
+          <div class="d-flex align-items-center justify-content-between w-100 pe-3 flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-clock-history text-primary" style="font-size: 15px;"></i>
+              <span>7. Riwayat &amp; Status Persetujuan Digital</span>
+            </div>
+            <span class="biaya-section-meta text-muted font-monospace">
+              Audit Trail &bull; 6-Tier Hierarchy
+            </span>
+          </div>
+        </button>
+      </h2>
+      <div id="collapseBiayaRiwayat" class="accordion-collapse collapse" aria-labelledby="headingBiayaRiwayat">
+        <div class="accordion-body biaya-card-body bg-white border-top">
+          <div class="row g-2 g-md-3">
+            {# ── 1. Pemohon (Kasir Cabang) ── #}
+            <div class="col-12 col-sm-6 col-lg-4">
+              <div class="p-3 rounded border bg-light h-100">
+                <div class="d-flex align-items-center justify-content-between mb-1.5">
+                  <span class="fw-bold small text-dark"><i class="bi bi-person-fill text-primary me-1"></i>1. Pemohon</span>
+                  <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace" style="font-size: 10px;">SUBMITTED</span>
+                </div>
+                <div class="fw-semibold text-dark small">{{ form_data.inisiator_nama|default:submission.submitter.get_full_name|default:submission.submitter.username }}</div>
+                <div class="text-muted" style="font-size: 11px;">{{ submission.created_at|date:"d M Y, H:i" }} WIB</div>
+                <div class="text-secondary small mt-1">Pengajuan biaya cabang diserahkan.</div>
+              </div>
+            </div>
+
+            {# ── 2. ASM (Area Sales Manager) ── #}
+            <div class="col-12 col-sm-6 col-lg-4">
+              <div class="p-3 rounded border {% if submission.current_stage_order > 1 or submission.status == 'approved' %}bg-light border-success-subtle{% elif submission.current_stage_order == 1 %}bg-white border-primary{% else %}bg-light opacity-75{% endif %} h-100">
+                <div class="d-flex align-items-center justify-content-between mb-1.5">
+                  <span class="fw-bold small text-dark"><i class="bi bi-briefcase-fill text-success me-1"></i>2. ASM</span>
+                  {% if submission.current_stage_order > 1 or submission.status == 'approved' %}
+                    <span class="badge bg-success text-white font-monospace" style="font-size: 10px;">DISETUJUI</span>
+                  {% elif submission.current_stage_order == 1 %}
+                    <span class="badge bg-primary text-white font-monospace" style="font-size: 10px;">MENUNGGU</span>
+                  {% else %}
+                    <span class="badge bg-secondary font-monospace" style="font-size: 10px;">PENDING</span>
+                  {% endif %}
+                </div>
+                <div class="fw-semibold text-dark small">
+                  {% if submission.sig_stage_1.approver_name %}
+                    {{ submission.sig_stage_1.approver_name }}
+                  {% else %}
+                    Area Sales Manager
+                  {% endif %}
+                </div>
+                <div class="text-muted" style="font-size: 11px;">
+                  {% if submission.sig_stage_1.stamped_at %}
+                    {{ submission.sig_stage_1.stamped_at }}
+                  {% elif submission.current_stage_order > 1 or submission.status == 'approved' %}
+                    Terverifikasi Digital
+                  {% else %}
+                    Belum ditinjau
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+
+            {# ── 3. PIC Pusat ── #}
+            <div class="col-12 col-sm-6 col-lg-4">
+              <div class="p-3 rounded border {% if submission.current_stage_order > 2 or submission.status == 'approved' %}bg-light border-success-subtle{% elif submission.current_stage_order == 2 %}bg-white border-primary{% else %}bg-light opacity-75{% endif %} h-100">
+                <div class="d-flex align-items-center justify-content-between mb-1.5">
+                  <span class="fw-bold small text-dark"><i class="bi bi-shield-check text-success me-1"></i>3. PIC Pusat</span>
+                  {% if submission.current_stage_order > 2 or submission.status == 'approved' %}
+                    <span class="badge bg-success text-white font-monospace" style="font-size: 10px;">DISETUJUI</span>
+                  {% elif submission.current_stage_order == 2 %}
+                    <span class="badge bg-primary text-white font-monospace" style="font-size: 10px;">MENUNGGU</span>
+                  {% else %}
+                    <span class="badge bg-secondary font-monospace" style="font-size: 10px;">PENDING</span>
+                  {% endif %}
+                </div>
+                <div class="fw-semibold text-dark small">
+                  {% if submission.sig_stage_2.approver_name %}
+                    {{ submission.sig_stage_2.approver_name }}
+                  {% else %}
+                    PIC Divisi Pusat
+                  {% endif %}
+                </div>
+                <div class="text-muted" style="font-size: 11px;">
+                  {% if submission.sig_stage_2.stamped_at %}
+                    {{ submission.sig_stage_2.stamped_at }}
+                  {% elif submission.current_stage_order > 2 or submission.status == 'approved' %}
+                    Terverifikasi Digital
+                  {% else %}
+                    Belum diverifikasi
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+
+            {# ── 4. GM Pusat ── #}
+            <div class="col-12 col-sm-6 col-lg-4">
+              <div class="p-3 rounded border {% if submission.current_stage_order > 3 or submission.status == 'approved' %}bg-light border-success-subtle{% elif submission.current_stage_order == 3 %}bg-white border-primary{% else %}bg-light opacity-75{% endif %} h-100">
+                <div class="d-flex align-items-center justify-content-between mb-1.5">
+                  <span class="fw-bold small text-dark"><i class="bi bi-award-fill text-success me-1"></i>4. GM Pusat</span>
+                  {% if submission.current_stage_order > 3 or submission.status == 'approved' %}
+                    <span class="badge bg-success text-white font-monospace" style="font-size: 10px;">DISETUJUI</span>
+                  {% elif submission.current_stage_order == 3 %}
+                    <span class="badge bg-primary text-white font-monospace" style="font-size: 10px;">MENUNGGU</span>
+                  {% else %}
+                    <span class="badge bg-secondary font-monospace" style="font-size: 10px;">PENDING</span>
+                  {% endif %}
+                </div>
+                <div class="fw-semibold text-dark small">
+                  {% if submission.sig_stage_3.approver_name %}
+                    {{ submission.sig_stage_3.approver_name }}
+                  {% else %}
+                    General Manager Sales
+                  {% endif %}
+                </div>
+                <div class="text-muted" style="font-size: 11px;">
+                  {% if submission.sig_stage_3.stamped_at %}
+                    {{ submission.sig_stage_3.stamped_at }}
+                  {% elif submission.current_stage_order > 3 or submission.status == 'approved' %}
+                    Terverifikasi Digital
+                  {% else %}
+                    Belum disetujui GM
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+
+            {# ── 5. Finance (Transfer Dana) ── #}
+            <div class="col-12 col-sm-6 col-lg-4">
+              <div class="p-3 rounded border {% if submission.current_stage_order > 4 or submission.status == 'approved' %}bg-light border-success-subtle{% elif submission.current_stage_order == 4 %}bg-white border-primary{% else %}bg-light opacity-75{% endif %} h-100">
+                <div class="d-flex align-items-center justify-content-between mb-1.5">
+                  <span class="fw-bold small text-dark"><i class="bi bi-cash-stack text-success me-1"></i>5. Finance Cabang</span>
+                  {% if submission.current_stage_order > 4 or submission.status == 'approved' %}
+                    <span class="badge bg-success text-white font-monospace" style="font-size: 10px;">DITRANSFER</span>
+                  {% elif submission.current_stage_order == 4 %}
+                    <span class="badge bg-primary text-white font-monospace" style="font-size: 10px;">MENUNGGU</span>
+                  {% else %}
+                    <span class="badge bg-secondary font-monospace" style="font-size: 10px;">PENDING</span>
+                  {% endif %}
+                </div>
+                <div class="fw-semibold text-dark small">
+                  {% if submission.sig_stage_4.approver_name %}
+                    {{ submission.sig_stage_4.approver_name }}
+                  {% else %}
+                    Finance (Pencairan)
+                  {% endif %}
+                </div>
+                <div class="text-muted" style="font-size: 11px;">
+                  {% if form_data.tanggal_transfer_dana %}
+                    Cair: {{ form_data.tanggal_transfer_dana }}
+                  {% elif submission.sig_stage_4.stamped_at %}
+                    {{ submission.sig_stage_4.stamped_at }}
+                  {% else %}
+                    Belum ditransfer
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+
+            {# ── 6. Finance Pusat (Closing PPVM) ── #}
+            <div class="col-12 col-sm-6 col-lg-4">
+              <div class="p-3 rounded border {% if submission.status == 'approved' %}bg-light border-success-subtle{% elif submission.current_stage_order == 6 %}bg-white border-primary{% else %}bg-light opacity-75{% endif %} h-100">
+                <div class="d-flex align-items-center justify-content-between mb-1.5">
+                  <span class="fw-bold small text-dark"><i class="bi bi-patch-check-fill text-success me-1"></i>6. Finance Pusat</span>
+                  {% if submission.status == 'approved' %}
+                    <span class="badge bg-success text-white font-monospace" style="font-size: 10px;">CLOSED</span>
+                  {% elif submission.current_stage_order == 6 %}
+                    <span class="badge bg-primary text-white font-monospace" style="font-size: 10px;">VERIFIKASI PPVM</span>
+                  {% else %}
+                    <span class="badge bg-secondary font-monospace" style="font-size: 10px;">PENDING</span>
+                  {% endif %}
+                </div>
+                <div class="fw-semibold text-dark small">
+                  {% if submission.sig_stage_6.approver_name %}
+                    {{ submission.sig_stage_6.approver_name }}
+                  {% else %}
+                    Finance (Verifikasi Closing)
+                  {% endif %}
+                </div>
+                <div class="text-muted" style="font-size: 11px;">
+                  {% if submission.sig_stage_6.stamped_at %}
+                    {{ submission.sig_stage_6.stamped_at }}
+                  {% elif submission.status == 'approved' %}
+                    Closing Sah
+                  {% else %}
+                    Menunggu realisasi &amp; closing
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {# Riwayat Telaah Delegasi Staf jika ada #}
+          {% if form_data.delegation_history %}
+            <div class="mt-3 pt-3 border-top w-100">
+              <h6 class="fw-bold text-dark small mb-2 d-flex align-items-center gap-1.5">
+                <i class="bi bi-person-gear text-primary"></i>
+                <span>Riwayat Telaah Delegasi Staf (HRMS Sub-Review):</span>
+              </h6>
+              <div class="table-responsive">
+                <table class="table table-bordered table-sm table-hover align-middle mb-0" style="font-size: 12px;">
+                  <thead class="table-light text-secondary" style="font-size: 11px; text-transform: uppercase;">
+                    <tr>
+                      <th class="py-2 px-2" style="width: 25%;">Staf Pelaksana</th>
+                      <th class="py-2 px-2" style="width: 25%;">Pendelegasi &amp; Tahap</th>
+                      <th class="py-2 px-2" style="width: 18%;">Waktu Selesai</th>
+                      <th class="py-2 px-2">Catatan &amp; Rekomendasi Staf</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for dh in form_data.delegation_history %}
+                    <tr>
+                      <td class="px-2">
+                        <div class="fw-bold text-dark">
+                          <i class="bi bi-person-check-fill text-success me-1"></i>{{ dh.delegated_to }}
+                        </div>
+                        <span class="badge bg-light text-secondary border font-monospace" style="font-size: 9.5px;">Staf Penelaah</span>
+                      </td>
+                      <td class="px-2">
+                        <div class="fw-semibold text-dark">{{ dh.delegated_by }}</div>
+                        <div class="text-muted small" style="font-size: 10.5px;">{{ dh.stage_name }}</div>
+                      </td>
+                      <td class="px-2 text-nowrap text-secondary font-monospace" style="font-size: 11px;">
+                        {{ dh.completed_at }}
+                      </td>
+                      <td class="px-2">
+                        <div class="text-success small fw-medium">
+                          {{ dh.staff_notes }}
+                        </div>
+                      </td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
   </div>
 </div>
-
