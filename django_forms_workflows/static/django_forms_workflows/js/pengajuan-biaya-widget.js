@@ -188,7 +188,13 @@
         ];
         downstreamNames.forEach(function (name) {
             var fw = getFieldWrapper(name);
-            if (fw) fw.style.display = 'none';
+            if (fw) {
+                fw.style.display = 'none';
+                fw.querySelectorAll('input, select, textarea').forEach(function (ctrl) {
+                    ctrl.required = false;
+                    ctrl.removeAttribute('required');
+                });
+            }
         });
 
         // Hide original generic headers if any
@@ -356,13 +362,13 @@
                     '<table class="table table-bordered table-hover align-middle mb-2" id="table_item_pengajuan">' +
                         '<thead class="table-light">' +
                             '<tr>' +
-                                '<th style="width: 50px;" class="text-center">No</th>' +
-                                '<th style="min-width: 250px;">Deskripsi</th>' +
-                                '<th style="width: 100px;">Qty</th>' +
-                                '<th style="width: 130px;">Satuan</th>' +
-                                '<th style="width: 180px;">Harga Satuan</th>' +
-                                '<th style="width: 190px;">Subtotal</th>' +
-                                '<th style="width: 60px;" class="text-center">Aksi</th>' +
+                                '<th style="width: 48px;" class="text-center">No</th>' +
+                                '<th style="min-width: 260px;">Deskripsi</th>' +
+                                '<th style="min-width: 90px; width: 95px;">Qty</th>' +
+                                '<th style="min-width: 155px; width: 160px;">Satuan</th>' +
+                                '<th style="min-width: 175px; width: 185px;">Harga Satuan</th>' +
+                                '<th style="min-width: 155px; width: 165px;">Subtotal</th>' +
+                                '<th style="width: 56px;" class="text-center">Aksi</th>' +
                             '</tr>' +
                         '</thead>' +
                         '<tbody id="tbody_item_pengajuan"></tbody>' +
@@ -540,8 +546,8 @@
             itemsList.push({
                 deskripsi: '',
                 qty: 1,
-                satuan: 'Pcs',
-                harga_satuan: 0,
+                satuan: '',
+                harga_satuan: '',
                 subtotal: 0
             });
         }
@@ -555,16 +561,19 @@
             var tr = document.createElement('tr');
             tr.className = 'item-pengajuan-row';
 
-            var satuanOptionsHtml = '';
+            var currentSatuan = itemData.satuan || '';
+            var satuanOptionsHtml = '<option value=""' + (!currentSatuan ? ' selected' : '') + '>Pilih Satuan</option>';
             SATUAN_OPTIONS.forEach(function (sat) {
-                var isSelected = (itemData.satuan === sat);
+                var isSelected = (currentSatuan === sat);
                 satuanOptionsHtml += '<option value="' + sat + '"' + (isSelected ? ' selected' : '') + '>' + sat + '</option>';
             });
 
             var descVal = (itemData.deskripsi || itemData.nama || '').replace(/"/g, '&quot;');
             var qtyVal = parseInt(itemData.qty, 10) || 1;
-            var hargaVal = parseInt(itemData.harga_satuan || itemData.harga, 10) || 0;
-            var subtotalVal = qtyVal * hargaVal;
+            var rawHarga = itemData.harga_satuan !== undefined ? itemData.harga_satuan : itemData.harga;
+            var hargaNum = parseInt(rawHarga, 10);
+            var hargaAttrVal = (!isNaN(hargaNum) && hargaNum > 0) ? hargaNum : '';
+            var subtotalVal = qtyVal * ((!isNaN(hargaNum) && hargaNum > 0) ? hargaNum : 0);
 
             tr.innerHTML = 
                 '<td class="text-center fw-bold row-index-cell">' + (index + 1) + '</td>' +
@@ -575,12 +584,12 @@
                     '<input type="number" class="form-control form-control-sm text-center item-input-qty" min="1" value="' + qtyVal + '">' +
                 '</td>' +
                 '<td>' +
-                    '<select class="form-select form-select-sm item-select-satuan">' + satuanOptionsHtml + '</select>' +
+                    '<select class="form-select form-select-sm item-select-satuan" required>' + satuanOptionsHtml + '</select>' +
                 '</td>' +
                 '<td>' +
                     '<div class="input-group input-group-sm">' +
                         '<span class="input-group-text bg-light">Rp</span>' +
-                        '<input type="number" class="form-control form-control-sm text-end font-monospace item-input-harga" min="0" step="500" value="' + hargaVal + '">' +
+                        '<input type="number" class="form-control form-control-sm text-end font-monospace item-input-harga" min="1" step="500" placeholder="0" value="' + hargaAttrVal + '" required>' +
                     '</div>' +
                 '</td>' +
                 '<td>' +
@@ -629,7 +638,8 @@
                     // Reset single row
                     inputDesc.value = '';
                     inputQty.value = 1;
-                    inputHarga.value = 0;
+                    selectSatuan.value = '';
+                    inputHarga.value = '';
                 }
                 reindexTableRows();
                 recalculateItemTable();
@@ -668,7 +678,7 @@
                 }
 
                 var qty = parseInt(inputQty ? inputQty.value : 1, 10) || 1;
-                var satuan = selectSatuan ? selectSatuan.value : 'Pcs';
+                var satuan = selectSatuan ? selectSatuan.value : '';
                 var harga = parseInt(inputHarga ? inputHarga.value : 0, 10) || 0;
                 var subtotal = qty * harga;
 
@@ -748,16 +758,13 @@
         recalculateItemTable();
 
         btnAddItemRow.addEventListener('click', function () {
-            var currentCategory = inputKategori ? inputKategori.value : 'ATK';
-            var catInfo = KATEGORI_MAPPING[currentCategory] || KATEGORI_MAPPING['ATK'];
-            var defaultSatuan = catInfo.defaultSatuan || 'Pcs';
             var newIdx = tbodyItems.querySelectorAll('tr.item-pengajuan-row').length;
 
             tbodyItems.appendChild(createItemRow({
                 deskripsi: '',
                 qty: 1,
-                satuan: defaultSatuan,
-                harga_satuan: 0,
+                satuan: '',
+                harga_satuan: '',
                 subtotal: 0
             }, newIdx));
 
@@ -841,9 +848,139 @@
         // =========================================================================
         // FORM SUBMISSION VALIDATION & DATA SYNC
         // =========================================================================
+        function showBiayaValidationAlert(errorsList, firstInvalidEl) {
+            var existingAlert = form.querySelector('#biaya_validation_alert');
+            if (existingAlert) existingAlert.remove();
+
+            var alertDiv = document.createElement('div');
+            alertDiv.id = 'biaya_validation_alert';
+            alertDiv.className = 'alert alert-danger border-danger shadow-sm mb-3';
+            alertDiv.setAttribute('role', 'alert');
+
+            var itemsHtml = errorsList.map(function (msg) {
+                return '<li>' + msg + '</li>';
+            }).join('');
+
+            alertDiv.innerHTML =
+                '<div class="d-flex align-items-start gap-2">' +
+                    '<i class="bi bi-exclamation-triangle-fill fs-5 text-danger mt-0.5 flex-shrink-0"></i>' +
+                    '<div class="w-100">' +
+                        '<div class="fw-bold mb-1">Pengajuan belum dapat disimpan / dikirim. Mohon periksa kembali data berikut:</div>' +
+                        '<ul class="mb-0 ps-3 small">' + itemsHtml + '</ul>' +
+                    '</div>' +
+                    '<button type="button" class="btn-close" aria-label="Close" onclick="this.closest(\'#biaya_validation_alert\').remove()"></button>' +
+                '</div>';
+
+            var footerBar = form.querySelector('.form-wizard-footer');
+            if (footerBar && footerBar.parentNode) {
+                footerBar.parentNode.insertBefore(alertDiv, footerBar);
+            } else {
+                form.insertBefore(alertDiv, form.firstChild);
+            }
+
+            if (firstInvalidEl) {
+                firstInvalidEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                setTimeout(function () {
+                    try { firstInvalidEl.focus(); } catch (err) {}
+                }, 250);
+            } else {
+                alertDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        // Clear invalid state on input/change
+        form.addEventListener('input', function (e) {
+            if (e.target && e.target.classList) {
+                e.target.classList.remove('is-invalid');
+            }
+        });
+        form.addEventListener('change', function (e) {
+            if (e.target && e.target.classList) {
+                e.target.classList.remove('is-invalid');
+            }
+        });
+
         form.addEventListener('submit', function (e) {
             recalculateItemTable();
             syncLampiranData();
+
+            // Jika user klik "Simpan Draft", izinkan simpan tanpa validasi wajib
+            var submitter = e.submitter || document.activeElement;
+            if (submitter && (submitter.value === 'draft' || submitter.id === 'btnSaveDraft')) {
+                var existingAlert = form.querySelector('#biaya_validation_alert');
+                if (existingAlert) existingAlert.remove();
+                return true;
+            }
+
+            // Validasi field utama & item pengajuan saat Submit
+            var errors = [];
+            var firstInvalid = null;
+            form.querySelectorAll('.is-invalid').forEach(function (el) {
+                el.classList.remove('is-invalid');
+            });
+
+            var requiredMainFields = [
+                { name: 'cabang', label: 'Cabang' },
+                { name: 'kategori_barang', label: 'Kategori Barang' },
+                { name: 'metode_pembayaran', label: 'Metode Pembayaran' }
+            ];
+            requiredMainFields.forEach(function (f) {
+                var el = form.querySelector('[name="' + f.name + '"]');
+                if (el && !String(el.value || '').trim()) {
+                    el.classList.add('is-invalid');
+                    errors.push('<strong>' + f.label + '</strong> wajib dipilih/diisi.');
+                    if (!firstInvalid) firstInvalid = el;
+                }
+            });
+
+            var rows = tbodyItems.querySelectorAll('tr.item-pengajuan-row');
+            var totalEstimasi = 0;
+            rows.forEach(function (row, idx) {
+                var inputDesc = row.querySelector('.item-input-desc');
+                var inputQty = row.querySelector('.item-input-qty');
+                var selSatuan = row.querySelector('.item-select-satuan');
+                var inputHarga = row.querySelector('.item-input-harga');
+                var rowNum = idx + 1;
+
+                var qtyVal = parseInt(inputQty ? inputQty.value : 0, 10) || 0;
+                var hargaVal = parseInt(inputHarga ? inputHarga.value : 0, 10) || 0;
+                totalEstimasi += (qtyVal * hargaVal);
+
+                if (inputDesc && !inputDesc.value.trim()) {
+                    inputDesc.classList.add('is-invalid');
+                    errors.push('<strong>Deskripsi Item #' + rowNum + '</strong> wajib diisi.');
+                    if (!firstInvalid) firstInvalid = inputDesc;
+                }
+                if (qtyVal < 1) {
+                    if (inputQty) inputQty.classList.add('is-invalid');
+                    errors.push('<strong>Qty Item #' + rowNum + '</strong> minimal 1.');
+                    if (!firstInvalid) firstInvalid = inputQty;
+                }
+                if (selSatuan && !selSatuan.value) {
+                    selSatuan.classList.add('is-invalid');
+                    errors.push('<strong>Satuan Item #' + rowNum + '</strong> wajib dipilih (tidak boleh kosong).');
+                    if (!firstInvalid) firstInvalid = selSatuan;
+                }
+                if (hargaVal <= 0) {
+                    if (inputHarga) inputHarga.classList.add('is-invalid');
+                    errors.push('<strong>Harga Satuan Item #' + rowNum + '</strong> harus lebih dari Rp 0 (tidak boleh 0).');
+                    if (!firstInvalid) firstInvalid = inputHarga;
+                }
+            });
+            if (errors.length === 0 && totalEstimasi <= 0) {
+                errors.push('<strong>Total Nominal Pengajuan</strong> tidak boleh Rp 0.');
+            }
+
+            if (errors.length > 0) {
+                e.preventDefault();
+                e.stopPropagation();
+                showBiayaValidationAlert(errors, firstInvalid);
+                return false;
+            }
+
+            var oldAlert = form.querySelector('#biaya_validation_alert');
+            if (oldAlert) oldAlert.remove();
+            return true;
         });
 
         console.log('[PengajuanBiayaWidget] 5-section restructuring initialized successfully.');

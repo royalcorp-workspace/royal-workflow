@@ -44,6 +44,8 @@ def forms_workflows(request):
             is_only_kasir = (
                 "Kasir Cabang (Pemohon)" in user_group_names
                 and not user_group_names.intersection({
+                    "Sales Area Manager",
+                    "Branch Manager",
                     "Atasan Cabang (Manager Cabang)",
                     "Area Sales Manager (L1)",
                     "PIC Pusat (Operasional & Umum)",

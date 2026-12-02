@@ -244,12 +244,12 @@
               <span>Alur Persetujuan &amp; Status Pengajuan Biaya (Digital Workflow)</span>
             </div>
             <div class="d-flex align-items-center gap-2">
-              <a href="{% url 'forms_workflows:submission_pdf' submission.id %}Pengajuan_Biaya_{{ submission.id }}.pdf" target="_blank" class="btn btn-xs btn-outline-danger d-inline-flex align-items-center gap-1 shadow-sm fw-semibold py-0.5 px-2" style="font-size: 11px;" title="Cetak Dokumen Pengajuan Biaya resmi" onclick="event.stopPropagation();">
-                <i class="bi bi-printer-fill text-danger"></i>
-                <span>Cetak PDF</span>
-              </a>
-              <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 font-monospace" style="font-size: 11px;">
-                <i class="bi bi-activity me-1"></i>Status: {{ submission.get_status_display }}
+              <span class="badge bg-light text-secondary border px-2 py-1 font-monospace" style="font-size: 11px;">
+                {% if submission.status == 'approved' %}
+                  Selesai (6/6)
+                {% else %}
+                  Tahap {{ submission.current_stage_order|default:1 }} / 6
+                {% endif %}
               </span>
             </div>
           </div>
@@ -645,6 +645,52 @@
               </div>
             {% endif %}
           </div>
+
+          {# Riwayat Telaah Delegasi Staf jika ada #}
+          {% if form_data.delegation_history %}
+            <div class="mt-3 pt-3 border-top w-100">
+              <h6 class="fw-bold text-dark small mb-2 d-flex align-items-center gap-1.5">
+                <i class="bi bi-person-gear text-primary"></i>
+                <span>Riwayat Telaah Delegasi Staf (HRMS Sub-Review):</span>
+              </h6>
+              <div class="table-responsive">
+                <table class="table table-bordered table-sm table-hover align-middle mb-0" style="font-size: 12px;">
+                  <thead class="table-light text-secondary" style="font-size: 11px; text-transform: uppercase;">
+                    <tr>
+                      <th class="py-2 px-2" style="width: 25%;">Staf Pelaksana</th>
+                      <th class="py-2 px-2" style="width: 25%;">Pendelegasi &amp; Tahap</th>
+                      <th class="py-2 px-2" style="width: 18%;">Waktu Selesai</th>
+                      <th class="py-2 px-2">Catatan &amp; Rekomendasi Staf</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for dh in form_data.delegation_history %}
+                    <tr>
+                      <td class="px-2">
+                        <div class="fw-bold text-dark">
+                          <i class="bi bi-person-check-fill text-success me-1"></i>{{ dh.delegated_to }}
+                        </div>
+                        <span class="badge bg-light text-secondary border font-monospace" style="font-size: 9.5px;">Staf Penelaah</span>
+                      </td>
+                      <td class="px-2">
+                        <div class="fw-semibold text-dark">{{ dh.delegated_by }}</div>
+                        <div class="text-muted small" style="font-size: 10.5px;">{{ dh.stage_name }}</div>
+                      </td>
+                      <td class="px-2 text-nowrap text-secondary font-monospace" style="font-size: 11px;">
+                        {{ dh.completed_at }}
+                      </td>
+                      <td class="px-2">
+                        <div class="text-success small fw-medium">
+                          {{ dh.staff_notes }}
+                        </div>
+                      </td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          {% endif %}
         </div>
       </div>
     </div>
@@ -683,10 +729,6 @@
                 <span>{{ form_data.urgensi_pengajuan|default:"Normal (SLA Standar)" }}</span>
               </span>
             {% endif %}
-
-            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1.5 fw-semibold font-monospace" style="font-size: 12px;">
-              <i class="bi bi-credit-card-2-front me-1"></i>{{ form_data.metode_pencairan|default:"Transfer Rekening Bank" }}
-            </span>
 
             {% if form_data.nomor_ppvm %}
               <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 fw-bold font-monospace" style="font-size: 12px;">
@@ -1017,6 +1059,7 @@
     </div>
 
     <!-- ── 6. REALISASI PENGELUARAN & DOKUMEN PPVM (JDE) ── -->
+    {% if submission.current_stage_order >= 4 or submission.status == 'approved' or form_data.nomor_ppvm or form_data.status_transfer_dana %}
     <div class="accordion-item biaya-accordion-item">
       <h2 class="accordion-header" id="headingBiayaRealisasi">
         <button class="accordion-button collapsed biaya-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBiayaRealisasi" aria-expanded="false" aria-controls="collapseBiayaRealisasi">
@@ -1105,247 +1148,7 @@
         </div>
       </div>
     </div>
-
-    <!-- ── 7. RIWAYAT & OTORISASI PERSETUJUAN DIGITAL ── -->
-    <div class="accordion-item biaya-accordion-item">
-      <h2 class="accordion-header" id="headingBiayaRiwayat">
-        <button class="accordion-button collapsed biaya-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBiayaRiwayat" aria-expanded="false" aria-controls="collapseBiayaRiwayat">
-          <div class="d-flex align-items-center justify-content-between w-100 pe-3 flex-wrap gap-2">
-            <div class="d-flex align-items-center gap-2">
-              <i class="bi bi-clock-history text-primary" style="font-size: 15px;"></i>
-              <span>7. Riwayat &amp; Status Persetujuan Digital</span>
-            </div>
-            <span class="biaya-section-meta text-muted font-monospace">
-              Audit Trail &bull; 6-Tier Hierarchy
-            </span>
-          </div>
-        </button>
-      </h2>
-      <div id="collapseBiayaRiwayat" class="accordion-collapse collapse" aria-labelledby="headingBiayaRiwayat">
-        <div class="accordion-body biaya-card-body bg-white border-top">
-          <div class="row g-2 g-md-3">
-            {# ── 1. Pemohon (Kasir Cabang) ── #}
-            <div class="col-12 col-sm-6 col-lg-4">
-              <div class="p-3 rounded border bg-light h-100">
-                <div class="d-flex align-items-center justify-content-between mb-1.5">
-                  <span class="fw-bold small text-dark"><i class="bi bi-person-fill text-primary me-1"></i>1. Pemohon</span>
-                  <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace" style="font-size: 10px;">SUBMITTED</span>
-                </div>
-                <div class="fw-semibold text-dark small">{{ form_data.inisiator_nama|default:submission.submitter.get_full_name|default:submission.submitter.username }}</div>
-                <div class="text-muted" style="font-size: 11px;">{{ submission.created_at|date:"d M Y, H:i" }} WIB</div>
-                <div class="text-secondary small mt-1">Pengajuan biaya cabang diserahkan.</div>
-              </div>
-            </div>
-
-            {# ── 2. ASM (Area Sales Manager) ── #}
-            <div class="col-12 col-sm-6 col-lg-4">
-              <div class="p-3 rounded border {% if submission.current_stage_order > 1 or submission.status == 'approved' %}bg-light border-success-subtle{% elif submission.current_stage_order == 1 %}bg-white border-primary{% else %}bg-light opacity-75{% endif %} h-100">
-                <div class="d-flex align-items-center justify-content-between mb-1.5">
-                  <span class="fw-bold small text-dark"><i class="bi bi-briefcase-fill text-success me-1"></i>2. ASM</span>
-                  {% if submission.current_stage_order > 1 or submission.status == 'approved' %}
-                    <span class="badge bg-success text-white font-monospace" style="font-size: 10px;">DISETUJUI</span>
-                  {% elif submission.current_stage_order == 1 %}
-                    <span class="badge bg-primary text-white font-monospace" style="font-size: 10px;">MENUNGGU</span>
-                  {% else %}
-                    <span class="badge bg-secondary font-monospace" style="font-size: 10px;">PENDING</span>
-                  {% endif %}
-                </div>
-                <div class="fw-semibold text-dark small">
-                  {% if submission.sig_stage_1.approver_name %}
-                    {{ submission.sig_stage_1.approver_name }}
-                  {% else %}
-                    Area Sales Manager
-                  {% endif %}
-                </div>
-                <div class="text-muted" style="font-size: 11px;">
-                  {% if submission.sig_stage_1.stamped_at %}
-                    {{ submission.sig_stage_1.stamped_at }}
-                  {% elif submission.current_stage_order > 1 or submission.status == 'approved' %}
-                    Terverifikasi Digital
-                  {% else %}
-                    Belum ditinjau
-                  {% endif %}
-                </div>
-              </div>
-            </div>
-
-            {# ── 3. PIC Pusat ── #}
-            <div class="col-12 col-sm-6 col-lg-4">
-              <div class="p-3 rounded border {% if submission.current_stage_order > 2 or submission.status == 'approved' %}bg-light border-success-subtle{% elif submission.current_stage_order == 2 %}bg-white border-primary{% else %}bg-light opacity-75{% endif %} h-100">
-                <div class="d-flex align-items-center justify-content-between mb-1.5">
-                  <span class="fw-bold small text-dark"><i class="bi bi-shield-check text-success me-1"></i>3. PIC Pusat</span>
-                  {% if submission.current_stage_order > 2 or submission.status == 'approved' %}
-                    <span class="badge bg-success text-white font-monospace" style="font-size: 10px;">DISETUJUI</span>
-                  {% elif submission.current_stage_order == 2 %}
-                    <span class="badge bg-primary text-white font-monospace" style="font-size: 10px;">MENUNGGU</span>
-                  {% else %}
-                    <span class="badge bg-secondary font-monospace" style="font-size: 10px;">PENDING</span>
-                  {% endif %}
-                </div>
-                <div class="fw-semibold text-dark small">
-                  {% if submission.sig_stage_2.approver_name %}
-                    {{ submission.sig_stage_2.approver_name }}
-                  {% else %}
-                    PIC Divisi Pusat
-                  {% endif %}
-                </div>
-                <div class="text-muted" style="font-size: 11px;">
-                  {% if submission.sig_stage_2.stamped_at %}
-                    {{ submission.sig_stage_2.stamped_at }}
-                  {% elif submission.current_stage_order > 2 or submission.status == 'approved' %}
-                    Terverifikasi Digital
-                  {% else %}
-                    Belum diverifikasi
-                  {% endif %}
-                </div>
-              </div>
-            </div>
-
-            {# ── 4. GM Pusat ── #}
-            <div class="col-12 col-sm-6 col-lg-4">
-              <div class="p-3 rounded border {% if submission.current_stage_order > 3 or submission.status == 'approved' %}bg-light border-success-subtle{% elif submission.current_stage_order == 3 %}bg-white border-primary{% else %}bg-light opacity-75{% endif %} h-100">
-                <div class="d-flex align-items-center justify-content-between mb-1.5">
-                  <span class="fw-bold small text-dark"><i class="bi bi-award-fill text-success me-1"></i>4. GM Pusat</span>
-                  {% if submission.current_stage_order > 3 or submission.status == 'approved' %}
-                    <span class="badge bg-success text-white font-monospace" style="font-size: 10px;">DISETUJUI</span>
-                  {% elif submission.current_stage_order == 3 %}
-                    <span class="badge bg-primary text-white font-monospace" style="font-size: 10px;">MENUNGGU</span>
-                  {% else %}
-                    <span class="badge bg-secondary font-monospace" style="font-size: 10px;">PENDING</span>
-                  {% endif %}
-                </div>
-                <div class="fw-semibold text-dark small">
-                  {% if submission.sig_stage_3.approver_name %}
-                    {{ submission.sig_stage_3.approver_name }}
-                  {% else %}
-                    General Manager Sales
-                  {% endif %}
-                </div>
-                <div class="text-muted" style="font-size: 11px;">
-                  {% if submission.sig_stage_3.stamped_at %}
-                    {{ submission.sig_stage_3.stamped_at }}
-                  {% elif submission.current_stage_order > 3 or submission.status == 'approved' %}
-                    Terverifikasi Digital
-                  {% else %}
-                    Belum disetujui GM
-                  {% endif %}
-                </div>
-              </div>
-            </div>
-
-            {# ── 5. Finance (Transfer Dana) ── #}
-            <div class="col-12 col-sm-6 col-lg-4">
-              <div class="p-3 rounded border {% if submission.current_stage_order > 4 or submission.status == 'approved' %}bg-light border-success-subtle{% elif submission.current_stage_order == 4 %}bg-white border-primary{% else %}bg-light opacity-75{% endif %} h-100">
-                <div class="d-flex align-items-center justify-content-between mb-1.5">
-                  <span class="fw-bold small text-dark"><i class="bi bi-cash-stack text-success me-1"></i>5. Finance Cabang</span>
-                  {% if submission.current_stage_order > 4 or submission.status == 'approved' %}
-                    <span class="badge bg-success text-white font-monospace" style="font-size: 10px;">DITRANSFER</span>
-                  {% elif submission.current_stage_order == 4 %}
-                    <span class="badge bg-primary text-white font-monospace" style="font-size: 10px;">MENUNGGU</span>
-                  {% else %}
-                    <span class="badge bg-secondary font-monospace" style="font-size: 10px;">PENDING</span>
-                  {% endif %}
-                </div>
-                <div class="fw-semibold text-dark small">
-                  {% if submission.sig_stage_4.approver_name %}
-                    {{ submission.sig_stage_4.approver_name }}
-                  {% else %}
-                    Finance (Pencairan)
-                  {% endif %}
-                </div>
-                <div class="text-muted" style="font-size: 11px;">
-                  {% if form_data.tanggal_transfer_dana %}
-                    Cair: {{ form_data.tanggal_transfer_dana }}
-                  {% elif submission.sig_stage_4.stamped_at %}
-                    {{ submission.sig_stage_4.stamped_at }}
-                  {% else %}
-                    Belum ditransfer
-                  {% endif %}
-                </div>
-              </div>
-            </div>
-
-            {# ── 6. Finance Pusat (Closing PPVM) ── #}
-            <div class="col-12 col-sm-6 col-lg-4">
-              <div class="p-3 rounded border {% if submission.status == 'approved' %}bg-light border-success-subtle{% elif submission.current_stage_order == 6 %}bg-white border-primary{% else %}bg-light opacity-75{% endif %} h-100">
-                <div class="d-flex align-items-center justify-content-between mb-1.5">
-                  <span class="fw-bold small text-dark"><i class="bi bi-patch-check-fill text-success me-1"></i>6. Finance Pusat</span>
-                  {% if submission.status == 'approved' %}
-                    <span class="badge bg-success text-white font-monospace" style="font-size: 10px;">CLOSED</span>
-                  {% elif submission.current_stage_order == 6 %}
-                    <span class="badge bg-primary text-white font-monospace" style="font-size: 10px;">VERIFIKASI PPVM</span>
-                  {% else %}
-                    <span class="badge bg-secondary font-monospace" style="font-size: 10px;">PENDING</span>
-                  {% endif %}
-                </div>
-                <div class="fw-semibold text-dark small">
-                  {% if submission.sig_stage_6.approver_name %}
-                    {{ submission.sig_stage_6.approver_name }}
-                  {% else %}
-                    Finance (Verifikasi Closing)
-                  {% endif %}
-                </div>
-                <div class="text-muted" style="font-size: 11px;">
-                  {% if submission.sig_stage_6.stamped_at %}
-                    {{ submission.sig_stage_6.stamped_at }}
-                  {% elif submission.status == 'approved' %}
-                    Closing Sah
-                  {% else %}
-                    Menunggu realisasi &amp; closing
-                  {% endif %}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {# Riwayat Telaah Delegasi Staf jika ada #}
-          {% if form_data.delegation_history %}
-            <div class="mt-3 pt-3 border-top w-100">
-              <h6 class="fw-bold text-dark small mb-2 d-flex align-items-center gap-1.5">
-                <i class="bi bi-person-gear text-primary"></i>
-                <span>Riwayat Telaah Delegasi Staf (HRMS Sub-Review):</span>
-              </h6>
-              <div class="table-responsive">
-                <table class="table table-bordered table-sm table-hover align-middle mb-0" style="font-size: 12px;">
-                  <thead class="table-light text-secondary" style="font-size: 11px; text-transform: uppercase;">
-                    <tr>
-                      <th class="py-2 px-2" style="width: 25%;">Staf Pelaksana</th>
-                      <th class="py-2 px-2" style="width: 25%;">Pendelegasi &amp; Tahap</th>
-                      <th class="py-2 px-2" style="width: 18%;">Waktu Selesai</th>
-                      <th class="py-2 px-2">Catatan &amp; Rekomendasi Staf</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {% for dh in form_data.delegation_history %}
-                    <tr>
-                      <td class="px-2">
-                        <div class="fw-bold text-dark">
-                          <i class="bi bi-person-check-fill text-success me-1"></i>{{ dh.delegated_to }}
-                        </div>
-                        <span class="badge bg-light text-secondary border font-monospace" style="font-size: 9.5px;">Staf Penelaah</span>
-                      </td>
-                      <td class="px-2">
-                        <div class="fw-semibold text-dark">{{ dh.delegated_by }}</div>
-                        <div class="text-muted small" style="font-size: 10.5px;">{{ dh.stage_name }}</div>
-                      </td>
-                      <td class="px-2 text-nowrap text-secondary font-monospace" style="font-size: 11px;">
-                        {{ dh.completed_at }}
-                      </td>
-                      <td class="px-2">
-                        <div class="text-success small fw-medium">
-                          {{ dh.staff_notes }}
-                        </div>
-                      </td>
-                    </tr>
-                    {% endfor %}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          {% endif %}
-        </div>
-      </div>
-    </div>
+    {% endif %}
 
   </div>
 </div>
