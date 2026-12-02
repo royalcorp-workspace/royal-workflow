@@ -520,6 +520,15 @@ def get_rcl_review_context(user, submission, form_data: Optional[dict] = None) -
 
     progress_step = max(1, min(int(progress_step), progress_total))
 
+    if submission.status == "rejected":
+        progress_header_label = f"Ditolak pada Tahap {progress_step} dari {progress_total}"
+    elif submission.status == "needs_revision":
+        progress_header_label = f"Dikembalikan untuk Revisi (Tahap 1 dari {progress_total})"
+    elif submission.status == "approved":
+        progress_header_label = f"Selesai ({progress_total} dari {progress_total} Tahap)"
+    else:
+        progress_header_label = f"Tahap {progress_step} dari {progress_total}"
+
     return {
         "pending_task": pending_task,
         "stage_order": stage_order,
@@ -534,5 +543,141 @@ def get_rcl_review_context(user, submission, form_data: Optional[dict] = None) -
         "history_rows": history_rows,
         "progress_step": progress_step,
         "progress_total": progress_total,
+        "progress_header_label": progress_header_label,
     }
+
+
+def _task_stage_order(task) -> int:
+    if task.workflow_stage_id and task.workflow_stage:
+        return int(task.workflow_stage.order or 0)
+    return int(task.stage_number or 0)
+
+
+def build_rcl_approval_stages(
+    submission,
+    stages: list,
+    all_sub_tasks: list,
+    rcl_target_level: str = "",
+) -> tuple[list[dict], int]:
+    """Build mutually exclusive wizard stage items for Release Credit Limit.
+
+    Returns ``(approval_stages, current_stage_number)`` with consistent states
+    across submission_detail and approve views for approved, rejected,
+    needs_revision/returned, active, skipped, and stopped stages.
+    """
+    tasks_by_stage: dict[int, list] = {}
+    for t in all_sub_tasks:
+        if t.workflow_stage_id:
+            tasks_by_stage.setdefault(t.workflow_stage_id, []).append(t)
+
+    sub_status = getattr(submission, "status", "") or ""
+    pending_tasks = [t for t in all_sub_tasks if t.status == "pending"]
+    active_stage_order = _task_stage_order(pending_tasks[0]) if pending_tasks else None
+
+    rejected_stage_order = None
+    if sub_status == "rejected":
+        rej_tasks = [t for t in all_sub_tasks if t.status == "rejected"]
+        if rej_tasks:
+            latest_rej = max(rej_tasks, key=lambda t: (t.id or 0))
+            rejected_stage_order = _task_stage_order(latest_rej)
+
+    returned_stage_order = None
+    if sub_status == "needs_revision":
+        ret_tasks = [t for t in all_sub_tasks if t.status == "returned"]
+        if ret_tasks:
+            latest_ret = max(ret_tasks, key=lambda t: (t.id or 0))
+            returned_stage_order = _task_stage_order(latest_ret)
+
+    if sub_status == "approved":
+        current_stage_number = len(stages)
+    elif sub_status == "rejected" and rejected_stage_order:
+        current_stage_number = rejected_stage_order
+    elif sub_status == "needs_revision" and returned_stage_order:
+        current_stage_number = returned_stage_order
+    elif active_stage_order:
+        current_stage_number = active_stage_order
+    else:
+        current_stage_number = 1
+
+    target_upper = str(rcl_target_level or "").strip().upper()
+    approval_stages = []
+    for i, stage in enumerate(stages, start=1):
+        stage_tasks = tasks_by_stage.get(stage.id, [])
+        approved_count = sum(1 for t in stage_tasks if t.status == "approved")
+
+        is_skipped_by_matrix = False
+        if target_upper == "ASM" and stage.order in (3, 4):
+            is_skipped_by_matrix = True
+        elif target_upper == "NSM" and stage.order == 4:
+            is_skipped_by_matrix = True
+
+        is_rejected = False
+        is_returned = False
+        is_completed = False
+        is_current = False
+        is_stopped = False
+        is_pending = False
+
+        if is_skipped_by_matrix:
+            pass
+        elif sub_status == "rejected":
+            if rejected_stage_order is not None and stage.order == rejected_stage_order:
+                is_rejected = True
+            elif rejected_stage_order is not None and stage.order < rejected_stage_order:
+                if approved_count > 0:
+                    is_completed = True
+                else:
+                    is_stopped = True
+            elif rejected_stage_order is not None and stage.order > rejected_stage_order:
+                is_stopped = True
+            elif any(t.status == "rejected" for t in stage_tasks):
+                is_rejected = True
+            else:
+                is_stopped = True
+        elif sub_status == "needs_revision":
+            if returned_stage_order is not None and stage.order == returned_stage_order:
+                is_returned = True
+            elif returned_stage_order is not None and stage.order < returned_stage_order:
+                if approved_count > 0:
+                    is_completed = True
+                else:
+                    is_stopped = True
+            else:
+                is_stopped = True
+        elif sub_status == "approved":
+            is_completed = True
+        else:
+            # Active / in-flight submission
+            if active_stage_order is not None:
+                if stage.order < active_stage_order and approved_count > 0:
+                    is_completed = True
+                elif stage.order == active_stage_order:
+                    is_current = True
+                else:
+                    is_pending = True
+            elif approved_count > 0 and not any(t.status == "pending" for t in stage_tasks):
+                is_completed = True
+            else:
+                is_pending = True
+
+        approval_stages.append(
+            {
+                "number": i,
+                "name": stage.name,
+                "approval_logic": stage.approval_logic,
+                "total_stages": len(stages),
+                "is_current": is_current,
+                "is_completed": is_completed,
+                "is_rejected": is_rejected,
+                "is_returned": is_returned,
+                "is_stopped": is_stopped,
+                "is_pending": is_pending,
+                "is_skipped_by_matrix": is_skipped_by_matrix,
+                "tasks": stage_tasks,
+                "approved_count": approved_count,
+                "total_count": len(stage_tasks),
+            }
+        )
+
+    return approval_stages, current_stage_number
 

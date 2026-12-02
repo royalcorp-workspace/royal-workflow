@@ -392,12 +392,12 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
 
     raw_nomor = str(form_data.get("nomor_so") or "").strip()
     if raw_nomor:
-        nomor_digits = _re.sub(r"[^\d]", "", raw_nomor)
+        nomor_digits = _re.sub(r"[^0-9]", "", raw_nomor)
         form_data["nomor_so"] = nomor_digits
 
     raw_total = str(form_data.get("total_so") or "").strip()
     if raw_total:
-        digits = _re.sub(r"[^\d]", "", raw_total)
+        digits = _re.sub(r"[^0-9]", "", raw_total)
         form_data["total_so"] = digits
 
     raw_lampiran = form_data.get("lampiran_dokumen")
@@ -1575,7 +1575,7 @@ def form_auto_save(request, slug):
             import re as _re_rcl
             for numeric_key in ("nomor_so", "total_so"):
                 if numeric_key in data and data[numeric_key] is not None:
-                    data[numeric_key] = _re_rcl.sub(r"[^\d]", "", str(data[numeric_key]))
+                    data[numeric_key] = _re_rcl.sub(r"[^0-9]", "", str(data[numeric_key]))
 
         draft.form_data = data
         draft.submission_ip = get_client_ip(request)
@@ -2532,44 +2532,45 @@ def submission_detail(request, submission_id):
                 current_stage_number = 1
 
             all_sub_tasks = list(approval_tasks)
-            tasks_by_stage = {}
-            for t in all_sub_tasks:
-                if t.workflow_stage_id:
-                    tasks_by_stage.setdefault(t.workflow_stage_id, []).append(t)
-
-            rcl_target_level = ""
             if form_def and form_def.slug == "release-credit-limit":
+                from .services.release_credit_limit_workflow import build_rcl_approval_stages
+
                 rcl_target_level = str(
                     (rcl_ctx or {}).get("matrix", {}).get("target_final_level")
                     or form_data.get("rcl_target_final_level")
                     or ""
                 ).strip().upper()
-
-            for i, stage in enumerate(stages, start=1):
-                stage_tasks = tasks_by_stage.get(stage.id, [])
-                approved_count = sum(1 for t in stage_tasks if t.status == "approved")
-                is_skipped_by_matrix = False
-                if form_def and form_def.slug == "release-credit-limit" and rcl_target_level:
-                    if rcl_target_level == "ASM" and stage.order in (3, 4):
-                        is_skipped_by_matrix = True
-                    elif rcl_target_level == "NSM" and stage.order == 4:
-                        is_skipped_by_matrix = True
-                approval_stages.append(
-                    {
-                        "number": i,
-                        "name": stage.name,
-                        "approval_logic": stage.approval_logic,
-                        "total_stages": len(stages),
-                        "is_current": (not is_skipped_by_matrix) and i == current_stage_number and submission.status not in ("approved", "rejected", "needs_revision"),
-                        "is_completed": (not is_skipped_by_matrix) and approved_count > 0 and not any(t.status == "pending" for t in stage_tasks),
-                        "is_rejected": any(t.status == "rejected" for t in stage_tasks),
-                        "is_pending": (not is_skipped_by_matrix) and i > current_stage_number,
-                        "is_skipped_by_matrix": is_skipped_by_matrix,
-                        "tasks": stage_tasks,
-                        "approved_count": approved_count,
-                        "total_count": len(stage_tasks),
-                    }
+                approval_stages, current_stage_number = build_rcl_approval_stages(
+                    submission, stages, all_sub_tasks, rcl_target_level
                 )
+            else:
+                tasks_by_stage = {}
+                for t in all_sub_tasks:
+                    if t.workflow_stage_id:
+                        tasks_by_stage.setdefault(t.workflow_stage_id, []).append(t)
+
+                for i, stage in enumerate(stages, start=1):
+                    stage_tasks = tasks_by_stage.get(stage.id, [])
+                    approved_count = sum(1 for t in stage_tasks if t.status == "approved")
+                    is_rejected = any(t.status == "rejected" for t in stage_tasks)
+                    approval_stages.append(
+                        {
+                            "number": i,
+                            "name": stage.name,
+                            "approval_logic": stage.approval_logic,
+                            "total_stages": len(stages),
+                            "is_current": (not is_rejected) and i == current_stage_number and submission.status not in ("approved", "rejected", "needs_revision"),
+                            "is_completed": (not is_rejected) and approved_count > 0 and not any(t.status == "pending" for t in stage_tasks),
+                            "is_rejected": is_rejected,
+                            "is_returned": False,
+                            "is_stopped": False,
+                            "is_pending": i > current_stage_number and submission.status not in ("approved", "rejected", "needs_revision"),
+                            "is_skipped_by_matrix": False,
+                            "tasks": stage_tasks,
+                            "approved_count": approved_count,
+                            "total_count": len(stage_tasks),
+                        }
+                    )
 
     audit_history_rows = (
         rcl_ctx["history_rows"]
@@ -2804,6 +2805,14 @@ def release_credit_limit_review_action(request, submission_id):
         pending_task.comments = rejection_reason
         pending_task.decision = "reject"
         pending_task.save()
+
+        # In RCL, sibling tasks in the same multi-group stage share 'any' logic;
+        # a single authorized rejection must veto immediately rather than waiting on siblings.
+        if pending_task.workflow_stage_id:
+            submission.approval_tasks.filter(
+                workflow_stage=pending_task.workflow_stage,
+                status="pending",
+            ).exclude(id=pending_task.id).update(status="skipped")
 
         workflow = pending_task.workflow_stage.workflow if pending_task.workflow_stage else form_def.workflow
         handle_rejection(submission, pending_task, workflow)
@@ -4260,30 +4269,41 @@ def approve_submission(request, task_id):
                     "workflow_stage", "assigned_group", "assigned_to"
                 ).all()
             )
-            tasks_by_stage: dict = {}
-            for t in all_sub_tasks:
-                key = t.workflow_stage_id
-                tasks_by_stage.setdefault(key, []).append(t)
+            if form_def and form_def.slug == "release-credit-limit":
+                from .services.release_credit_limit_workflow import build_rcl_approval_stages
 
-            for i, stage in enumerate(stages, start=1):
-                stage_tasks = tasks_by_stage.get(stage.id, [])
-                approved_count = sum(1 for t in stage_tasks if t.status == "approved")
-                approval_stages.append(
-                    {
-                        "number": i,
-                        "name": stage.name,
-                        "approval_logic": stage.approval_logic,
-                        "total_stages": len(stages),
-                        "is_current": i == current_stage_number,
-                        "is_completed": approved_count > 0
-                        and not any(t.status == "pending" for t in stage_tasks),
-                        "is_rejected": any(t.status == "rejected" for t in stage_tasks),
-                        "is_pending": i > current_stage_number,
-                        "tasks": stage_tasks,
-                        "approved_count": approved_count,
-                        "total_count": len(stage_tasks),
-                    }
+                rcl_target_level = str((submission.form_data or {}).get("rcl_target_final_level") or "").strip().upper()
+                approval_stages, current_stage_number = build_rcl_approval_stages(
+                    submission, stages, all_sub_tasks, rcl_target_level
                 )
+            else:
+                tasks_by_stage: dict = {}
+                for t in all_sub_tasks:
+                    key = t.workflow_stage_id
+                    tasks_by_stage.setdefault(key, []).append(t)
+
+                for i, stage in enumerate(stages, start=1):
+                    stage_tasks = tasks_by_stage.get(stage.id, [])
+                    approved_count = sum(1 for t in stage_tasks if t.status == "approved")
+                    is_rejected = any(t.status == "rejected" for t in stage_tasks)
+                    approval_stages.append(
+                        {
+                            "number": i,
+                            "name": stage.name,
+                            "approval_logic": stage.approval_logic,
+                            "total_stages": len(stages),
+                            "is_current": (not is_rejected) and i == current_stage_number and submission.status not in ("approved", "rejected", "needs_revision"),
+                            "is_completed": (not is_rejected) and approved_count > 0
+                            and not any(t.status == "pending" for t in stage_tasks),
+                            "is_rejected": is_rejected,
+                            "is_returned": False,
+                            "is_stopped": False,
+                            "is_pending": i > current_stage_number and submission.status not in ("approved", "rejected", "needs_revision"),
+                            "tasks": stage_tasks,
+                            "approved_count": approved_count,
+                            "total_count": len(stage_tasks),
+                        }
+                    )
 
             # Collect stage-scoped field names so the template can exclude
             # them from the read-only "Submission Data" table.
