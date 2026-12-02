@@ -1,12 +1,27 @@
 import os
 import json
+import time
 import django
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "workflow_project.settings")
 django.setup()
 
 from django.conf import settings
+from django.db import connections
+from django.db.backends.signals import connection_created
+
 settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+connections["default"].settings_dict.setdefault("OPTIONS", {})["timeout"] = 30
+connections["default"].close()
+
+
+def _set_sqlite_busy_timeout(sender, connection, **kwargs):
+    if connection.vendor == "sqlite":
+        with connection.cursor() as cur:
+            cur.execute("PRAGMA busy_timeout = 30000;")
+
+
+connection_created.connect(_set_sqlite_busy_timeout)
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
@@ -38,6 +53,8 @@ def run_tests():
     ]
     for ef in expected_fields:
         assert ef in fields, f"Missing FormField: {ef}"
+    jenis_so_field = FormField.objects.get(form_definition=form_def, field_name="jenis_so")
+    assert jenis_so_field.choices == "ZO, S6, S5, SG", f"Unexpected jenis_so choices: {jenis_so_field.choices!r}"
     print(f"✓ FormDefinition '{form_def.name}' seeded with {len(fields)} fields under '{form_def.category.name}'.")
 
     # 2. Verify Sidebar Visibility alongside Kontrak Toko using existing dummy.02
@@ -66,10 +83,13 @@ def run_tests():
     assert resp_get.status_code == 200, f"Submit GET returned {resp_get.status_code}"
     html_get = resp_get.content.decode("utf-8")
     assert "Form Pengajuan Release Credit Limit" in html_get
-    assert "release-credit-limit-widget.js?v=20261125_rcl_v11" in html_get, "Missing ?v=20261125_rcl_v11 script tag!"
+    assert "release-credit-limit-widget.js?v=20261202_rcl_v14" in html_get, "Missing ?v=20261202_rcl_v14 script tag!"
     assert "Terdapat Fasilitas" not in html_get, "Terdapat Fasilitas toggle leaked!"
     for ef in expected_fields:
         assert f'name="{ef}"' in html_get, f"Missing input name='{ef}' in form HTML!"
+    for valid_jso in ["ZO", "S6", "S5", "SG"]:
+        assert f'<option value="{valid_jso}"' in html_get, f"Missing Jenis SO option '{valid_jso}' in form HTML!"
+    assert '<option value="SO"' not in html_get, "Legacy option 'SO' must NOT appear in Jenis SO dropdown!"
     for btn_txt in ["Kembali", "Simpan Draft", "Submit Pengajuan"]:
         assert btn_txt in html_get, f"Missing footer button '{btn_txt}'!"
     import pathlib
@@ -77,6 +97,8 @@ def run_tests():
     assert "formSlug !== 'permohonan-kontrak'" in kg_js, "Missing formSlug isolation guard in staticfiles kontrak-grid-widget.js!"
     rcl_js = pathlib.Path("/app/staticfiles/django_forms_workflows/js/release-credit-limit-widget.js").read_text(encoding="utf-8")
     assert "getFieldInput" in rcl_js, "Missing getFieldInput in staticfiles release-credit-limit-widget.js!"
+    for numeric_tok in ["attachStrictNumericGuard", "formatRupiahDigits", "validateNomorSo", "validateTotalSo", "insertFromDrop"]:
+        assert numeric_tok in rcl_js, f"Missing strict numeric guard token '{numeric_tok}' in staticfiles!"
     print("✓ Form page /forms/release-credit-limit/submit/ rendered 200 OK with all 16 inputs, 3 footer buttons, and 0 Kontrak Toko leaks.")
 
     # Save Draft with attachment
@@ -143,8 +165,8 @@ def run_tests():
             "email": "budi@tokouji.com",
             "no_telepon": "081234567890",
             "keterangan": "Mohon release CL untuk SO urgent.",
-            "nomor_so": "SO-2026-00991",
-            "jenis_so": "SO",
+            "nomor_so": "202600991",
+            "jenis_so": "SG",
             "total_so": "15.750.000",
             "jenis_hold": "C1 + C2",
             "lampiran_dokumen": json.dumps([{"index": 0, "nama_lampiran": "PO Customer"}]),
@@ -159,9 +181,11 @@ def run_tests():
     no1 = str(fd1.get("no_pengajuan") or "")
     assert "/CL-" in no1 and "/PUSAT/LADY/" in no1, f"Expected format .../CL-.../PUSAT/LADY/..., got {no1}"
     assert no1.startswith("001/"), f"Expected 001/ prefix, got {no1}"
+    assert fd1.get("nomor_so") == "202600991"
     assert fd1.get("total_so") == "15750000"
     assert len(fd1.get("lampiran_dokumen") or []) == 1
     print(f"✓ Submit #1 succeeded: No. {no1}, Total SO={fd1['total_so']}, Lampiran={fd1['lampiran_dokumen'][0]['filename']}")
+    time.sleep(0.5)
 
     # Submit Application #2 (same Cabang/Brand -> increments to 002/CL-RAS/PUSAT/LADY/...)
     resp_submit_2 = client.post(
@@ -172,7 +196,7 @@ def run_tests():
             "brand": "Lady Americana",
             "kode_customer_jde": "100201",
             "nama_toko": "Toko Uji Kedua",
-            "nomor_so": "SO-2026-00992",
+            "nomor_so": "202600992",
             "jenis_so": "ZO",
             "total_so": "5.000.000",
             "jenis_hold": "C1",
@@ -186,12 +210,177 @@ def run_tests():
     assert no2.startswith("002/CL-") and "/PUSAT/LADY/" in no2, f"Expected increment 002/CL-.../PUSAT/LADY/..., got {no2}"
     print(f"✓ Submit #2 incremented cleanly: No. {no2}")
 
+    # Strict Numeric Validation Tests (Frontend bypass via POST / DynamicForm)
+    from django_forms_workflows.forms import DynamicForm
+    from django_forms_workflows.services.release_credit_limit_workflow import parse_rupiah_amount
+
+    bad_payload_exact = "1000000---=====[;;;'"
+    for bad_nomor in [bad_payload_exact, "SO-2026-01", "1000 000", "-1000", "1000.50", "١٢٣٤"]:
+        f_bad_num = DynamicForm(
+            form_def,
+            user=u_sales,
+            data={
+                "cabang": "Pusat",
+                "brand": "Lady Americana",
+                "kode_customer_jde": "100228",
+                "nama_customer": "PT Toko Uji",
+                "nama_toko": "Toko Uji Mandiri",
+                "nomor_so": bad_nomor,
+                "jenis_so": "ZO",
+                "total_so": "10.000.000",
+                "jenis_hold": "C1",
+            },
+        )
+        assert not f_bad_num.is_valid(), f"DynamicForm MUST reject invalid nomor_so={bad_nomor!r}"
+        assert "nomor_so" in f_bad_num.errors, f"Expected error on nomor_so for {bad_nomor!r}, got {f_bad_num.errors}"
+
+    for bad_total in [bad_payload_exact, "1.000.000,50", "abc123", "-500000", "0", "000", "10.00.00", "١٠٠٠٠٠٠"]:
+        f_bad_tot = DynamicForm(
+            form_def,
+            user=u_sales,
+            data={
+                "cabang": "Pusat",
+                "brand": "Lady Americana",
+                "kode_customer_jde": "100228",
+                "nama_customer": "PT Toko Uji",
+                "nama_toko": "Toko Uji Mandiri",
+                "nomor_so": "202600123",
+                "jenis_so": "ZO",
+                "total_so": bad_total,
+                "jenis_hold": "C1",
+            },
+        )
+        assert not f_bad_tot.is_valid(), f"DynamicForm MUST reject invalid total_so={bad_total!r}"
+        assert "total_so" in f_bad_tot.errors, f"Expected error on total_so for {bad_total!r}, got {f_bad_tot.errors}"
+
+    before_cnt = FormSubmission.objects.filter(form_definition=form_def).exclude(status="draft").count()
+    resp_invalid_post = client.post(
+        "/forms/release-credit-limit/submit/",
+        data={
+            "action": "submit",
+            "cabang": "Pusat",
+            "brand": "Lady Americana",
+            "kode_customer_jde": "100228",
+            "nama_customer": "PT Toko Uji",
+            "nama_toko": "Toko Uji Mandiri",
+            "nomor_so": bad_payload_exact,
+            "jenis_so": "ZO",
+            "total_so": bad_payload_exact,
+            "jenis_hold": "C1",
+            "lampiran_dokumen": "[]",
+        },
+        follow=False,
+    )
+    assert resp_invalid_post.status_code == 200, f"Invalid POST should re-render with errors (200), got {resp_invalid_post.status_code}"
+    after_cnt = FormSubmission.objects.filter(form_definition=form_def).exclude(status="draft").count()
+    assert after_cnt == before_cnt, "Invalid non-numeric POST must NOT create a FormSubmission!"
+    invalid_html = resp_invalid_post.content.decode("utf-8")
+    assert "Nomor SO hanya boleh berisi digit angka (0-9)" in invalid_html
+    assert "Total SO hanya boleh berisi angka (0-9)" in invalid_html
+
+    f_ok_fmt = DynamicForm(
+        form_def,
+        user=u_sales,
+        data={
+            "cabang": "Pusat",
+            "brand": "Lady Americana",
+            "kode_customer_jde": "100228",
+            "nama_customer": "PT Toko Uji",
+            "nama_toko": "Toko Uji Mandiri",
+            "nomor_so": "202600123",
+            "jenis_so": "ZO",
+            "total_so": "10.000.000",
+            "jenis_hold": "C1",
+        },
+    )
+    assert f_ok_fmt.is_valid(), f"Formatted valid input should pass: {f_ok_fmt.errors}"
+    assert f_ok_fmt.cleaned_data["nomor_so"] == "202600123"
+    assert f_ok_fmt.cleaned_data["total_so"] == "10000000"
+    assert parse_rupiah_amount(f_ok_fmt.cleaned_data["total_so"]) == 10_000_000
+    print("✓ Strict numeric backend & POST rejection verified (rejected 1000000---=====[;;;', non-ASCII digits, symbols, 0; normalized 10.000.000 -> 10000000).")
+
+    # Jenis SO 'SO' rejection on new submissions + Legacy 'SO' backward compatibility (detail, review ctx, PDF)
+    f_legacy_so_rejected = DynamicForm(
+        form_def,
+        user=u_sales,
+        data={
+            "cabang": "Pusat",
+            "brand": "Lady Americana",
+            "kode_customer_jde": "100228",
+            "nama_customer": "PT Toko Uji",
+            "nama_toko": "Toko Uji Mandiri",
+            "nomor_so": "202600123",
+            "jenis_so": "SO",
+            "total_so": "10.000.000",
+            "jenis_hold": "C1",
+        },
+    )
+    assert not f_legacy_so_rejected.is_valid(), "DynamicForm MUST reject 'jenis_so=SO' on new submission!"
+    assert "jenis_so" in f_legacy_so_rejected.errors
+
+    resp_legacy_so_post = client.post(
+        "/forms/release-credit-limit/submit/",
+        data={
+            "action": "submit",
+            "cabang": "Pusat",
+            "brand": "Lady Americana",
+            "kode_customer_jde": "100228",
+            "nama_customer": "PT Toko Uji",
+            "nama_toko": "Toko Uji Mandiri",
+            "nomor_so": "202600123",
+            "jenis_so": "SO",
+            "total_so": "10.000.000",
+            "jenis_hold": "C1",
+            "lampiran_dokumen": "[]",
+        },
+        follow=False,
+    )
+    assert resp_legacy_so_post.status_code == 200
+    assert "Pilihan Jenis SO hanya diperbolehkan: ZO, S6, S5, atau SG." in resp_legacy_so_post.content.decode("utf-8")
+
+    from django_forms_workflows.services.release_credit_limit_workflow import get_rcl_review_context
+    legacy_sub = FormSubmission.objects.create(
+        form_definition=form_def,
+        submitter=u_sales,
+        status="pending_approval",
+        form_data={
+            "no_pengajuan": "999/CL-RAS/PUSAT/LADY/XII/2026",
+            "cabang": "Pusat",
+            "brand": "Lady Americana",
+            "kode_customer_jde": "100228",
+            "nama_customer": "PT Legacy SO",
+            "nama_toko": "Toko Legacy SO",
+            "nomor_so": "202500001",
+            "jenis_so": "SO",
+            "total_so": "10000000",
+            "jenis_hold": "C1",
+        },
+    )
+    try:
+        resp_legacy_det = client.get(f"/forms/submissions/{legacy_sub.id}/")
+        assert resp_legacy_det.status_code == 200
+        assert "202500001" in resp_legacy_det.content.decode("utf-8")
+        legacy_ctx = get_rcl_review_context(u_sales, legacy_sub)
+        assert legacy_ctx["accounting_data"]["jenis_so_code"] == "SO"
+        assert legacy_ctx["accounting_data"]["allowed_jenis_produk_options"] == ["Mattress", "Foam", "Non Woven"]
+        from django_forms_workflows.views import _build_pdf_rows
+        pdf_rows = _build_pdf_rows(legacy_sub)
+        jenis_so_entries = [
+            f for row in pdf_rows for f in row.get("fields", []) if f.get("key") == "jenis_so"
+        ]
+        assert jenis_so_entries and jenis_so_entries[0]["value"] == "SO", (
+            f"Expected legacy 'SO' in PDF rows, got {jenis_so_entries}"
+        )
+    finally:
+        legacy_sub.delete()
+    print("✓ Verified 'SO' blocked on new submission while legacy 'SO' data renders cleanly in Detail, Review context & PDF.")
+
     # Check Submission Detail Page
     resp_det = client.get(f"/forms/submissions/{sub_1.id}/")
     assert resp_det.status_code == 200, f"Detail page returned {resp_det.status_code}"
     html_det = resp_det.content.decode("utf-8")
     assert no1 in html_det
-    assert "SO-2026-00991" in html_det
+    assert "202600991" in html_det
     assert "PO Customer" in html_det
     print(f"✓ Detail page /forms/submissions/{sub_1.id}/ rendered 200 OK with all 4 sections & attachment.")
 
@@ -298,6 +487,7 @@ def run_tests():
     created_subs = []
 
     def submit_rcl(brand, total_so_str, jenis_hold, so_no, cabang="Pusat", actor=None):
+        time.sleep(0.4)
         submitter = actor or u_submitter_pusat
         c = Client()
         c.force_login(submitter)
@@ -311,7 +501,7 @@ def run_tests():
                 "nama_customer": "VERONICA SHERLY BERATA",
                 "nama_toko": "VERONICA SHERLY BERATA",
                 "nomor_so": so_no,
-                "jenis_so": "SO",
+                "jenis_so": "SG",
                 "total_so": total_so_str,
                 "jenis_hold": jenis_hold,
                 "lampiran_dokumen": "[]",
@@ -319,17 +509,18 @@ def run_tests():
             follow=False,
         )
         assert r.status_code == 302
+        time.sleep(0.4)
         s = FormSubmission.objects.filter(form_definition=form_def, submitter=submitter).exclude(status="draft").order_by("id").last()
         created_subs.append(s)
         return s
 
     # CASE A: C1 Non-Foam (Serenity), SO=20Jt, Omzet=60Jt -> Stops at ASM
-    sub_a = submit_rcl("Serenity", "20.000.000", "C1", "SO-E2E-ASM-01")
+    sub_a = submit_rcl("Serenity", "20.000.000", "C1", "202601001")
     t_a1 = get_pending_rcl_task(sub_a)
     assert t_a1 and t_a1.workflow_stage.order == 1
 
     # Branch isolation: Pusat Accounting (dummy.06) cannot act on Bali submission
-    sub_bali = submit_rcl("Serenity", "10.000.000", "C1", "SO-E2E-BALI-01", cabang="Bali", actor=u_submitter_bali)
+    sub_bali = submit_rcl("Serenity", "10.000.000", "C1", "202601002", cabang="Bali", actor=u_submitter_bali)
     t_bali1 = get_pending_rcl_task(sub_bali)
     assert t_bali1 and not user_can_act_on_rcl_task(u_acc_pusat, sub_bali, t_bali1), "Pusat Accounting must NOT act on Bali submission!"
     c_acc = Client()
@@ -348,17 +539,15 @@ def run_tests():
     assert r_acc_get.status_code == 200
     h_acc = r_acc_get.content.decode("utf-8")
     for expected_txt in [
-        "Review Pengajuan Release Credit Limit",
-        "Mode detail dibuka: seluruh data Sales Counter dapat diperiksa tanpa mengubahnya.",
-        "Ringkasan Pengajuan",
-        "Data Pengajuan Sales Counter",
-        "Input Informasi Credit Accounting Cabang",
-        "Detail Sales Counter tidak dapat diedit oleh Accounting Cabang.",
+        "Data Pengajuan",
+        "Sales Counter (Read-Only)",
+        "Informasi Credit Accounting Cabang",
         "Simpan Draft",
         "Kembalikan Revisi",
         "Setujui &amp; Lanjutkan",
         'name="acc_plafon_saat_ini"',
         'name="acc_rata_rata_omzet"',
+        'name="acc_jenis_produk"',
     ]:
         assert expected_txt in h_acc, f"Accounting review UI missing: {expected_txt}"
 
@@ -379,6 +568,7 @@ def run_tests():
         f"/forms/release-credit-limit/review/{sub_a.id}/",
         data={
             "decision": "approve_accounting",
+            "acc_jenis_produk": "Mattress",
             "acc_plafon_saat_ini": "50.000.000",
             "acc_total_over_credit": "15.000.000",
             "acc_open_order_amount": "20.000.000",
@@ -398,7 +588,7 @@ def run_tests():
     h_asm = c_asm.get(f"/forms/submissions/{sub_a.id}/").content.decode("utf-8")
     assert "Informasi Credit Accounting Cabang" in h_asm
     assert 'name="acc_plafon_saat_ini"' not in h_asm, "ASM must NOT see editable Accounting inputs!"
-    assert "Target Approver Akhir: ASM / BM" in h_asm
+    assert "Keputusan Persetujuan:" in h_asm
     assert "Kembalikan Revisi" in h_asm and "Setujui" in h_asm
 
     c_pem = Client()
@@ -416,11 +606,12 @@ def run_tests():
     print("✓ Case A passed: C1 Non-Foam stopped at ASM & read-only Accounting card visible to ASM + Pemohon.")
 
     # CASE B: C1 Foam (Classic), SO=50Jt -> Stops at NSM
-    sub_b = submit_rcl("Classic", "50.000.000", "C1", "SO-E2E-NSM-01")
+    sub_b = submit_rcl("Classic", "50.000.000", "C1", "202601003")
     c_acc.post(
         f"/forms/release-credit-limit/review/{sub_b.id}/",
         data={
             "decision": "approve_accounting",
+            "acc_jenis_produk": "Foam",
             "acc_plafon_saat_ini": "40.000.000",
             "acc_total_over_credit": "10.000.000",
             "acc_open_order_amount": "50.000.000",
@@ -438,18 +629,20 @@ def run_tests():
     c_nsm.force_login(u_nsm)
     h_nsm = c_nsm.get(f"/forms/submissions/{sub_b.id}/").content.decode("utf-8")
     assert 'name="acc_plafon_saat_ini"' not in h_nsm
-    assert "Target Approver Akhir: NSM" in h_nsm
+    assert "Informasi Credit Accounting Cabang" in h_nsm
+    assert "Keputusan Persetujuan:" in h_nsm
     c_nsm.post(f"/forms/release-credit-limit/review/{sub_b.id}/", data={"decision": "approve", "comments": "OK NSM"})
     sub_b.refresh_from_db()
     assert sub_b.status == "approved", f"Expected approved after NSM, got {sub_b.status}"
     print("✓ Case B passed: C1 Foam (Classic 50Jt) went Accounting -> ASM -> NSM -> Approved (GM skipped).")
 
     # CASE C: C2 TOP Hold -> Full chain to GM
-    sub_c = submit_rcl("Elite Springbed", "2.000.000", "C2", "SO-E2E-GM-01")
+    sub_c = submit_rcl("Elite Springbed", "2.000.000", "C2", "202601004")
     c_acc.post(
         f"/forms/release-credit-limit/review/{sub_c.id}/",
         data={
             "decision": "approve_accounting",
+            "acc_jenis_produk": "Mattress",
             "acc_plafon_saat_ini": "100.000.000",
             "acc_total_over_credit": "0",
             "acc_open_order_amount": "2.000.000",
@@ -460,7 +653,9 @@ def run_tests():
     sub_c.refresh_from_db()
     assert sub_c.form_data.get("rcl_target_final_level") == "GM"
     c_asm.post(f"/forms/release-credit-limit/review/{sub_c.id}/", data={"decision": "approve"})
+    time.sleep(0.4)
     c_nsm.post(f"/forms/release-credit-limit/review/{sub_c.id}/", data={"decision": "approve"})
+    time.sleep(0.4)
     sub_c.refresh_from_db()
     assert get_pending_rcl_task(sub_c).workflow_stage.order == 4
 
@@ -468,20 +663,25 @@ def run_tests():
     c_gm.force_login(u_gm)
     h_gm = c_gm.get(f"/forms/submissions/{sub_c.id}/").content.decode("utf-8")
     assert 'name="acc_plafon_saat_ini"' not in h_gm
-    assert "Target Approver Akhir: GM" in h_gm
+    assert "Informasi Credit Accounting Cabang" in h_gm
+    assert "Keputusan Persetujuan:" in h_gm
     c_gm.post(f"/forms/release-credit-limit/review/{sub_c.id}/", data={"decision": "approve", "comments": "OK GM"})
     sub_c.refresh_from_db()
     assert sub_c.status == "approved"
     print("✓ Case C passed: C2 (TOP Hold) completed full chain Accounting -> ASM -> NSM -> GM -> Approved.")
 
     # CASE D: Revision Cycle (Kembalikan Revisi -> Pemohon Resubmit -> Stage 1 Accounting)
-    sub_d = submit_rcl("Lady Americana", "12.000.000", "C1 + C2", "SO-E2E-REV-01")
+    sub_d = submit_rcl("Lady Americana", "12.000.000", "C1 + C2", "202601005")
     c_acc.post(
         f"/forms/release-credit-limit/review/{sub_d.id}/",
         data={"decision": "request_revision", "revision_reason": "Mohon lampirkan PO terbaru yang sudah ditandatangani."},
     )
     sub_d.refresh_from_db()
     assert sub_d.status == "needs_revision"
+    h_rev = c_pem.get(f"/forms/submissions/{sub_d.id}/").content.decode("utf-8")
+    stepper_rev = h_rev.split('class="rcl-stepper"', 1)[1].split("</div>\n        </div>", 1)[0]
+    assert "Perlu Revisi" in stepper_rev and "Dikembalikan" in stepper_rev, "Revision stepper must show 'Perlu Revisi' & 'Dikembalikan'!"
+    assert "Menunggu" not in stepper_rev, "Revision stepper must NOT show 'Menunggu'!"
     c_pem.post(
         f"/forms/release-credit-limit/submit/?revision={sub_d.id}",
         data={
@@ -492,8 +692,8 @@ def run_tests():
             "kode_customer_jde": "100228",
             "nama_customer": "VERONICA SHERLY BERATA",
             "nama_toko": "VERONICA SHERLY BERATA",
-            "nomor_so": "SO-E2E-REV-01-R1",
-            "jenis_so": "SO",
+            "nomor_so": "2026010051",
+            "jenis_so": "SG",
             "total_so": "12.000.000",
             "jenis_hold": "C1 + C2",
             "lampiran_dokumen": "[]",
@@ -504,6 +704,56 @@ def run_tests():
     assert sub_d.status == "pending_approval"
     assert get_pending_rcl_task(sub_d).workflow_stage.order == 1
     print("✓ Case D passed: Kembalikan Revisi -> Pemohon resubmit -> Stage 1 Accounting Cabang reopened.")
+
+    from django_forms_workflows.services.release_credit_limit_workflow import build_rcl_approval_stages
+
+    # CASE E: Rejection at Stage 1 (Accounting Cabang) -> Stage 1 Ditolak, Stage 2-4 Dihentikan, 0 Menunggu
+    sub_e = submit_rcl("Lady Americana", "12.000.000", "C1", "202601006")
+    c_acc.post(
+        f"/forms/release-credit-limit/review/{sub_e.id}/",
+        data={"decision": "reject", "rejection_reason": "Plafon kredit tidak memenuhi syarat pengajuan."},
+    )
+    sub_e.refresh_from_db()
+    assert sub_e.status == "rejected"
+    st_e, _ = build_rcl_approval_stages(sub_e, stages, list(sub_e.approval_tasks.all()))
+    assert st_e[0]["is_rejected"] is True and st_e[0]["is_current"] is False and st_e[0]["is_completed"] is False
+    assert all(s["is_stopped"] is True and s["is_current"] is False for s in st_e[1:])
+    h_rej1 = c_pem.get(f"/forms/submissions/{sub_e.id}/").content.decode("utf-8")
+    stepper_rej1 = h_rej1.split('class="rcl-stepper"', 1)[1].split("</div>\n        </div>", 1)[0]
+    assert "Ditolak" in stepper_rej1 and "Dihentikan" in stepper_rej1
+    assert "Menunggu" not in stepper_rej1 and "Berikutnya" not in stepper_rej1
+    print("✓ Case E passed: Stage 1 Rejection wizard shows 'Ditolak' + 'Dihentikan' with zero 'Menunggu'.")
+
+    # CASE F: Rejection at Stage 2 (ASM / BM) after Stage 1 Approved -> Stage 1 Approved, Stage 2 Ditolak, Stage 3-4 stopped/skipped
+    sub_f = submit_rcl("Lady Americana", "25.000.000", "C2", "202601007")
+    c_acc.post(
+        f"/forms/release-credit-limit/review/{sub_f.id}/",
+        data={
+            "decision": "approve_accounting",
+            "acc_jenis_produk": "Mattress",
+            "acc_plafon_saat_ini": "50.000.000",
+            "acc_total_over_credit": "10.000.000",
+            "acc_open_order_amount": "25.000.000",
+            "acc_over_due": "5.000.000",
+            "acc_rata_rata_omzet": "40.000.000",
+        },
+    )
+    time.sleep(0.4)
+    c_asm.post(
+        f"/forms/release-credit-limit/review/{sub_f.id}/",
+        data={"decision": "reject", "rejection_reason": "Over due melebihi batas toleransi cabang saat ini."},
+    )
+    sub_f.refresh_from_db()
+    assert sub_f.status == "rejected"
+    st_f, _ = build_rcl_approval_stages(sub_f, stages, list(sub_f.approval_tasks.all()), "GM")
+    assert st_f[0]["is_completed"] is True and st_f[0]["is_rejected"] is False
+    assert st_f[1]["is_rejected"] is True and st_f[1]["is_current"] is False and st_f[1]["is_completed"] is False
+    assert all(s["is_stopped"] is True and s["is_current"] is False for s in st_f[2:])
+    h_rej2 = c_pem.get(f"/forms/submissions/{sub_f.id}/").content.decode("utf-8")
+    stepper_rej2 = h_rej2.split('class="rcl-stepper"', 1)[1].split("</div>\n        </div>", 1)[0]
+    assert "Approved" in stepper_rej2 and "Ditolak" in stepper_rej2 and "Dihentikan" in stepper_rej2
+    assert "Menunggu" not in stepper_rej2 and "Berikutnya" not in stepper_rej2
+    print("✓ Case F passed: Stage 2 Rejection wizard shows Stage 1 Approved, Stage 2 Ditolak, Stage 3-4 Dihentikan.")
 
     # Cleanup test submissions
     sub_1.delete()
