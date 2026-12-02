@@ -90,7 +90,7 @@ def run_tests():
     for valid_jso in ["ZO", "S6", "S5", "SG"]:
         assert f'<option value="{valid_jso}"' in html_get, f"Missing Jenis SO option '{valid_jso}' in form HTML!"
     assert '<option value="SO"' not in html_get, "Legacy option 'SO' must NOT appear in Jenis SO dropdown!"
-    for btn_txt in ["Kembali", "Simpan Draft", "Submit Pengajuan"]:
+    for btn_txt in ["Back", "Save Draft", "Submit"]:
         assert btn_txt in html_get, f"Missing footer button '{btn_txt}'!"
     import pathlib
     kg_js = pathlib.Path("/app/staticfiles/django_forms_workflows/js/kontrak-grid-widget.js").read_text(encoding="utf-8")
@@ -542,9 +542,10 @@ def run_tests():
         "Data Pengajuan",
         "Sales Counter (Read-Only)",
         "Informasi Credit Accounting Cabang",
-        "Simpan Draft",
-        "Kembalikan Revisi",
-        "Setujui &amp; Lanjutkan",
+        "Save Draft",
+        "Reject",
+        "Request Revision",
+        "Approve",
         'name="acc_plafon_saat_ini"',
         'name="acc_rata_rata_omzet"',
         'name="acc_jenis_produk"',
@@ -589,7 +590,7 @@ def run_tests():
     assert "Informasi Credit Accounting Cabang" in h_asm
     assert 'name="acc_plafon_saat_ini"' not in h_asm, "ASM must NOT see editable Accounting inputs!"
     assert "Keputusan Persetujuan:" in h_asm
-    assert "Kembalikan Revisi" in h_asm and "Setujui" in h_asm
+    assert "Request Revision" in h_asm and "Approve" in h_asm and "Reject" in h_asm
 
     c_pem = Client()
     c_pem.force_login(u_submitter_pusat)
