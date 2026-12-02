@@ -468,13 +468,29 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
     5. Lampiran (lampiran_list, lampiran_data, dokumen_pendukung)
     """
     now = timezone.now()
-    curr_no = form_data.get("nomor_pengajuan")
-    if not curr_no or "AUTO" in str(curr_no).upper() or curr_no == "Auto Number":
-        sub_id = submission_pk or 1
-        form_data["nomor_pengajuan"] = f"PB/{now.year}/{now.strftime('%m')}/{int(sub_id):04d}"
-
     if not form_data.get("tanggal_pengajuan"):
         form_data["tanggal_pengajuan"] = now.strftime("%Y-%m-%d")
+
+    curr_no = form_data.get("nomor_pengajuan")
+    if not curr_no or "AUTO" in str(curr_no).upper() or curr_no == "Auto Number" or str(curr_no).startswith("PB/"):
+        sub_id = submission_pk or 1
+        cabang_raw = str(form_data.get("cabang") or "").strip()
+        if not cabang_raw and request and hasattr(request, "user") and request.user.is_authenticated:
+            ep = getattr(request.user, "employee_profile", None)
+            if ep:
+                cabang_raw = str(getattr(ep, "branch", "") or getattr(ep, "department", "") or "").strip()
+        cabang_code = re.sub(r"\s+", " ", cabang_raw).upper() if cabang_raw else "PUSAT"
+
+        tgl_str = str(form_data.get("tanggal_pengajuan") or "").strip()
+        periode = now.strftime("%m%y")
+        if re.match(r"^\d{4}-\d{2}-\d{2}$", tgl_str):
+            try:
+                from datetime import datetime as _dt
+                periode = _dt.strptime(tgl_str, "%Y-%m-%d").strftime("%m%y")
+            except Exception:
+                pass
+
+        form_data["nomor_pengajuan"] = f"FPB-{cabang_code}-{periode}-{int(sub_id):04d}"
 
     if not form_data.get("tanggal_transfer_dana"):
         form_data["tanggal_transfer_dana"] = now.strftime("%Y-%m-%d")

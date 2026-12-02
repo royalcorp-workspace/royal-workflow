@@ -6,9 +6,9 @@
 {% block title %}Review Submission #{{ submission.id }} — {{ submission.form_definition.name }} - {{ site_name }}{% endblock %}
 
 {% block topbar_title %}
-  <a href="{% url 'forms_workflows:approval_inbox' %}" class="text-decoration-none text-muted">Approvals</a>
+  <a href="{% url 'forms_workflows:approval_inbox' %}" class="crumb-link">Approvals</a>
   <span class="crumb-sep">/</span>
-  <span class="crumb-current">Review #{{ task.id }}</span>
+  <span>Review #{{ task.id }}</span>
 {% endblock %}
 
 {% block extra_css %}
@@ -442,15 +442,17 @@
                   </span>
 
                   {% if stage.is_rejected %}
-                    <span class="badge bg-danger-subtle text-danger text-uppercase stage-pill">Rejected</span>
+                    <span class="badge bg-danger-subtle text-danger text-uppercase stage-pill">Ditolak</span>
                   {% elif stage.is_returned %}
-                    <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">Returned</span>
+                    <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">Dikembalikan</span>
+                  {% elif stage.is_skipped_by_matrix %}
+                    <span class="badge bg-secondary-subtle text-secondary text-uppercase stage-pill">Dilewati</span>
                   {% elif stage.is_stopped %}
-                    <span class="badge bg-secondary-subtle text-secondary text-uppercase stage-pill">Stopped</span>
+                    <span class="badge bg-secondary-subtle text-secondary text-uppercase stage-pill">Dihentikan</span>
                   {% elif stage.is_current %}
-                    <span class="badge bg-dark text-white text-uppercase stage-pill">Active Stage</span>
+                    <span class="badge bg-primary text-white text-uppercase stage-pill">Active Stage</span>
                   {% elif stage.is_completed %}
-                    <span class="badge bg-secondary-subtle text-secondary text-uppercase stage-pill">Approved</span>
+                    <span class="badge bg-success-subtle text-success text-uppercase stage-pill">Approved</span>
                   {% endif %}
                 </div>
 

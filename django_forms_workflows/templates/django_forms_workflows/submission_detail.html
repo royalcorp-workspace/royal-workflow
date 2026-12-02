@@ -5,9 +5,11 @@
 {% block title %}Submission #{{ submission.id }} — {{ submission.form_definition.name }} - {{ site_name }}{% endblock %}
 
 {% block topbar_title %}
-    <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="text-decoration-none text-muted">{{ submission.form_definition.name }}</a>
+    <a href="{% url 'forms_workflows:form_list' %}" class="crumb-link">Forms</a>
     <span class="crumb-sep">/</span>
-    <span class="crumb-current">#{{ submission.id }}</span>
+    <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="crumb-link">{{ submission.form_definition.name }}</a>
+    <span class="crumb-sep">/</span>
+    <span>#{{ submission.id }}</span>
 {% endblock %}
 
 {% block extra_css %}
@@ -16,11 +18,11 @@
 <style>
 .document-wrapper,
 .review-wrapper {
-    max-width: 1400px !important;
+    max-width: 100% !important;
     width: 100% !important;
 }
 .content-body-inner {
-    max-width: 1440px !important;
+    max-width: 100% !important;
     width: 100% !important;
 }
 {% if submission.form_definition.slug == 'pengajuan-biaya' %}
@@ -327,17 +329,6 @@
 {% block content %}
 <div class="document-wrapper py-3">
 
-  {% if submission.form_definition.slug != 'release-credit-limit' %}
-  {# ── Breadcrumb Navigation ── #}
-  <nav aria-label="breadcrumb" class="mb-2">
-    <ol class="breadcrumb mb-0" style="font-size: 12.5px;">
-      <li class="breadcrumb-item"><a href="{% url 'forms_workflows:form_list' %}" class="text-decoration-none text-muted">Dashboard</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="text-decoration-none text-muted">{{ submission.form_definition.name }}</a></li>
-      <li class="breadcrumb-item active text-dark fw-semibold" aria-current="page">#{{ submission.id }}</li>
-    </ol>
-  </nav>
-  {% endif %}
-
   {# ── Document Title Bar & Action Controls ── #}
   <div class="doc-card mb-3">
     <div class="doc-card-body p-3 p-md-4">
@@ -381,7 +372,7 @@
               {% elif submission.status == 'pending_approval' or submission.status == 'pending' %}
                   <span class="badge-status-pill badge-status-pending"><i class="bi bi-clock me-1"></i>Pending Approval</span>
               {% elif submission.status == 'needs_revision' %}
-                  <span class="badge-status-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="bi bi-arrow-repeat me-1"></i>Perlu Revisi</span>
+                  <span class="badge-status-pill badge-status-needs_revision"><i class="bi bi-arrow-repeat me-1"></i>Perlu Revisi</span>
               {% elif submission.status == 'approved' %}
                   <span class="badge-status-pill badge-status-approved"><i class="bi bi-check-circle me-1"></i>Approved</span>
                   {% if submission.stamped_document and submission.stamped_document.status == 'stamped' and submission.stamped_document.provider != 'MockMeteraiProvider' %}
@@ -423,7 +414,7 @@
             {% if submission.status == 'approved' %}
               <span class="badge-status-pill badge-status-approved"><i class="bi bi-check-circle me-1"></i>{{ rcl_ctx.rcl_status_badge }}</span>
             {% elif submission.status == 'needs_revision' %}
-              <span class="badge-status-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="bi bi-arrow-repeat me-1"></i>{{ rcl_ctx.rcl_status_badge }}</span>
+              <span class="badge-status-pill badge-status-needs_revision"><i class="bi bi-arrow-repeat me-1"></i>{{ rcl_ctx.rcl_status_badge }}</span>
             {% elif submission.status == 'rejected' %}
               <span class="badge-status-pill badge-status-rejected"><i class="bi bi-x-circle me-1"></i>{{ rcl_ctx.rcl_status_badge }}</span>
             {% else %}
@@ -1337,7 +1328,7 @@
         </button>
       {% endif %}
       {% if submission.status == 'draft' and submission.submitter == user %}
-        <a href="{% url 'forms_workflows:form_submit' submission.form_definition.slug %}?draft_id={{ submission.id }}" class="btn btn-sm btn-dark d-inline-flex align-items-center gap-1">
+        <a href="{% url 'forms_workflows:form_submit' submission.form_definition.slug %}?draft_id={{ submission.id }}" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1">
           <i class="bi bi-pencil"></i>
           <span>Continue Editing</span>
         </a>
@@ -1365,7 +1356,7 @@
 
       {% if submission.status == 'rejected' or submission.status == 'withdrawn' %}
         {% if submission.form_definition.allow_resubmit and submission.submitter == user %}
-          <a href="{% url 'forms_workflows:resubmit_submission' submission.id %}" class="btn btn-sm btn-dark d-inline-flex align-items-center gap-1">
+          <a href="{% url 'forms_workflows:resubmit_submission' submission.id %}" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1">
             <i class="bi bi-arrow-repeat"></i>
             <span>Resubmit Form</span>
           </a>

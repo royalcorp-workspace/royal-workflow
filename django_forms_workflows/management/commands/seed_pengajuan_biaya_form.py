@@ -352,7 +352,7 @@ class Command(BaseCommand):
                 "order": 1,
                 "width": "half",
                 "default_value": "Auto Number",
-                "help_text": "Nomor registrasi pengajuan otomatis dari sistem workflow.",
+                "help_text": "Format otomatis: FPB-[CABANG/UNIT KERJA]-[PERIODE MMYY]-[NOMOR URUT] (contoh: FPB-JAKARTA NAROGONG-1026-0366).",
             },
             {
                 "field_name": "tanggal_pengajuan",

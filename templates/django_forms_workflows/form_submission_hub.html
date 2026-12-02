@@ -4,14 +4,17 @@
 {% block title %}{{ form_def.name }} — Riwayat &amp; Pengajuan{% endblock %}
 
 {% block topbar_title %}
-  <span class="crumb-current">{{ form_def.name }}</span>
+  <a href="{% url 'forms_workflows:form_list' %}" class="crumb-link">Forms</a>
+  <span class="crumb-sep">/</span>
+  <span>{{ form_def.name }}</span>
 {% endblock %}
 
 {% block extra_css %}
 <style>
   /* ── Layout Canvas ── */
   .hub-container {
-    max-width: 1360px;
+    max-width: 100%;
+    width: 100%;
     margin: 0 auto;
     padding: 0.5rem 0 2.5rem;
   }
