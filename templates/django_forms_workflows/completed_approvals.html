@@ -3,6 +3,12 @@
 
 {% block title %}Approval History - {{ site_name }}{% endblock %}
 
+{% block topbar_title %}
+  <a href="{% url 'forms_workflows:approval_inbox' %}" class="crumb-link">Approvals</a>
+  <span class="crumb-sep">/</span>
+  <span>Approval History</span>
+{% endblock %}
+
 {% block extra_css %}
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
 <link rel="stylesheet" href="{% static 'css/enterprise-tables.css' %}?v=2.3">

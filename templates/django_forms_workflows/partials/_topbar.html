@@ -3,12 +3,16 @@
 <header class="topbar-wrapper">
     <div class="topbar-left">
         <div class="topbar-breadcrumb">
-            <span class="crumb-root">Dashboard</span>
+            <a href="{% url 'forms_workflows:form_list' %}" class="crumb-root">Dashboard</a>
             <span class="crumb-sep">/</span>
             <span class="crumb-current">
                 {% block topbar_title %}
-                    {% if 'approvals' in request.path %}
-                        Approvals
+                    {% if 'approvals/completed' in request.path or 'completed-approvals' in request.path %}
+                        <a href="{% url 'forms_workflows:approval_inbox' %}" class="crumb-link">Approvals</a>
+                        <span class="crumb-sep">/</span>
+                        Approval History
+                    {% elif 'approvals' in request.path %}
+                        Approval Inbox
                     {% elif 'my-submissions' in request.path %}
                         My Submissions
                     {% elif 'analytics' in request.path %}
