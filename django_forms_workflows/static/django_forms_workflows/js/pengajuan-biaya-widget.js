@@ -496,6 +496,31 @@
             syncPicMapping();
         }
 
+        // Live preview Format Nomor Pengajuan: FPB-[CABANG/UNIT KERJA]-[MMYY]-AUTO
+        var inputNomor = form.querySelector('[name="nomor_pengajuan"]');
+        var inputCabang = form.querySelector('[name="cabang"]');
+        function syncNomorPengajuanPreview() {
+            if (!inputNomor) return;
+            var currVal = String(inputNomor.value || '').trim();
+            if (!currVal || currVal === 'Auto Number' || currVal.toUpperCase().indexOf('AUTO') !== -1) {
+                var cabVal = inputCabang ? String(inputCabang.value || '').trim().replace(/\s+/g, ' ').toUpperCase() : '';
+                var cabCode = cabVal || 'CABANG';
+                var tglVal = inputTanggal ? String(inputTanggal.value || '').trim() : '';
+                var mmyy = '';
+                var m = tglVal.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                if (m) {
+                    mmyy = m[2] + m[1].slice(-2);
+                } else {
+                    var now = new Date();
+                    mmyy = String(now.getMonth() + 1).padStart(2, '0') + String(now.getFullYear()).slice(-2);
+                }
+                inputNomor.value = 'FPB-' + cabCode + '-' + mmyy + '-AUTO';
+            }
+        }
+        if (inputCabang) inputCabang.addEventListener('change', syncNomorPengajuanPreview);
+        if (inputTanggal) inputTanggal.addEventListener('change', syncNomorPengajuanPreview);
+        syncNomorPengajuanPreview();
+
         // =========================================================================
         // POPULATE SECTION 4: INFORMASI PENCAIRAN DANA
         // =========================================================================
