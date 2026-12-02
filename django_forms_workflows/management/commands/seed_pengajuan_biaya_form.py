@@ -49,8 +49,9 @@ class Command(BaseCommand):
         self.stdout.write("Seeding Form: 'Pengajuan Biaya & Anggaran Operasional'")
         self.stdout.write("=================================================================")
 
-        # 1. Pastikan Approval Groups (Kasir, Atasan Cabang, PIC, Atasan PIC, Finance)
+        # 1. Pastikan Approval Groups (Kasir, ASM/Atasan Cabang, PIC, Atasan PIC, Finance)
         group_maker, _ = Group.objects.get_or_create(name="Kasir Cabang (Pemohon)")
+        group_sales_area_manager, _ = Group.objects.get_or_create(name="Sales Area Manager")
         group_atasan_cabang, _ = Group.objects.get_or_create(name="Atasan Cabang (Manager Cabang)")
         group_pic_pusat, _ = Group.objects.get_or_create(name="PIC Pusat (Operasional & Umum)")
         group_atasan_pic, _ = Group.objects.get_or_create(name="Atasan PIC Pusat (Head of Division)")
@@ -62,7 +63,7 @@ class Command(BaseCommand):
         default_pwd = "Bandung*123#"
         test_users_config = [
             ("kasir.cabang", "Kasir", "Cabang", "kasir.cabang@royalcorp.co.id", [group_maker], "ROYAL-KSR-001", "Kasir Cabang", "Operasional Cabang", "Cabang Bandung"),
-            ("atasan.cabang", "Atasan", "Cabang", "atasan.cabang@royalcorp.co.id", [group_atasan_cabang], "ROYAL-MGR-001", "Atasan Cabang", "Operasional Cabang", "Cabang Bandung"),
+            ("atasan.cabang", "Atasan", "Cabang", "atasan.cabang@royalcorp.co.id", [group_atasan_cabang, group_sales_area_manager], "ROYAL-MGR-001", "Atasan Cabang", "Operasional Cabang", "Cabang Bandung"),
             ("staff.operasional", "Staff", "Operasional Pusat", "staff.operasional@royalcorp.co.id", [group_pic_pusat], "ROYAL-STF-001", "Staff Operasional Pusat", "Divisi Operasional & Logistik", "Kantor Pusat Bandung"),
             ("pic.pusat", "PIC", "Pusat", "pic.pusat@royalcorp.co.id", [group_pic_pusat], "ROYAL-PIC-001", "PIC Pusat", "Divisi Operasional & Logistik", "Kantor Pusat Bandung"),
             ("head.division", "Atasan", "PIC Pusat", "head.division@royalcorp.co.id", [group_atasan_pic], "ROYAL-GM-001", "Atasan PIC Pusat", "Divisi Operasional & Logistik", "Kantor Pusat Bandung"),
@@ -290,7 +291,7 @@ class Command(BaseCommand):
         u_real_fin = User.objects.filter(username="approver.finance").first() or u_fin_ops
 
         stages_config = [
-            (1, "Review Pengajuan oleh ASM", group_atasan_cabang, [u_mgr] if u_mgr else []),
+            (1, "Review Pengajuan oleh ASM", group_sales_area_manager, []),
             (2, "Review Pengajuan oleh PIC Pusat", group_pic_pusat, [u_pic, u_gm] if (u_pic and u_gm) else ([u_pic] if u_pic else [])),
             (3, "Review Pengajuan oleh GM Pusat", group_gm_pusat, [u_real_gm] if u_real_gm else []),
             (4, "Review Pengajuan & Transfer Dana (Finance Cabang)", group_finance_transfer, [u_fin_ops] if u_fin_ops else []),
@@ -314,7 +315,9 @@ class Command(BaseCommand):
             stage.allow_send_back = True
             stage.allow_reassign = True
             if order == 1:
-                stage.requires_manager_approval = True
+                # Gunakan group-based assignment agar seluruh ASM (Sales Area Manager)
+                # & Atasan Cabang menerima task di Approval Inbox secara otomatis.
+                stage.requires_manager_approval = False
             elif order == 5:
                 # Stage 5 ditugaskan ke Pemohon (inisiator pengajuan)
                 stage.assignee_form_field = "inisiator_username"
@@ -322,14 +325,16 @@ class Command(BaseCommand):
             stage.save()
             # Clear old stage approval groups to ensure sync
             stage.stageapprovalgroup_set.all().delete()
-            sag = StageApprovalGroup.objects.create(
-                stage=stage,
-                group=grp,
-                role="approval",
-                position=1,
-            )
-            if stage_users:
-                sag.users.set(stage_users)
+            groups_list = grp if isinstance(grp, (list, tuple)) else [grp]
+            for pos_idx, g_obj in enumerate(groups_list, start=1):
+                sag = StageApprovalGroup.objects.create(
+                    stage=stage,
+                    group=g_obj,
+                    role="approval",
+                    position=pos_idx,
+                )
+                if stage_users and pos_idx == 1:
+                    sag.users.set(stage_users)
             created_stages.append(stage)
             stages_by_order[order] = stage
 
@@ -589,7 +594,7 @@ class Command(BaseCommand):
                 "field_name": "nomor_ppvm",
                 "field_label": "No. Dokumen PPVM (JDE)",
                 "field_type": "text",
-                "required": True,
+                "required": False,
                 "order": 22,
                 "width": "half",
                 "workflow_stage": stages_by_order[5],

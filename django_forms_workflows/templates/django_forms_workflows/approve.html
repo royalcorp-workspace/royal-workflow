@@ -363,7 +363,7 @@
   {% endif %}
 
   {# ── Approval Pipeline Stepper (Linear Progress Tracker) ── #}
-  {% if workflow_mode == "staged" and approval_stages %}
+  {% if workflow_mode == "staged" and approval_stages and submission.form_definition.slug != 'pengajuan-biaya' %}
     <div class="doc-card mb-3">
       <div class="doc-card-header">
         <span class="doc-card-title">Approval Pipeline</span>

@@ -664,7 +664,7 @@
     </div>
   {% endif %}
 
-  {% if submission.form_definition.slug != 'release-credit-limit' %}
+  {% if submission.form_definition.slug != 'release-credit-limit' and submission.form_definition.slug != 'pengajuan-biaya' %}
   {# ── Form Metadata Overview ── #}
   <div class="doc-card mb-3">
     <div class="doc-card-header">
@@ -783,7 +783,7 @@
           </div>
         </div>
       </div>
-    {% else %}
+    {% elif submission.form_definition.slug != 'pengajuan-biaya' %}
     {# ── Linimasa Alur Persetujuan (Approval Tracking Pipeline - Accordion Vertical Flow) ── #}
     <div class="accordion mb-3" id="pipelineTrackingAccordion">
       <div class="accordion-item doc-card border rounded-3 overflow-hidden shadow-xs">
@@ -972,7 +972,7 @@
   {% endif %}
 
   {# ── Approval Timeline & Audit Log (Tabel Riwayat Persetujuan & Delegasi Wewenang) ── #}
-  {% if approval_tasks %}
+  {% if approval_tasks and submission.form_definition.slug != 'pengajuan-biaya' %}
   <div class="doc-card mb-4 shadow-sm border" style="border-radius: 10px; overflow: hidden;">
     
     {# 1. Header Card Bersih & Tegas #}

@@ -3256,6 +3256,7 @@ def approval_inbox(request):
     # Restriksi Role Kasir Cabang (Pemohon): Kasir tidak memiliki akses ke menu / inbox Approvals
     if "Kasir Cabang (Pemohon)" in user_group_names and not is_super:
         if not user_group_names.intersection({
+            "Sales Area Manager", "Branch Manager",
             "Atasan Cabang (Manager Cabang)", "Area Sales Manager (L1)",
             "PIC Pusat (Operasional & Umum)", "Atasan PIC Pusat (Head of Division)",
             "General Manager Sales", "Finance (Transfer & Pencairan)",
@@ -3521,6 +3522,7 @@ def approve_submission(request, task_id):
     user_group_names = set(user_groups.values_list("name", flat=True))
     if "Kasir Cabang (Pemohon)" in user_group_names and not _is_global_admin_user(request.user):
         if not user_group_names.intersection({
+            "Sales Area Manager", "Branch Manager",
             "Atasan Cabang (Manager Cabang)", "Area Sales Manager (L1)",
             "PIC Pusat (Operasional & Umum)", "Atasan PIC Pusat (Head of Division)",
             "General Manager Sales", "Finance (Transfer & Pencairan)",
@@ -3574,6 +3576,10 @@ def approve_submission(request, task_id):
         task.assigned_group and task.assigned_group in request.user.groups.all()
     ) or (
         task.workflow_stage and task.workflow_stage.order == 5 and submission.submitter == request.user
+    ) or (
+        getattr(form_def, "slug", "") == "pengajuan-biaya"
+        and task.stage_number == 1
+        and bool(user_group_names.intersection({"Sales Area Manager", "Branch Manager", "Atasan Cabang (Manager Cabang)"}))
     )
     is_admin = request.user.groups.filter(id__in=form_def.admin_groups.all()).exists()
     is_reviewer = request.user.groups.filter(
@@ -7679,6 +7685,7 @@ def approval_inbox_ajax(request):
     # Restriksi Kasir Cabang pada AJAX inbox
     if "Kasir Cabang (Pemohon)" in user_group_names and not is_super:
         if not user_group_names.intersection({
+            "Sales Area Manager", "Branch Manager",
             "Atasan Cabang (Manager Cabang)", "Area Sales Manager (L1)",
             "PIC Pusat (Operasional & Umum)", "Atasan PIC Pusat (Head of Division)",
             "General Manager Sales", "Finance (Transfer & Pencairan)",
