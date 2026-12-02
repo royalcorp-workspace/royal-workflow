@@ -293,24 +293,24 @@
         <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-2 pt-3 border-top">
           <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1">
             <i class="bi bi-arrow-left"></i>
-            <span>Kembali</span>
+            <span>Back</span>
           </a>
           <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
             <button type="submit" name="decision" value="save_accounting_draft" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" formnovalidate>
               <i class="bi bi-save"></i>
-              <span>Simpan Draft</span>
+              <span>Save Draft</span>
             </button>
             <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#rclRejectModal">
               <i class="bi bi-x-circle"></i>
-              <span>Tolak</span>
+              <span>Reject</span>
             </button>
             <button type="button" class="btn btn-sm btn-outline-warning text-dark d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#rclAccRevisionModal">
               <i class="bi bi-arrow-counterclockwise"></i>
-              <span>Kembalikan Revisi</span>
+              <span>Request Revision</span>
             </button>
             <button type="button" id="btnOpenAccApproveConfirm" class="btn btn-sm btn-success fw-semibold d-inline-flex align-items-center gap-1 shadow-sm">
               <i class="bi bi-check2-circle"></i>
-              <span>Setujui &amp; Lanjutkan</span>
+              <span>Approve</span>
             </button>
           </div>
         </div>
@@ -330,9 +330,9 @@
                 <div class="invalid-feedback">Alasan pengembalian revisi wajib diisi minimal 10 karakter.</div>
               </div>
               <div class="modal-footer" style="padding: 14px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
-                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-sm btn-warning fw-semibold text-dark rcl-modal-submit-btn" data-form-id="rclAccountingReviewForm" data-decision="request_revision" data-reason-input="id_acc_revision_reason">
-                  Kirim Pengembalian Revisi
+                  Request Revision
                 </button>
               </div>
             </div>
@@ -410,20 +410,20 @@
         <div class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center justify-content-between gap-2 pt-2 border-top">
           <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1">
             <i class="bi bi-arrow-left"></i>
-            <span>Kembali</span>
+            <span>Back</span>
           </a>
           <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
             <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#rclRejectModal">
               <i class="bi bi-x-circle"></i>
-              <span>Tolak</span>
+              <span>Reject</span>
             </button>
             <button type="button" class="btn btn-sm btn-outline-warning text-dark d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#rclApproverRevisionModal">
               <i class="bi bi-arrow-counterclockwise"></i>
-              <span>Kembalikan Revisi</span>
+              <span>Request Revision</span>
             </button>
             <button type="button" id="btnOpenApproverConfirm" class="btn btn-sm btn-success fw-semibold px-3 d-inline-flex align-items-center gap-1 shadow-sm">
               <i class="bi bi-check2-circle"></i>
-              <span>Setujui</span>
+              <span>Approve</span>
             </button>
           </div>
         </div>
@@ -443,9 +443,9 @@
                 <div class="invalid-feedback">Alasan pengembalian revisi wajib diisi minimal 10 karakter.</div>
               </div>
               <div class="modal-footer" style="padding: 14px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
-                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-sm btn-warning fw-semibold text-dark rcl-modal-submit-btn" data-form-id="rclApproverDecisionForm" data-decision="request_revision" data-reason-input="id_app_revision_reason">
-                  Kirim Pengembalian Revisi
+                  Request Revision
                 </button>
               </div>
             </div>
@@ -555,14 +555,14 @@
         </div>
       </div>
       <div class="modal-footer" style="padding: 14px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
         {% if rcl_ctx.is_accounting_pending_actor %}
         <button type="button" class="btn btn-sm btn-success fw-semibold rcl-confirm-approve-btn" data-form-id="rclAccountingReviewForm" data-decision="approve_accounting">
-          Ya, Setujui &amp; Lanjutkan
+          Approve
         </button>
         {% else %}
         <button type="button" class="btn btn-sm btn-success fw-semibold rcl-confirm-approve-btn" data-form-id="rclApproverDecisionForm" data-decision="approve">
-          Ya, Setujui
+          Approve
         </button>
         {% endif %}
       </div>
@@ -592,9 +592,9 @@
           <div class="invalid-feedback">Alasan penolakan wajib diisi minimal 10 karakter.</div>
         </div>
         <div class="modal-footer" style="padding: 14px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
           <button type="submit" id="btnConfirmRejectRcl" class="btn btn-sm btn-danger fw-semibold">
-            Ya, Tolak Pengajuan
+            Reject
           </button>
         </div>
       </form>

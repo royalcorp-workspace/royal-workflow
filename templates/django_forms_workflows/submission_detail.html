@@ -464,7 +464,7 @@
           {% else %}
             <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1.5 flex-grow-1 flex-md-grow-0" style="white-space: nowrap;">
               <i class="bi bi-arrow-left"></i>
-              <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Back{% else %}Kembali{% endif %}</span>
+              <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Back{% else %}Kembali{% endif %}</span>
             </a>
           {% endif %}
         </div>
@@ -674,7 +674,7 @@
           <div class="flex-shrink-0 w-100 w-md-auto text-end">
             <a href="{% url 'forms_workflows:form_submit' submission.form_definition.slug %}?revision={{ submission.id }}" class="btn btn-warning btn-lg fw-bold px-3 py-2 text-dark shadow-sm d-inline-flex align-items-center justify-content-center gap-2 w-100 w-md-auto">
               <i class="bi bi-pencil-square fs-5"></i>
-              <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Edit &amp; Resubmit{% else %}Perbaiki Pengajuan Sekarang{% endif %}</span>
+              <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Edit &amp; Resubmit{% else %}Perbaiki Pengajuan Sekarang{% endif %}</span>
             </a>
           </div>
         {% endif %}
@@ -1314,7 +1314,7 @@
         {% else %}
           <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5">
             <i class="bi bi-arrow-left"></i>
-            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Back{% else %}Kembali{% endif %}</span>
+            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Back{% else %}Kembali{% endif %}</span>
           </a>
         {% endif %}
       {% endif %}
@@ -1342,7 +1342,7 @@
         {% if submission.form_definition.allow_withdrawal and submission.submitter == user %}
           <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#withdrawModal">
             <i class="bi bi-x-circle"></i>
-            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Withdraw{% else %}Withdraw Submission{% endif %}</span>
+            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Withdraw{% else %}Withdraw Submission{% endif %}</span>
           </button>
         {% endif %}
       {% endif %}
@@ -1350,7 +1350,7 @@
       {% if submission.status == 'needs_revision' and submission.submitter == user %}
         <a href="{% url 'forms_workflows:form_submit' submission.form_definition.slug %}?revision={{ submission.id }}" class="btn btn-sm btn-warning fw-semibold text-dark d-inline-flex align-items-center gap-1 shadow-sm">
           <i class="bi bi-pencil-square"></i>
-          <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Edit &amp; Resubmit{% else %}Perbaiki Pengajuan{% endif %}</span>
+          <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Edit &amp; Resubmit{% else %}Perbaiki Pengajuan{% endif %}</span>
         </a>
       {% endif %}
 
@@ -1400,11 +1400,11 @@
 
             <div class="modal-footer bg-light border-top py-2.5 px-3 d-flex justify-content-between">
               <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-dismiss="modal">
-                {% if submission.form_definition.slug == 'permohonan-kontrak' %}Cancel{% else %}Batal{% endif %}
+                {% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Cancel{% else %}Batal{% endif %}
               </button>
               <button type="submit" class="btn btn-sm btn-danger px-3.5 fw-semibold d-inline-flex align-items-center gap-1.5">
                 <i class="bi bi-x-circle"></i>
-                <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Withdraw{% else %}Ya, Tarik Pengajuan{% endif %}</span>
+                <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Withdraw{% else %}Ya, Tarik Pengajuan{% endif %}</span>
               </button>
             </div>
           </form>
