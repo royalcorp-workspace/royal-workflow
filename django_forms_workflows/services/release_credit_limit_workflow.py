@@ -112,13 +112,16 @@ def classify_rcl_brand_category(brand: Optional[str]) -> tuple[str, str]:
 def classify_rcl_product_category(
     jenis_produk: Optional[str],
     brand: Optional[str] = None,
+    jenis_so: Optional[str] = None,
 ) -> tuple[str, str]:
-    """Classify matrix category primarily from Accounting's Jenis Produk, falling back to brand."""
+    """Classify matrix category from Jenis Produk, then S5/S6 Jenis SO, falling back to brand."""
     norm_jp = normalize_acc_jenis_produk(jenis_produk)
     if norm_jp in ("Foam", "Non Woven"):
         return "FOAM_NON_WOVEN", "Foam / Non Woven"
     if norm_jp == "Mattress":
         return "NON_FOAM_SPRINGBED", "Non-Foam (Springbed)"
+    if normalize_jenis_so(jenis_so) in ("S5", "S6"):
+        return "FOAM_NON_WOVEN", "Foam / Non Woven"
     return classify_rcl_brand_category(brand)
 
 
@@ -139,8 +142,13 @@ def evaluate_rcl_approval_matrix(form_data: Optional[dict]) -> dict:
     fd = form_data or {}
     jenis_hold = normalize_jenis_hold(fd.get("jenis_hold"))
     brand = str(fd.get("brand") or "").strip()
-    acc_jenis_produk = normalize_acc_jenis_produk(fd.get("acc_jenis_produk"))
-    cat_code, cat_label = classify_rcl_product_category(acc_jenis_produk, brand)
+    jenis_so = fd.get("jenis_so")
+    effective_jenis_produk = normalize_acc_jenis_produk(
+        fd.get("acc_jenis_produk") or fd.get("jenis_produk")
+    )
+    cat_code, cat_label = classify_rcl_product_category(
+        effective_jenis_produk, brand, jenis_so=jenis_so
+    )
     total_so = parse_rupiah_amount(fd.get("total_so"))
     omzet = parse_rupiah_amount(fd.get("acc_rata_rata_omzet"))
 
@@ -203,7 +211,7 @@ def evaluate_rcl_approval_matrix(form_data: Optional[dict]) -> dict:
 
     return {
         "jenis_hold_norm": jenis_hold,
-        "jenis_produk": acc_jenis_produk,
+        "jenis_produk": effective_jenis_produk,
         "product_category": cat_code,
         "product_category_label": cat_label,
         "total_so": total_so,
@@ -361,9 +369,11 @@ def get_rcl_review_context(user, submission, form_data: Optional[dict] = None) -
 
     jenis_so_code = normalize_jenis_so(fd.get("jenis_so"))
     allowed_jenis_produk_options = get_allowed_jenis_produk_for_jenis_so(fd.get("jenis_so"))
-    saved_jenis_produk = normalize_acc_jenis_produk(fd.get("acc_jenis_produk"))
+    saved_acc_jenis_produk = normalize_acc_jenis_produk(fd.get("acc_jenis_produk"))
+    submitter_jenis_produk = normalize_acc_jenis_produk(fd.get("jenis_produk"))
+    effective_jenis_produk = saved_acc_jenis_produk or submitter_jenis_produk
     selected_jenis_produk = (
-        saved_jenis_produk if saved_jenis_produk in allowed_jenis_produk_options else ""
+        effective_jenis_produk if effective_jenis_produk in allowed_jenis_produk_options else ""
     )
 
     accounting_data = {
@@ -378,7 +388,7 @@ def get_rcl_review_context(user, submission, form_data: Optional[dict] = None) -
         "open_order_amount_display": _fmt_ro("acc_open_order_amount"),
         "over_due_display": _fmt_ro("acc_over_due"),
         "rata_rata_omzet_display": _fmt_ro("acc_rata_rata_omzet"),
-        "jenis_produk_display": saved_jenis_produk or "—",
+        "jenis_produk_display": saved_acc_jenis_produk or submitter_jenis_produk or "—",
         "allowed_jenis_produk_options": allowed_jenis_produk_options,
         "jenis_so_code": jenis_so_code,
         "reviewed_by": fd.get("acc_reviewed_by") or "",
@@ -388,9 +398,7 @@ def get_rcl_review_context(user, submission, form_data: Optional[dict] = None) -
 
     target_lvl = matrix.get("target_final_level", "GM")
     if stage_order == STAGE_ACCOUNTING:
-        next_stage_preview_label = (
-            f"Approval ASM / BM (Akhir: {matrix.get('target_final_label', target_lvl)})"
-        )
+        next_stage_preview_label = "Approval ASM / BM"
     elif stage_order == STAGE_ASM:
         next_stage_preview_label = (
             "Disetujui Penuh (Siap Release JDE)"
@@ -558,6 +566,7 @@ def build_rcl_approval_stages(
     stages: list,
     all_sub_tasks: list,
     rcl_target_level: str = "",
+    exclude_skipped: bool = False,
 ) -> tuple[list[dict], int]:
     """Build mutually exclusive wizard stage items for Release Credit Limit.
 
@@ -659,6 +668,9 @@ def build_rcl_approval_stages(
                 is_completed = True
             else:
                 is_pending = True
+
+        if exclude_skipped and is_skipped_by_matrix and not (is_current or is_rejected or is_returned):
+            continue
 
         approval_stages.append(
             {

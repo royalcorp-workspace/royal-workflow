@@ -454,6 +454,24 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
                     })
 
     form_data["lampiran_dokumen"] = cleaned_items
+
+    from .services.release_credit_limit_workflow import (
+        evaluate_rcl_approval_matrix,
+        normalize_acc_jenis_produk,
+    )
+
+    if form_data.get("jenis_produk"):
+        norm_jp = normalize_acc_jenis_produk(form_data.get("jenis_produk"))
+        if norm_jp:
+            form_data["jenis_produk"] = norm_jp
+
+    if is_submit:
+        matrix = evaluate_rcl_approval_matrix(form_data)
+        form_data["rcl_target_final_level"] = matrix["target_final_level"]
+        form_data["rcl_target_final_label"] = matrix["target_final_label"]
+        form_data["rcl_product_category"] = matrix["product_category_label"]
+        form_data["rcl_matrix_reason"] = matrix["matrix_reason"]
+
     return form_data
 
 
@@ -788,6 +806,11 @@ def form_submit(request, slug):
                     from .company_profiles import resolve_company_profile
                     comp_prof = resolve_company_profile(form_data=raw_data, user=request.user)
                     raw_data["perusahaan"] = comp_prof.get("display_name", "PT Anugrah Cemerlang Abadi")
+            elif form_def.slug == "release-credit-limit":
+                import re as _re_rcl
+                for numeric_key in ("nomor_so", "total_so"):
+                    if numeric_key in raw_data and raw_data[numeric_key] is not None:
+                        raw_data[numeric_key] = _re_rcl.sub(r"[^0-9]", "", str(raw_data[numeric_key] or ""))
 
             if draft:
                 draft.form_data = raw_data
@@ -2049,7 +2072,7 @@ def form_submission_hub(request, slug):
                         stage_desc = active_task.workflow_stage.name or "Menunggu Review"
                         pic_name = pic_user_name or "-"
                         status_label = stage_desc
-                    status_subtext = f"Target: {fd.get('rcl_target_final_label')}" if fd.get("rcl_target_final_label") else (f"Cabang: {cab_label}" if cab_label else "")
+                    status_subtext = f"Cabang: {cab_label}" if cab_label else ""
                     badge_class = "badge-status-menunggu"
                 elif is_spk_form and s_order == 1:
                     stage_desc = "Review ASM"
@@ -2541,7 +2564,11 @@ def submission_detail(request, submission_id):
                     or ""
                 ).strip().upper()
                 approval_stages, current_stage_number = build_rcl_approval_stages(
-                    submission, stages, all_sub_tasks, rcl_target_level
+                    submission,
+                    stages,
+                    all_sub_tasks,
+                    rcl_target_level,
+                    exclude_skipped=True,
                 )
             else:
                 tasks_by_stage = {}
@@ -2656,6 +2683,7 @@ def release_credit_limit_evaluate_matrix(request):
         {
             "jenis_hold": request.GET.get("jenis_hold", "C1"),
             "brand": request.GET.get("brand", ""),
+            "jenis_so": request.GET.get("jenis_so", ""),
             "acc_jenis_produk": request.GET.get("jenis_produk", ""),
             "total_so": request.GET.get("total_so", 0),
             "acc_rata_rata_omzet": request.GET.get("rata_rata_omzet", 0),
@@ -2728,6 +2756,8 @@ def release_credit_limit_review_action(request, submission_id):
             raw_val = (request.POST.get(key) or "").strip()
             if raw_val != "":
                 fd[key] = parse_rupiah_amount(raw_val)
+            elif key in request.POST:
+                fd.pop(key, None)
 
         allowed_jp = get_allowed_jenis_produk_for_jenis_so(fd.get("jenis_so"))
         raw_jp = (request.POST.get("acc_jenis_produk") or "").strip()
@@ -2742,6 +2772,12 @@ def release_credit_limit_review_action(request, submission_id):
             fd["acc_jenis_produk"] = norm_jp
         elif "acc_jenis_produk" in request.POST:
             fd["acc_jenis_produk"] = ""
+
+        matrix = evaluate_rcl_approval_matrix(fd)
+        fd["rcl_target_final_level"] = matrix["target_final_level"]
+        fd["rcl_target_final_label"] = matrix["target_final_label"]
+        fd["rcl_product_category"] = matrix["product_category_label"]
+        fd["rcl_matrix_reason"] = matrix["matrix_reason"]
 
         submission.form_data = fd
         submission.save(update_fields=["form_data"])
@@ -2840,12 +2876,20 @@ def release_credit_limit_review_action(request, submission_id):
 
         fd = dict(submission.form_data or {})
         missing_labels = []
+        mandatory_acc_keys = {"acc_total_over_credit"}
         for key, lbl in acc_field_map:
             raw_val = (request.POST.get(key) or "").strip()
-            if not raw_val or not re.search(r"\d", raw_val):
-                missing_labels.append(lbl)
+            has_digits = bool(raw_val and re.search(r"\d", raw_val))
+            if key in mandatory_acc_keys:
+                if not has_digits:
+                    missing_labels.append(lbl)
+                else:
+                    fd[key] = parse_rupiah_amount(raw_val)
             else:
-                fd[key] = parse_rupiah_amount(raw_val)
+                if has_digits:
+                    fd[key] = parse_rupiah_amount(raw_val)
+                elif key in request.POST:
+                    fd.pop(key, None)
 
         allowed_jp = get_allowed_jenis_produk_for_jenis_so(fd.get("jenis_so"))
         raw_jp = (request.POST.get("acc_jenis_produk") or "").strip()
@@ -2883,7 +2927,7 @@ def release_credit_limit_review_action(request, submission_id):
         pending_task.status = "approved"
         pending_task.completed_by = request.user
         pending_task.completed_at = timezone.now()
-        pending_task.comments = comments or f"Target Approver Akhir: {matrix['target_final_label']}"
+        pending_task.comments = comments
         pending_task.decision = "approve"
         pending_task.save()
 
@@ -2906,7 +2950,7 @@ def release_credit_limit_review_action(request, submission_id):
         )
         messages.success(
             request,
-            f"Data credit Accounting Cabang disimpan. Target Approver Akhir: {matrix['target_final_label']}. Pengajuan diteruskan ke ASM / BM.",
+            "Data credit Accounting Cabang disimpan. Pengajuan diteruskan ke ASM / BM.",
         )
         return redirect("forms_workflows:submission_detail", submission_id=submission.id)
 
@@ -4274,7 +4318,11 @@ def approve_submission(request, task_id):
 
                 rcl_target_level = str((submission.form_data or {}).get("rcl_target_final_level") or "").strip().upper()
                 approval_stages, current_stage_number = build_rcl_approval_stages(
-                    submission, stages, all_sub_tasks, rcl_target_level
+                    submission,
+                    stages,
+                    all_sub_tasks,
+                    rcl_target_level,
+                    exclude_skipped=True,
                 )
             else:
                 tasks_by_stage: dict = {}
