@@ -89,7 +89,7 @@
             if (noPengajuanInput.value) {
                 noPengajuanInput.title = noPengajuanInput.value;
             } else {
-                noPengajuanInput.placeholder = 'Dibuat otomatis saat submit';
+                noPengajuanInput.placeholder = 'Dibuat otomatis setelah memilih Brand';
             }
         }
 
@@ -129,6 +129,21 @@
         let clAbortController = null;
         let clLatestSeq = 0;
         let lastPreviewKey = '';
+        function resetClNumberPreview(noEl) {
+            if (clAbortController) clAbortController.abort();
+            if (!noEl) return;
+            const isRevisionMode = Boolean(
+                document.getElementById('active_server_revision_data') ||
+                formEl.querySelector('input[name="revision_submission_id"]')
+            );
+            if (!isRevisionMode) {
+                noEl.value = '';
+                noEl.title = '';
+                lastPreviewKey = '';
+            }
+            noEl.placeholder = 'Dibuat otomatis setelah memilih Brand';
+        }
+
         async function refreshClNumberPreview(force = false) {
             const noEl = getFieldInput('no_pengajuan');
             const cabEl = getFieldInput('cabang');
@@ -136,7 +151,10 @@
             if (!noEl || !cabEl || !brdEl) return;
             const cab = getControlValue(cabEl);
             const brd = getControlValue(brdEl);
-            if (!cab || !brd) return;
+            if (!cab || !brd) {
+                resetClNumberPreview(noEl);
+                return;
+            }
 
             const key = `${cab}||${brd}`;
             const curVal = (noEl.value || '').trim();
@@ -184,7 +202,10 @@
             const brdEl = getFieldInput('brand');
             const cab = getControlValue(cabEl);
             const brd = getControlValue(brdEl);
-            if (!cab || !brd) return;
+            if (!cab || !brd) {
+                resetClNumberPreview(noEl);
+                return;
+            }
             const curVal = ((noEl && noEl.value) || '').trim();
             const key = `${cab}||${brd}`;
             if (!curVal || !matchesCurrentSelection(curVal, cab, brd) || (lastPreviewKey && lastPreviewKey !== key)) {
@@ -384,9 +405,51 @@
             { name: 'jenis_so', colClass: 'col-12 col-md-6' },
         ]);
         appendRow(p3.body, [
-            { name: 'total_so', colClass: 'col-12 col-md-6' },
+            { name: 'jenis_produk', colClass: 'col-12 col-md-6' },
             { name: 'jenis_hold', colClass: 'col-12 col-md-6' },
         ]);
+        appendRow(p3.body, [
+            { name: 'total_so', colClass: 'col-12' },
+        ]);
+
+        // Dynamic filtering of Jenis Produk based on Jenis SO (with auto-reset on mismatch)
+        const jenisSoSelect = getFieldInput('jenis_so');
+        const jenisProdukSelect = getFieldInput('jenis_produk');
+        if (jenisSoSelect && jenisProdukSelect) {
+            const JENIS_SO_PRODUK_MAP = {
+                ZO: ['Mattress', 'Non Woven'],
+                SG: ['Mattress', 'Foam', 'Non Woven'],
+                S5: ['Foam', 'Non Woven'],
+                S6: ['Foam', 'Non Woven'],
+            };
+            const ALL_PRODUK_CHOICES = ['Mattress', 'Foam', 'Non Woven'];
+
+            function syncJenisProdukOptions() {
+                const rawSo = String(jenisSoSelect.value || '').trim().toUpperCase();
+                const allowed = JENIS_SO_PRODUK_MAP[rawSo] || ALL_PRODUK_CHOICES;
+                const currentVal = String(jenisProdukSelect.value || '').trim();
+
+                Array.from(jenisProdukSelect.options).forEach(function (opt) {
+                    const val = String(opt.value || '').trim();
+                    if (!val) {
+                        opt.hidden = false;
+                        opt.disabled = false;
+                        return;
+                    }
+                    const isAllowed = allowed.includes(val);
+                    opt.hidden = !isAllowed;
+                    opt.disabled = !isAllowed;
+                });
+
+                if (currentVal && !allowed.includes(currentVal)) {
+                    jenisProdukSelect.value = '';
+                    jenisProdukSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            }
+
+            jenisSoSelect.addEventListener('change', syncJenisProdukOptions);
+            syncJenisProdukOptions();
+        }
 
         function createInlineFeedback(anchorEl, clsName) {
             if (!anchorEl || !anchorEl.parentNode) return null;
@@ -482,12 +545,16 @@
                 'insertFromComposition',
                 'insertReplacementText',
                 'insertFromDrop',
+                'insertFromPaste',
             ]);
             inputEl.addEventListener('beforeinput', function (e) {
-                if (!e.data) return;
-                if (guardedInputTypes.has(e.inputType) && /[^0-9]/.test(e.data)) {
+                const chunk = e.data !== null && e.data !== undefined
+                    ? String(e.data)
+                    : (e.dataTransfer ? (e.dataTransfer.getData('text/plain') || e.dataTransfer.getData('text') || '') : '');
+                if (!chunk) return;
+                if (guardedInputTypes.has(e.inputType) && /[^0-9]/.test(chunk)) {
                     e.preventDefault();
-                    insertCleanChunkAtSelection(e.data);
+                    insertCleanChunkAtSelection(chunk);
                 }
             });
 
@@ -495,28 +562,30 @@
                 const clip = e.clipboardData || window.clipboardData;
                 if (!clip) return;
                 e.preventDefault();
-                insertCleanChunkAtSelection(clip.getData('text') || '');
+                insertCleanChunkAtSelection(clip.getData('text/plain') || clip.getData('text') || '');
             });
 
             inputEl.addEventListener('drop', function (e) {
+                e.preventDefault();
                 const dt = e.dataTransfer;
                 if (!dt) return;
-                const dropped = dt.getData('text') || '';
-                if (/[^0-9]/.test(dropped)) {
-                    e.preventDefault();
-                    insertCleanChunkAtSelection(dropped);
-                }
+                const dropped = dt.getData('text/plain') || dt.getData('text') || '';
+                insertCleanChunkAtSelection(dropped);
             });
 
             inputEl.addEventListener('compositionend', function () {
                 const raw = inputEl.value || '';
-                if (/[^0-9.]/.test(raw) || (!formatDisplay && /[^0-9]/.test(raw))) {
-                    const caret = inputEl.selectionStart;
-                    const digitsBefore = caret !== null
-                        ? raw.slice(0, caret).replace(/[^0-9]/g, '').length
-                        : null;
-                    applyValueWithCaret(raw, digitsBefore);
-                    if (onBlocked) onBlocked();
+                const expectedAllowedRe = formatDisplay ? /[^0-9.]/ : /[^0-9]/;
+                const hadNonDigits = expectedAllowedRe.test(raw);
+                const caret = inputEl.selectionStart;
+                const digitsBefore = caret !== null
+                    ? raw.slice(0, caret).replace(/[^0-9]/g, '').length
+                    : null;
+                applyValueWithCaret(raw, digitsBefore);
+                if (hadNonDigits && onBlocked) {
+                    onBlocked();
+                } else if (onSanitized) {
+                    onSanitized(false);
                 }
             });
 
@@ -734,7 +803,7 @@
             }
         }
         if (!initialRows.length) {
-            initialRows = [{ nama_lampiran: '' }, { nama_lampiran: '' }];
+            initialRows = [{ nama_lampiran: '' }];
         }
 
         const tableWrap = document.createElement('div');
@@ -751,7 +820,7 @@
                 <tbody></tbody>
             </table>
             <button type="button" class="btn btn-sm btn-wf-add" id="btnAddRclLampiran">
-                <i class="bi bi-plus-lg me-1"></i> + Lampiran
+                <i class="bi bi-plus-lg me-1"></i> Lampiran
             </button>
         `;
         p4.body.appendChild(tableWrap);
@@ -824,6 +893,8 @@
                     tr.querySelector('.rcl-lampiran-file').value = '';
                     delete tr.dataset.existingPath;
                     delete tr.dataset.existingFilename;
+                    const badge = tr.querySelector('.text-success');
+                    if (badge) badge.remove();
                 } else {
                     tr.remove();
                 }

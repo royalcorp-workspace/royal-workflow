@@ -352,10 +352,6 @@
               {% endif %}
               <span>&middot;</span>
               <span><i class="bi bi-calendar3 me-1"></i>{{ submission.created_at|date:"d M Y, H:i" }}</span>
-              {% if rcl_ctx.matrix.target_final_label %}
-                <span>&middot;</span>
-                <span>Target Akhir: <strong class="text-dark">{{ rcl_ctx.matrix.target_final_label }}</strong></span>
-              {% endif %}
               {% if submission.status == 'approved' and submission.completed_at %}
                 <span>&middot;</span>
                 <span class="text-success"><i class="bi bi-check2-all me-1"></i>Selesai {{ submission.completed_at|date:"d M Y, H:i" }}</span>
@@ -752,12 +748,11 @@
   {% if workflow_mode == "staged" and approval_stages %}
     {% if submission.form_definition.slug == 'release-credit-limit' %}
       <div class="doc-card mb-3">
-        <div class="doc-card-body py-3 px-3 px-md-4">111
+        <div class="doc-card-body py-3 px-3 px-md-4">
           <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
             <span class="fw-bold text-dark small">Alur Persetujuan</span>
             <span class="text-muted" style="font-size: 11.5px;">
               {% if rcl_ctx.progress_header_label %}{{ rcl_ctx.progress_header_label }}{% else %}Tahap {{ rcl_ctx.progress_step|default:1 }} dari {{ rcl_ctx.progress_total|default:total_stages }}{% endif %}
-              {% if rcl_ctx.matrix.target_final_label %}&middot; Target Akhir: <strong class="text-dark">{{ rcl_ctx.matrix.target_final_label }}</strong>{% endif %}
             </span>
           </div>
           <div class="rcl-stepper">

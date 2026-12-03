@@ -1552,6 +1552,31 @@ class DynamicForm(forms.Form):
                     ),
                 )
 
+            raw_jenis_produk = str(
+                self.data.get("jenis_produk")
+                if "jenis_produk" in self.data
+                else (cleaned_data.get("jenis_produk") or "")
+            ).strip()
+            if raw_jenis_produk:
+                from .services.release_credit_limit_workflow import (
+                    get_allowed_jenis_produk_for_jenis_so,
+                    normalize_acc_jenis_produk,
+                )
+
+                norm_jp = normalize_acc_jenis_produk(raw_jenis_produk)
+                allowed_jp = get_allowed_jenis_produk_for_jenis_so(raw_jenis_so)
+                if not norm_jp or norm_jp not in allowed_jp:
+                    self._errors.pop("jenis_produk", None)
+                    self.add_error(
+                        "jenis_produk",
+                        ValidationError(
+                            f"Jenis Produk '{raw_jenis_produk}' tidak valid untuk Jenis SO '{raw_jenis_so or '—'}'. Pilihan yang diizinkan: {', '.join(allowed_jp)}.",
+                            code="invalid_choice",
+                        ),
+                    )
+                else:
+                    cleaned_data["jenis_produk"] = norm_jp
+
         return cleaned_data
 
     def _verify_captcha_token(self, token):

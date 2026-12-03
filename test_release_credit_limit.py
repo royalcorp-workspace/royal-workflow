@@ -48,7 +48,7 @@ def run_tests():
         "no_pengajuan", "cabang", "brand",
         "kode_customer_jde", "nama_customer", "nama_toko", "nama_toko_parent",
         "nama_pemilik", "email", "no_telepon", "keterangan",
-        "nomor_so", "jenis_so", "total_so", "jenis_hold",
+        "nomor_so", "jenis_so", "jenis_produk", "total_so", "jenis_hold",
         "lampiran_dokumen",
     ]
     for ef in expected_fields:
@@ -83,7 +83,12 @@ def run_tests():
     assert resp_get.status_code == 200, f"Submit GET returned {resp_get.status_code}"
     html_get = resp_get.content.decode("utf-8")
     assert "Form Pengajuan Release Credit Limit" in html_get
-    assert "release-credit-limit-widget.js?v=20261202_rcl_v14" in html_get, "Missing ?v=20261202_rcl_v14 script tag!"
+    assert "release-credit-limit-widget.js?v=20261203_rcl_v18" in html_get, "Missing ?v=20261203_rcl_v18 script tag!"
+    assert "Dibuat otomatis saat submit" not in html_get, "Old placeholder 'Dibuat otomatis saat submit' still in form HTML!"
+    assert 'placeholder="Dibuat otomatis setelah memilih Brand"' in html_get, "Missing updated placeholder on no_pengajuan!"
+    import re
+    no_peng_match = re.search(r'<input[^>]*name="no_pengajuan"[^>]*>', html_get)
+    assert no_peng_match and "readonly" in no_peng_match.group(0), "no_pengajuan input must remain readonly!"
     assert "Terdapat Fasilitas" not in html_get, "Terdapat Fasilitas toggle leaked!"
     for ef in expected_fields:
         assert f'name="{ef}"' in html_get, f"Missing input name='{ef}' in form HTML!"
@@ -97,7 +102,11 @@ def run_tests():
     assert "formSlug !== 'permohonan-kontrak'" in kg_js, "Missing formSlug isolation guard in staticfiles kontrak-grid-widget.js!"
     rcl_js = pathlib.Path("/app/staticfiles/django_forms_workflows/js/release-credit-limit-widget.js").read_text(encoding="utf-8")
     assert "getFieldInput" in rcl_js, "Missing getFieldInput in staticfiles release-credit-limit-widget.js!"
-    for numeric_tok in ["attachStrictNumericGuard", "formatRupiahDigits", "validateNomorSo", "validateTotalSo", "insertFromDrop"]:
+    assert "Dibuat otomatis setelah memilih Brand" in rcl_js, "Missing updated placeholder in staticfiles release-credit-limit-widget.js!"
+    assert "Dibuat otomatis saat submit" not in rcl_js, "Old placeholder still present in staticfiles release-credit-limit-widget.js!"
+    assert "initialRows = [{ nama_lampiran: '' }];" in rcl_js, "Expected 1 default lampiran row in staticfiles release-credit-limit-widget.js!"
+    assert "[{ nama_lampiran: '' }, { nama_lampiran: '' }]" not in rcl_js, "Old 2-row default still present in staticfiles release-credit-limit-widget.js!"
+    for numeric_tok in ["attachStrictNumericGuard", "formatRupiahDigits", "validateNomorSo", "validateTotalSo", "insertFromDrop", "insertFromPaste", "text/plain"]:
         assert numeric_tok in rcl_js, f"Missing strict numeric guard token '{numeric_tok}' in staticfiles!"
     print("✓ Form page /forms/release-credit-limit/submit/ rendered 200 OK with all 16 inputs, 3 footer buttons, and 0 Kontrak Toko leaks.")
 
@@ -167,6 +176,7 @@ def run_tests():
             "keterangan": "Mohon release CL untuk SO urgent.",
             "nomor_so": "202600991",
             "jenis_so": "SG",
+            "jenis_produk": "Mattress",
             "total_so": "15.750.000",
             "jenis_hold": "C1 + C2",
             "lampiran_dokumen": json.dumps([{"index": 0, "nama_lampiran": "PO Customer"}]),
@@ -198,6 +208,7 @@ def run_tests():
             "nama_toko": "Toko Uji Kedua",
             "nomor_so": "202600992",
             "jenis_so": "ZO",
+            "jenis_produk": "Mattress",
             "total_so": "5.000.000",
             "jenis_hold": "C1",
             "lampiran_dokumen": "[]",
@@ -227,6 +238,7 @@ def run_tests():
                 "nama_toko": "Toko Uji Mandiri",
                 "nomor_so": bad_nomor,
                 "jenis_so": "ZO",
+                "jenis_produk": "Mattress",
                 "total_so": "10.000.000",
                 "jenis_hold": "C1",
             },
@@ -246,6 +258,7 @@ def run_tests():
                 "nama_toko": "Toko Uji Mandiri",
                 "nomor_so": "202600123",
                 "jenis_so": "ZO",
+                "jenis_produk": "Mattress",
                 "total_so": bad_total,
                 "jenis_hold": "C1",
             },
@@ -265,6 +278,7 @@ def run_tests():
             "nama_toko": "Toko Uji Mandiri",
             "nomor_so": bad_payload_exact,
             "jenis_so": "ZO",
+            "jenis_produk": "Mattress",
             "total_so": bad_payload_exact,
             "jenis_hold": "C1",
             "lampiran_dokumen": "[]",
@@ -289,6 +303,7 @@ def run_tests():
             "nama_toko": "Toko Uji Mandiri",
             "nomor_so": "202600123",
             "jenis_so": "ZO",
+            "jenis_produk": "Mattress",
             "total_so": "10.000.000",
             "jenis_hold": "C1",
         },
@@ -297,7 +312,26 @@ def run_tests():
     assert f_ok_fmt.cleaned_data["nomor_so"] == "202600123"
     assert f_ok_fmt.cleaned_data["total_so"] == "10000000"
     assert parse_rupiah_amount(f_ok_fmt.cleaned_data["total_so"]) == 10_000_000
-    print("✓ Strict numeric backend & POST rejection verified (rejected 1000000---=====[;;;', non-ASCII digits, symbols, 0; normalized 10.000.000 -> 10000000).")
+
+    # Explicit Save Draft sanitization check (non-numeric characters stripped on draft save)
+    client.post(
+        "/forms/release-credit-limit/submit/",
+        data={
+            "action": "draft",
+            "cabang": "Pusat",
+            "brand": "Lady Americana",
+            "nomor_so": "123abc-45",
+            "total_so": "31.000.000xyz",
+            "lampiran_dokumen": "[]",
+        },
+        follow=False,
+    )
+    sanitized_draft = FormSubmission.objects.filter(form_definition=form_def, submitter=u_sales, status="draft").order_by("id").last()
+    assert sanitized_draft is not None
+    assert (sanitized_draft.form_data or {}).get("nomor_so") == "12345", f"Draft nomor_so not sanitized: {sanitized_draft.form_data.get('nomor_so')}"
+    assert (sanitized_draft.form_data or {}).get("total_so") == "31000000", f"Draft total_so not sanitized: {sanitized_draft.form_data.get('total_so')}"
+    sanitized_draft.delete()
+    print("✓ Strict numeric backend & POST rejection verified (rejected 1000000---=====[;;;', non-ASCII digits, symbols, 0; normalized 10.000.000 -> 10000000; sanitized explicit Save Draft).")
 
     # Jenis SO 'SO' rejection on new submissions + Legacy 'SO' backward compatibility (detail, review ctx, PDF)
     f_legacy_so_rejected = DynamicForm(
@@ -311,6 +345,7 @@ def run_tests():
             "nama_toko": "Toko Uji Mandiri",
             "nomor_so": "202600123",
             "jenis_so": "SO",
+            "jenis_produk": "Mattress",
             "total_so": "10.000.000",
             "jenis_hold": "C1",
         },
@@ -329,6 +364,7 @@ def run_tests():
             "nama_toko": "Toko Uji Mandiri",
             "nomor_so": "202600123",
             "jenis_so": "SO",
+            "jenis_produk": "Mattress",
             "total_so": "10.000.000",
             "jenis_hold": "C1",
             "lampiran_dokumen": "[]",
@@ -443,6 +479,9 @@ def run_tests():
     assert get_allowed_jenis_produk_for_jenis_so("S5") == ["Foam", "Non Woven"]
     assert get_allowed_jenis_produk_for_jenis_so("S6") == ["Foam", "Non Woven"]
     assert get_allowed_jenis_produk_for_jenis_so("SO") == ["Mattress", "Foam", "Non Woven"]
+    assert evaluate_rcl_approval_matrix({"jenis_hold": "C1", "brand": "Serenity", "jenis_so": "SG", "jenis_produk": "Foam", "total_so": 31000000, "acc_rata_rata_omzet": 0})["target_final_level"] == "NSM"
+    assert evaluate_rcl_approval_matrix({"jenis_hold": "C1", "brand": "Serenity", "jenis_so": "S5", "total_so": 31000000, "acc_rata_rata_omzet": 0})["target_final_level"] == "NSM"
+    assert evaluate_rcl_approval_matrix({"jenis_hold": "C1", "brand": "Elite Springbed", "jenis_so": "S6", "total_so": 31000000, "acc_rata_rata_omzet": 0})["target_final_level"] == "NSM"
     assert evaluate_rcl_approval_matrix({"jenis_hold": "C1", "brand": "Elite Springbed", "acc_jenis_produk": "Foam", "total_so": 30000000, "acc_rata_rata_omzet": 0})["target_final_level"] == "ASM"
     assert evaluate_rcl_approval_matrix({"jenis_hold": "C1", "brand": "Elite Springbed", "acc_jenis_produk": "Non Woven", "total_so": 50000000, "acc_rata_rata_omzet": 0})["target_final_level"] == "NSM"
     assert evaluate_rcl_approval_matrix({"jenis_hold": "C1", "brand": "Royal Foam", "acc_jenis_produk": "Mattress", "total_so": 8000000, "acc_rata_rata_omzet": 20000000})["target_final_level"] == "NSM"
@@ -486,7 +525,7 @@ def run_tests():
 
     created_subs = []
 
-    def submit_rcl(brand, total_so_str, jenis_hold, so_no, cabang="Pusat", actor=None):
+    def submit_rcl(brand, total_so_str, jenis_hold, so_no, cabang="Pusat", actor=None, jenis_so="SG", jenis_produk="Mattress"):
         time.sleep(0.4)
         submitter = actor or u_submitter_pusat
         c = Client()
@@ -501,7 +540,8 @@ def run_tests():
                 "nama_customer": "VERONICA SHERLY BERATA",
                 "nama_toko": "VERONICA SHERLY BERATA",
                 "nomor_so": so_no,
-                "jenis_so": "SG",
+                "jenis_so": jenis_so,
+                "jenis_produk": jenis_produk,
                 "total_so": total_so_str,
                 "jenis_hold": jenis_hold,
                 "lampiran_dokumen": "[]",
@@ -598,6 +638,9 @@ def run_tests():
     assert "Informasi Credit Accounting Cabang" in h_pem
     assert 'name="acc_plafon_saat_ini"' not in h_pem
     assert "Rp 60.000.000" in h_pem
+    stepper_a = h_pem.split('class="rcl-stepper"', 1)[1].split("</div>\n        </div>", 1)[0]
+    assert stepper_a.count("rcl-step-label") == 3, f"Target ASM must render 3 stepper nodes, got {stepper_a.count('rcl-step-label')}"
+    assert "NSM" not in stepper_a and "GM" not in stepper_a and "Dilewati" not in stepper_a
 
     # ASM Approves -> directly approved (NSM & GM skipped!)
     c_asm.post(f"/forms/release-credit-limit/review/{sub_a.id}/", data={"decision": "approve", "comments": "OK ASM"})
@@ -632,6 +675,9 @@ def run_tests():
     assert 'name="acc_plafon_saat_ini"' not in h_nsm
     assert "Informasi Credit Accounting Cabang" in h_nsm
     assert "Keputusan Persetujuan:" in h_nsm
+    stepper_b = h_nsm.split('class="rcl-stepper"', 1)[1].split("</div>\n        </div>", 1)[0]
+    assert stepper_b.count("rcl-step-label") == 4, f"Target NSM must render 4 stepper nodes, got {stepper_b.count('rcl-step-label')}"
+    assert "NSM" in stepper_b and "GM" not in stepper_b and "Dilewati" not in stepper_b
     c_nsm.post(f"/forms/release-credit-limit/review/{sub_b.id}/", data={"decision": "approve", "comments": "OK NSM"})
     sub_b.refresh_from_db()
     assert sub_b.status == "approved", f"Expected approved after NSM, got {sub_b.status}"
@@ -666,6 +712,9 @@ def run_tests():
     assert 'name="acc_plafon_saat_ini"' not in h_gm
     assert "Informasi Credit Accounting Cabang" in h_gm
     assert "Keputusan Persetujuan:" in h_gm
+    stepper_c = h_gm.split('class="rcl-stepper"', 1)[1].split("</div>\n        </div>", 1)[0]
+    assert stepper_c.count("rcl-step-label") == 5, f"Target GM must render 5 stepper nodes, got {stepper_c.count('rcl-step-label')}"
+    assert "NSM" in stepper_c and "GM" in stepper_c and "Dilewati" not in stepper_c
     c_gm.post(f"/forms/release-credit-limit/review/{sub_c.id}/", data={"decision": "approve", "comments": "OK GM"})
     sub_c.refresh_from_db()
     assert sub_c.status == "approved"
@@ -695,6 +744,7 @@ def run_tests():
             "nama_toko": "VERONICA SHERLY BERATA",
             "nomor_so": "2026010051",
             "jenis_so": "SG",
+            "jenis_produk": "Mattress",
             "total_so": "12.000.000",
             "jenis_hold": "C1 + C2",
             "lampiran_dokumen": "[]",
@@ -755,6 +805,111 @@ def run_tests():
     assert "Approved" in stepper_rej2 and "Ditolak" in stepper_rej2 and "Dihentikan" in stepper_rej2
     assert "Menunggu" not in stepper_rej2 and "Berikutnya" not in stepper_rej2
     print("✓ Case F passed: Stage 2 Rejection wizard shows Stage 1 Approved, Stage 2 Ditolak, Stage 3-4 Dihentikan.")
+
+    # CASE G: Foam + Rp 31.000.000 on Springbed Brand ('Serenity', SG, C1) -> Target Akhir NSM from Sales Counter through NSM approval
+    sub_g = submit_rcl("Serenity", "31.000.000", "C1", "202601008", jenis_so="SG", jenis_produk="Foam")
+    assert sub_g.form_data.get("rcl_target_final_level") == "NSM", f"Expected NSM immediately at submit, got {sub_g.form_data.get('rcl_target_final_level')}"
+    h_g_pem = c_pem.get(f"/forms/submissions/{sub_g.id}/").content.decode("utf-8")
+    assert "Target Akhir" not in h_g_pem and "Akhir:" not in h_g_pem
+    assert "Kategori Produk" not in h_g_pem and all(lbl in h_g_pem for lbl in ("Nomor SO", "Jenis SO", "Jenis Produk"))
+    stepper_g_pem = h_g_pem.split('class="rcl-stepper"', 1)[1].split("</div>\n        </div>", 1)[0]
+    assert stepper_g_pem.count("rcl-step-label") == 4, f"Expected 4 nodes at submit, got {stepper_g_pem.count('rcl-step-label')}"
+    assert "NSM" in stepper_g_pem and "GM" not in stepper_g_pem and "Dilewati" not in stepper_g_pem
+
+    h_g_acc = c_acc.get(f"/forms/submissions/{sub_g.id}/").content.decode("utf-8")
+    assert '<option value="Foam" selected>' in h_g_acc, "Accounting Jenis Produk dropdown must be prefilled with 'Foam'!"
+    assert "Target Akhir" not in h_g_acc and "Akhir:" not in h_g_acc
+    assert "Kategori Produk" not in h_g_acc and all(lbl in h_g_acc for lbl in ("Nomor SO", "Jenis SO", "Jenis Produk"))
+    c_acc.post(
+        f"/forms/release-credit-limit/review/{sub_g.id}/",
+        data={
+            "decision": "save_accounting_draft",
+            "acc_jenis_produk": "Foam",
+            "acc_rata_rata_omzet": "25.000.000",
+        },
+    )
+    sub_g.refresh_from_db()
+    assert sub_g.form_data.get("rcl_target_final_level") == "NSM"
+    c_acc.post(
+        f"/forms/release-credit-limit/review/{sub_g.id}/",
+        data={
+            "decision": "approve_accounting",
+            "acc_jenis_produk": "Foam",
+            "acc_plafon_saat_ini": "50.000.000",
+            "acc_total_over_credit": "10.000.000",
+            "acc_open_order_amount": "31.000.000",
+            "acc_over_due": "0",
+            "acc_rata_rata_omzet": "25.000.000",
+        },
+    )
+    time.sleep(0.4)
+    h_g_asm = c_asm.get(f"/forms/submissions/{sub_g.id}/").content.decode("utf-8")
+    assert "Target Akhir" not in h_g_asm and "Akhir:" not in h_g_asm and "Target Approver Akhir" not in h_g_asm
+    assert "Kategori Produk" not in h_g_asm and all(lbl in h_g_asm for lbl in ("Nomor SO", "Jenis SO", "Jenis Produk"))
+    c_asm.post(f"/forms/release-credit-limit/review/{sub_g.id}/", data={"decision": "approve"})
+    time.sleep(0.4)
+    sub_g.refresh_from_db()
+    assert get_pending_rcl_task(sub_g).workflow_stage.order == 3
+    h_g_nsm = c_nsm.get(f"/forms/submissions/{sub_g.id}/").content.decode("utf-8")
+    assert "Target Akhir" not in h_g_nsm and "Akhir:" not in h_g_nsm and "Target Approver Akhir" not in h_g_nsm
+    assert "Kategori Produk" not in h_g_nsm and all(lbl in h_g_nsm for lbl in ("Nomor SO", "Jenis SO", "Jenis Produk"))
+    c_nsm.post(f"/forms/release-credit-limit/review/{sub_g.id}/", data={"decision": "approve"})
+    sub_g.refresh_from_db()
+    assert sub_g.status == "approved", f"Expected approved at NSM, got {sub_g.status}"
+    assert sub_g.approval_tasks.filter(stage_number=4).count() == 0, "GM stage must NOT be created!"
+    hub_html = c_pem.get("/forms/release-credit-limit/").content.decode("utf-8")
+    assert "Target:" not in hub_html and "Target Akhir" not in hub_html
+    print("✓ Case G passed: Foam + Rp 31.000.000 consistently routed to NSM (4 nodes) from Sales Counter submit through NSM approval, with Target Akhir hidden from UI.")
+
+    # CASE H: Accounting Credit mandatory rule — ONLY Total Over Credit (+ Jenis Produk) mandatory; 4 other nominal fields optional
+    sub_h = submit_rcl("Lady Americana", "4.000.000", "C1", "202601009", jenis_so="ZO", jenis_produk="Mattress")
+    h_h_acc = c_acc.get(f"/forms/submissions/{sub_h.id}/").content.decode("utf-8")
+    import re as _re
+    for req_id in ("id_acc_total_over_credit", "id_acc_jenis_produk"):
+        m = _re.search(rf'<(?:input|select)[^>]*id="{req_id}"[^>]*>', h_h_acc)
+        assert m and "required" in m.group(0), f"Expected {req_id} to have required attribute!"
+    for opt_id in ("id_acc_plafon_saat_ini", "id_acc_open_order_amount", "id_acc_over_due", "id_acc_rata_rata_omzet"):
+        m = _re.search(rf'<input[^>]*id="{opt_id}"[^>]*>', h_h_acc)
+        assert m and "required" not in m.group(0), f"Optional field {opt_id} must NOT have required attribute!"
+
+    # Negative: missing Total Over Credit must be rejected even if all 4 optional fields are filled
+    c_acc.post(
+        f"/forms/release-credit-limit/review/{sub_h.id}/",
+        data={
+            "decision": "approve_accounting",
+            "acc_jenis_produk": "Mattress",
+            "acc_plafon_saat_ini": "50.000.000",
+            "acc_total_over_credit": "",
+            "acc_open_order_amount": "4.000.000",
+            "acc_over_due": "0",
+            "acc_rata_rata_omzet": "20.000.000",
+        },
+    )
+    sub_h.refresh_from_db()
+    assert get_pending_rcl_task(sub_h).workflow_stage.order == 1, "Must remain at Stage 1 when Total Over Credit is missing!"
+
+    # Positive: only Total Over Credit + Jenis Produk filled (4 optional fields empty) must succeed
+    c_acc.post(
+        f"/forms/release-credit-limit/review/{sub_h.id}/",
+        data={
+            "decision": "approve_accounting",
+            "acc_jenis_produk": "Mattress",
+            "acc_plafon_saat_ini": "",
+            "acc_total_over_credit": "12.500.000",
+            "acc_open_order_amount": "",
+            "acc_over_due": "",
+            "acc_rata_rata_omzet": "",
+        },
+    )
+    time.sleep(0.4)
+    sub_h.refresh_from_db()
+    assert get_pending_rcl_task(sub_h).workflow_stage.order == 2, "Must advance to Stage 2 ASM when only Total Over Credit + Jenis Produk are filled!"
+    for opt_key in ("acc_plafon_saat_ini", "acc_open_order_amount", "acc_over_due", "acc_rata_rata_omzet"):
+        assert opt_key not in (sub_h.form_data or {}), f"Empty optional key {opt_key} should not persist!"
+    assert (sub_h.form_data or {}).get("acc_total_over_credit") == 12500000
+    h_h_asm = c_asm.get(f"/forms/submissions/{sub_h.id}/").content.decode("utf-8")
+    assert "12.500.000" in h_h_asm and "—" in h_h_asm
+    print("✓ Case H passed: Only Total Over Credit (+ Jenis Produk) mandatory; 4 optional nominal fields allow empty submit and render '—'.")
 
     # Cleanup test submissions
     sub_1.delete()
