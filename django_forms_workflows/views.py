@@ -371,24 +371,29 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
             cabang = form_data.get("cabang") or "PUSAT"
             brand = form_data.get("brand") or "LADY"
             req_user = getattr(request, "user", None)
-            c_prof = resolve_company_profile(form_data=form_data, user=req_user)
-            seq = get_next_spk_sequence(
-                cabang=cabang,
-                brand=brand,
-                year=now.year,
-                form_slug="release-credit-limit",
-                exclude_submission_id=submission_pk,
-                company_profile=c_prof,
-            )
-            no_gen = format_official_cl_number(
-                nomor=seq,
-                brand=brand,
-                cabang=cabang,
-                date_val=now,
-                company_profile=c_prof,
-            )
-            form_data["no_pengajuan"] = no_gen
-            form_data["nomor_pengajuan"] = no_gen
+            from django.db import transaction as _rcl_tx
+            with _rcl_tx.atomic():
+                FormDefinition.objects.select_for_update().filter(
+                    slug="release-credit-limit"
+                ).first()
+                c_prof = resolve_company_profile(form_data=form_data, user=req_user)
+                seq = get_next_spk_sequence(
+                    cabang=cabang,
+                    brand=brand,
+                    year=now.year,
+                    form_slug="release-credit-limit",
+                    exclude_submission_id=submission_pk,
+                    company_profile=c_prof,
+                )
+                no_gen = format_official_cl_number(
+                    nomor=seq,
+                    brand=brand,
+                    cabang=cabang,
+                    date_val=now,
+                    company_profile=c_prof,
+                )
+                form_data["no_pengajuan"] = no_gen
+                form_data["nomor_pengajuan"] = no_gen
 
     raw_nomor = str(form_data.get("nomor_so") or "").strip()
     if raw_nomor:
