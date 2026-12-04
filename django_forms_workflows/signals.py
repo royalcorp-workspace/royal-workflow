@@ -146,6 +146,9 @@ def create_user_profile(sender, instance, created, **kwargs):
     """
     from django_forms_workflows.models import UserProfile
 
+    if kwargs.get("raw"):
+        return
+
     if created:
         UserProfile.objects.get_or_create(user=instance)
         logger.debug(f"Created UserProfile for {instance.username}")

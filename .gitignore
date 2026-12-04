@@ -45,3 +45,8 @@ Desktop.ini
 
 # Local Scratch Directory
 scratch/
+
+# Database Backups & Dumps
+backups/
+*.sql
+*.dump*
