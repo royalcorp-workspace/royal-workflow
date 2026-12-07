@@ -280,8 +280,8 @@ class Command(BaseCommand):
         # 2. Review Pengajuan oleh PIC Pusat (Role: PIC Pusat) - Keputusan Manual/Digital
         # 3. Review Pengajuan oleh GM Pusat (Role: GM Pusat) - Digital / TTD Manual
         # 4. Review Pengajuan & Transfer Dana (Role: Finance Cabang) - Transfer Dana Berhasil/Gagal
-        # 5. Input No. PPVM & Laporan Realisasi (Role: Pemohon) - Realisasi JDE & Nota
-        # 6. Pencocokan PPVM & Approval Realisasi (Role: Finance Pusat) - Pencocokan PPVM JDE & Closing
+        # 5. Input No. PWVM & Laporan Realisasi (Role: Pemohon) - Realisasi JDE & Nota
+        # 6. Pencocokan PWVM & Approval Realisasi (Role: Finance Pusat) - Pencocokan PWVM JDE & Closing
         u_mgr = created_user_objs.get("atasan.cabang")
         u_pic = created_user_objs.get("pic.pusat")
         u_gm = created_user_objs.get("head.division")
@@ -295,8 +295,8 @@ class Command(BaseCommand):
             (2, "Review Pengajuan oleh PIC Pusat", group_pic_pusat, [u_pic, u_gm] if (u_pic and u_gm) else ([u_pic] if u_pic else [])),
             (3, "Review Pengajuan oleh GM Pusat", group_gm_pusat, [u_real_gm] if u_real_gm else []),
             (4, "Review Pengajuan & Transfer Dana (Finance Cabang)", group_finance_transfer, [u_fin_ops] if u_fin_ops else []),
-            (5, "Input No. PPVM & Laporan Realisasi (Pemohon)", group_maker, [u_kasir] if u_kasir else []),
-            (6, "Pencocokan PPVM & Approval Realisasi (Finance Pusat)", group_finance_closing, [u_real_fin] if u_real_fin else []),
+            (5, "Input No. PWVM & Laporan Realisasi (Pemohon)", group_maker, [u_kasir] if u_kasir else []),
+            (6, "Pencocokan PWVM & Approval Realisasi (Finance Pusat)", group_finance_closing, [u_real_fin] if u_real_fin else []),
         ]
 
         created_stages = []
@@ -351,7 +351,7 @@ class Command(BaseCommand):
                 "readonly": True,
                 "order": 1,
                 "width": "half",
-                "default_value": "Auto Number",
+                "default_value": "",
                 "help_text": "Format otomatis: FPB-[CABANG/UNIT KERJA]-[PERIODE MMYY]-[NOMOR URUT] (contoh: FPB-JAKARTA NAROGONG-1026-0366).",
             },
             {
@@ -411,7 +411,7 @@ class Command(BaseCommand):
                 "readonly": True,
                 "order": 5,
                 "width": "half",
-                "default_value": "General Affair (GA)",
+                "default_value": "Rina Kartika",
                 "help_text": "PIC mengikuti mapping Kategori Barang pada sistem.",
             },
             {
@@ -559,14 +559,14 @@ class Command(BaseCommand):
                 "required": False,
                 "order": 19,
                 "width": "third",
-                "workflow_stage": stages_by_order[4],
+                "workflow_stage": None,
                 "choices": [
                     {"value": "Pending", "label": "Pending Transfer"},
                     {"value": "Berhasil", "label": "Transfer Dana Berhasil"},
                     {"value": "Gagal", "label": "Transfer Gagal / Perlu Ulang"},
                 ],
                 "default_value": "Pending",
-                "help_text": "Status eksekusi transfer dana dari Finance ke cabang/pemohon.",
+                "help_text": "Status eksekusi transfer dana dari Finance ke cabang/pemohon (otomatis diperbarui oleh sistem).",
             },
             {
                 "field_name": "tanggal_transfer_dana",
@@ -574,7 +574,7 @@ class Command(BaseCommand):
                 "field_type": "date",
                 "required": False,
                 "order": 20,
-                "width": "third",
+                "width": "half",
                 "workflow_stage": stages_by_order[4],
                 "prefill_source_config": prefill_date,
                 "help_text": "Tanggal pencairan dana dilakukan oleh Finance (default hari ini).",
@@ -585,20 +585,20 @@ class Command(BaseCommand):
                 "field_type": "text",
                 "required": False,
                 "order": 21,
-                "width": "third",
+                "width": "half",
                 "workflow_stage": stages_by_order[4],
                 "placeholder": "",
                 "help_text": "Nomor referensi bukti transaksi transfer bank.",
             },
             {
                 "field_name": "nomor_ppvm",
-                "field_label": "No. Dokumen PPVM (JDE)",
+                "field_label": "No. Dokumen PWVM (JDE)",
                 "field_type": "text",
                 "required": False,
                 "order": 22,
                 "width": "half",
                 "workflow_stage": stages_by_order[5],
-                "placeholder": "Contoh: PPVM-2026-00123",
+                "placeholder": "Contoh: PWVM-2026-00123",
                 "help_text": "Nomor dokumen Payment Without Voucher Match yang diperoleh dari JDE saat realisasi. Wajib diisi sebelum submit laporan realisasi.",
             },
             {

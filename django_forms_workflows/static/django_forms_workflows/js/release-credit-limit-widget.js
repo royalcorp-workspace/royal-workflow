@@ -374,6 +374,7 @@
                     const resp = await fetch(`/api/lookup/jde-customer/?code=${encodeURIComponent(code)}`, {
                         signal: myJdeController.signal,
                     });
+                    clearTimeout(jdeTimeoutTimer);
                     const data = await resp.json();
                     if (activeJdeAbort !== myJdeController || seq !== latestJdeSeq) return;
 
@@ -394,6 +395,7 @@
                         statusEl.innerHTML = `<i class="bi bi-info-circle me-1"></i> ${data.message || 'Customer tidak ditemukan di JDE, silakan isi manual.'}`;
                     }
                 } catch (err) {
+                    clearTimeout(jdeTimeoutTimer);
                     if (err && err.name === 'AbortError' && !timedOut) return;
                     if (activeJdeAbort !== myJdeController || seq !== latestJdeSeq) return;
                     statusEl.className = 'jde-lookup-alert alert alert-danger small mt-2 mb-0 py-1.5 px-2.5';
@@ -402,7 +404,7 @@
                         : '<i class="bi bi-x-circle me-1"></i> Gagal menghubungi layanan JDE. Silakan isi manual.';
                 } finally {
                     clearTimeout(jdeTimeoutTimer);
-                    if (activeJdeAbort === myJdeController) {
+                    if (activeJdeAbort === myJdeController && seq === latestJdeSeq) {
                         lookupBtn.disabled = false;
                         lookupBtn.innerHTML = '<i class="bi bi-search me-1"></i> Cari';
                     }
