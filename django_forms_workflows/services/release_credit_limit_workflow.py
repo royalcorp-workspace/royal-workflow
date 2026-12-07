@@ -144,7 +144,7 @@ def evaluate_rcl_approval_matrix(form_data: Optional[dict]) -> dict:
     brand = str(fd.get("brand") or "").strip()
     jenis_so = fd.get("jenis_so")
     effective_jenis_produk = normalize_acc_jenis_produk(
-        fd.get("acc_jenis_produk") or fd.get("jenis_produk")
+        fd.get("acc_jenis_produk")
     )
     cat_code, cat_label = classify_rcl_product_category(
         effective_jenis_produk, brand, jenis_so=jenis_so
@@ -370,10 +370,8 @@ def get_rcl_review_context(user, submission, form_data: Optional[dict] = None) -
     jenis_so_code = normalize_jenis_so(fd.get("jenis_so"))
     allowed_jenis_produk_options = get_allowed_jenis_produk_for_jenis_so(fd.get("jenis_so"))
     saved_acc_jenis_produk = normalize_acc_jenis_produk(fd.get("acc_jenis_produk"))
-    submitter_jenis_produk = normalize_acc_jenis_produk(fd.get("jenis_produk"))
-    effective_jenis_produk = saved_acc_jenis_produk or submitter_jenis_produk
     selected_jenis_produk = (
-        effective_jenis_produk if effective_jenis_produk in allowed_jenis_produk_options else ""
+        saved_acc_jenis_produk if saved_acc_jenis_produk in allowed_jenis_produk_options else ""
     )
 
     accounting_data = {
@@ -388,7 +386,7 @@ def get_rcl_review_context(user, submission, form_data: Optional[dict] = None) -
         "open_order_amount_display": _fmt_ro("acc_open_order_amount"),
         "over_due_display": _fmt_ro("acc_over_due"),
         "rata_rata_omzet_display": _fmt_ro("acc_rata_rata_omzet"),
-        "jenis_produk_display": saved_acc_jenis_produk or submitter_jenis_produk or "—",
+        "jenis_produk_display": saved_acc_jenis_produk or "—",
         "allowed_jenis_produk_options": allowed_jenis_produk_options,
         "jenis_so_code": jenis_so_code,
         "reviewed_by": fd.get("acc_reviewed_by") or "",

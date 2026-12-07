@@ -462,13 +462,7 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
 
     from .services.release_credit_limit_workflow import (
         evaluate_rcl_approval_matrix,
-        normalize_acc_jenis_produk,
     )
-
-    if form_data.get("jenis_produk"):
-        norm_jp = normalize_acc_jenis_produk(form_data.get("jenis_produk"))
-        if norm_jp:
-            form_data["jenis_produk"] = norm_jp
 
     if is_submit:
         matrix = evaluate_rcl_approval_matrix(form_data)
@@ -2689,7 +2683,7 @@ def release_credit_limit_evaluate_matrix(request):
             "jenis_hold": request.GET.get("jenis_hold", "C1"),
             "brand": request.GET.get("brand", ""),
             "jenis_so": request.GET.get("jenis_so", ""),
-            "acc_jenis_produk": request.GET.get("jenis_produk", ""),
+            "acc_jenis_produk": request.GET.get("acc_jenis_produk") or request.GET.get("jenis_produk", ""),
             "total_so": request.GET.get("total_so", 0),
             "acc_rata_rata_omzet": request.GET.get("rata_rata_omzet", 0),
         }
@@ -7897,7 +7891,11 @@ def approval_inbox_ajax(request):
         "delegations__delegated_to",
         "delegations__delegated_by",
         "submission__signing_tokens",
-    )[start : start + length]
+    )
+    # Defer heavy jsonb TOAST column when neither custom columns nor Kontrak Toko row renderer access form_data
+    if not extra_fields and form_slug and form_slug != "permohonan-kontrak":
+        page_qs = page_qs.defer("submission__form_data")
+    page_qs = page_qs[start : start + length]
 
     # --- Serialise ---
     can_push_user = _user_can_push_notifications(request.user)

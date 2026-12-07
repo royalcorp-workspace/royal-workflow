@@ -18,9 +18,12 @@
             return input.closest('.mb-3, .form-group, [id^="div_id_"]') || input.parentElement;
         }
 
+        const createdPanels = [];
+
         function createPanel(num, title, rightHint) {
             const box = document.createElement('div');
             box.className = 'wf-panel-box mb-4';
+            createdPanels.push(box);
 
             const header = document.createElement('div');
             header.className = 'wf-panel-header';
@@ -65,9 +68,16 @@
         const container = document.createElement('div');
         container.className = 'rcl-panels-container';
 
-        // Helper to find an input whether it is still in formEl or already moved into detached container
+        // Helper to find an input whether it is in formEl, container, or a detached panel
         function getFieldInput(name) {
-            return container.querySelector(`[name="${name}"]`) || formEl.querySelector(`[name="${name}"]`);
+            const sel = `[name="${name}"]`;
+            let el = container.querySelector(sel) || formEl.querySelector(sel);
+            if (el) return el;
+            for (let i = 0; i < createdPanels.length; i++) {
+                el = createdPanels[i].querySelector(sel);
+                if (el) return el;
+            }
+            return null;
         }
 
         // 01 — Informasi Dasar
@@ -405,51 +415,9 @@
             { name: 'jenis_so', colClass: 'col-12 col-md-6' },
         ]);
         appendRow(p3.body, [
-            { name: 'jenis_produk', colClass: 'col-12 col-md-6' },
+            { name: 'total_so', colClass: 'col-12 col-md-6' },
             { name: 'jenis_hold', colClass: 'col-12 col-md-6' },
         ]);
-        appendRow(p3.body, [
-            { name: 'total_so', colClass: 'col-12' },
-        ]);
-
-        // Dynamic filtering of Jenis Produk based on Jenis SO (with auto-reset on mismatch)
-        const jenisSoSelect = getFieldInput('jenis_so');
-        const jenisProdukSelect = getFieldInput('jenis_produk');
-        if (jenisSoSelect && jenisProdukSelect) {
-            const JENIS_SO_PRODUK_MAP = {
-                ZO: ['Mattress', 'Non Woven'],
-                SG: ['Mattress', 'Foam', 'Non Woven'],
-                S5: ['Foam', 'Non Woven'],
-                S6: ['Foam', 'Non Woven'],
-            };
-            const ALL_PRODUK_CHOICES = ['Mattress', 'Foam', 'Non Woven'];
-
-            function syncJenisProdukOptions() {
-                const rawSo = String(jenisSoSelect.value || '').trim().toUpperCase();
-                const allowed = JENIS_SO_PRODUK_MAP[rawSo] || ALL_PRODUK_CHOICES;
-                const currentVal = String(jenisProdukSelect.value || '').trim();
-
-                Array.from(jenisProdukSelect.options).forEach(function (opt) {
-                    const val = String(opt.value || '').trim();
-                    if (!val) {
-                        opt.hidden = false;
-                        opt.disabled = false;
-                        return;
-                    }
-                    const isAllowed = allowed.includes(val);
-                    opt.hidden = !isAllowed;
-                    opt.disabled = !isAllowed;
-                });
-
-                if (currentVal && !allowed.includes(currentVal)) {
-                    jenisProdukSelect.value = '';
-                    jenisProdukSelect.dispatchEvent(new Event('change', { bubbles: true }));
-                }
-            }
-
-            jenisSoSelect.addEventListener('change', syncJenisProdukOptions);
-            syncJenisProdukOptions();
-        }
 
         function createInlineFeedback(anchorEl, clsName) {
             if (!anchorEl || !anchorEl.parentNode) return null;
@@ -598,6 +566,18 @@
                     ? raw.slice(0, caret).replace(/[^0-9]/g, '').length
                     : null;
                 applyValueWithCaret(raw, digitsBefore);
+                if (hadNonDigits && onBlocked) {
+                    onBlocked();
+                } else if (onSanitized) {
+                    onSanitized(hadNonDigits);
+                }
+            });
+
+            inputEl.addEventListener('change', function () {
+                const raw = inputEl.value || '';
+                const expectedAllowedRe = formatDisplay ? /[^0-9.]/ : /[^0-9]/;
+                const hadNonDigits = expectedAllowedRe.test(raw);
+                applyValueWithCaret(raw, null);
                 if (hadNonDigits && onBlocked) {
                     onBlocked();
                 } else if (onSanitized) {

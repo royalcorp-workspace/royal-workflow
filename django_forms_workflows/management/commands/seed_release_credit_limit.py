@@ -246,16 +246,6 @@ class Command(BaseCommand):
                 "order": 130,
             },
             {
-                "field_name": "jenis_produk",
-                "field_label": "Jenis Produk",
-                "field_type": "select",
-                "required": True,
-                "choices": "Mattress, Foam, Non Woven",
-                "width": "half",
-                "section_name": "03. Informasi Sales Order",
-                "order": 135,
-            },
-            {
                 "field_name": "total_so",
                 "field_label": "Total SO",
                 "field_type": "text",

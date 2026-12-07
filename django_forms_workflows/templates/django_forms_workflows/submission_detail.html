@@ -613,7 +613,7 @@
                 Dokumen telah ditandatangani pada <strong>{{ signing_token.signed_at|date:"d M Y H:i" }}</strong> oleh <strong>{{ signing_token.signer_name }}</strong> ({{ signing_token.signer_title }}).
               </div>
               {% if signing_token.signature_image %}
-                <img src="{{ signing_token.signature_image }}" alt="TTD Toko" style="max-height: 44px; max-width: 120px;" class="bg-white border rounded p-1">
+                <img src="{{ signing_token.signature_image }}" alt="TTD Toko" loading="lazy" decoding="async" style="max-height: 44px; max-width: 120px;" class="bg-white border rounded p-1">
               {% endif %}
             </div>
           </div>
