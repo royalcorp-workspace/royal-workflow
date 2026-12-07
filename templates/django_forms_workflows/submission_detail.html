@@ -213,6 +213,12 @@
 .rcl-step.is-active:not(:first-child)::before {
     background-color: #86efac;
 }
+.rcl-step.is-rejected:not(:first-child)::before {
+    background-color: #fca5a5;
+}
+.rcl-step.is-returned:not(:first-child)::before {
+    background-color: #fcd34d;
+}
 .rcl-step-dot {
     position: relative;
     z-index: 1;
@@ -245,7 +251,14 @@
     color: #ffffff;
     box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.14);
 }
-.rcl-step.is-skipped .rcl-step-dot {
+.rcl-step.is-returned .rcl-step-dot {
+    background-color: #d97706;
+    border-color: #d97706;
+    color: #ffffff;
+    box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.14);
+}
+.rcl-step.is-skipped .rcl-step-dot,
+.rcl-step.is-stopped .rcl-step-dot {
     background-color: #f1f5f9;
     border-color: #e2e8f0;
     color: #94a3b8;
@@ -261,7 +274,16 @@
     color: #1d4ed8;
     font-weight: 700;
 }
-.rcl-step.is-skipped .rcl-step-label {
+.rcl-step.is-rejected .rcl-step-label {
+    color: #b91c1c;
+    font-weight: 700;
+}
+.rcl-step.is-returned .rcl-step-label {
+    color: #b45309;
+    font-weight: 700;
+}
+.rcl-step.is-skipped .rcl-step-label,
+.rcl-step.is-stopped .rcl-step-label {
     color: #94a3b8;
     font-weight: 500;
 }
@@ -280,9 +302,14 @@
 }
 .rcl-step.is-rejected .rcl-step-sub {
     color: #dc2626;
-    font-weight: 500;
+    font-weight: 600;
 }
-.rcl-step.is-skipped .rcl-step-sub {
+.rcl-step.is-returned .rcl-step-sub {
+    color: #d97706;
+    font-weight: 600;
+}
+.rcl-step.is-skipped .rcl-step-sub,
+.rcl-step.is-stopped .rcl-step-sub {
     color: #94a3b8;
 }
 .rcl-doc-title {
@@ -325,10 +352,6 @@
               {% endif %}
               <span>&middot;</span>
               <span><i class="bi bi-calendar3 me-1"></i>{{ submission.created_at|date:"d M Y, H:i" }}</span>
-              {% if rcl_ctx.matrix.target_final_label %}
-                <span>&middot;</span>
-                <span>Target Akhir: <strong class="text-dark">{{ rcl_ctx.matrix.target_final_label }}</strong></span>
-              {% endif %}
               {% if submission.status == 'approved' and submission.completed_at %}
                 <span>&middot;</span>
                 <span class="text-success"><i class="bi bi-check2-all me-1"></i>Selesai {{ submission.completed_at|date:"d M Y, H:i" }}</span>
@@ -437,7 +460,7 @@
           {% else %}
             <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1.5 flex-grow-1 flex-md-grow-0" style="white-space: nowrap;">
               <i class="bi bi-arrow-left"></i>
-              <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Back{% else %}Kembali{% endif %}</span>
+              <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Back{% else %}Kembali{% endif %}</span>
             </a>
           {% endif %}
         </div>
@@ -590,7 +613,7 @@
                 Dokumen telah ditandatangani pada <strong>{{ signing_token.signed_at|date:"d M Y H:i" }}</strong> oleh <strong>{{ signing_token.signer_name }}</strong> ({{ signing_token.signer_title }}).
               </div>
               {% if signing_token.signature_image %}
-                <img src="{{ signing_token.signature_image }}" alt="TTD Toko" style="max-height: 44px; max-width: 120px;" class="bg-white border rounded p-1">
+                <img src="{{ signing_token.signature_image }}" alt="TTD Toko" loading="lazy" decoding="async" style="max-height: 44px; max-width: 120px;" class="bg-white border rounded p-1">
               {% endif %}
             </div>
           </div>
@@ -647,7 +670,7 @@
           <div class="flex-shrink-0 w-100 w-md-auto text-end">
             <a href="{% url 'forms_workflows:form_submit' submission.form_definition.slug %}?revision={{ submission.id }}" class="btn btn-warning btn-lg fw-bold px-3 py-2 text-dark shadow-sm d-inline-flex align-items-center justify-content-center gap-2 w-100 w-md-auto">
               <i class="bi bi-pencil-square fs-5"></i>
-              <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Edit &amp; Resubmit{% else %}Perbaiki Pengajuan Sekarang{% endif %}</span>
+              <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Edit &amp; Resubmit{% else %}Perbaiki Pengajuan Sekarang{% endif %}</span>
             </a>
           </div>
         {% endif %}
@@ -729,42 +752,47 @@
           <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
             <span class="fw-bold text-dark small">Alur Persetujuan</span>
             <span class="text-muted" style="font-size: 11.5px;">
-              Tahap {{ rcl_ctx.progress_step|default:1 }} dari {{ rcl_ctx.progress_total|default:total_stages }}
-              {% if rcl_ctx.matrix.target_final_label %}&middot; Target Akhir: <strong class="text-dark">{{ rcl_ctx.matrix.target_final_label }}</strong>{% endif %}
+              {% if rcl_ctx.progress_header_label %}{{ rcl_ctx.progress_header_label }}{% else %}Tahap {{ rcl_ctx.progress_step|default:1 }} dari {{ rcl_ctx.progress_total|default:total_stages }}{% endif %}
             </span>
           </div>
           <div class="rcl-stepper">
             {# Initiator Step #}
-            <div class="rcl-step {% if submission.status == 'needs_revision' or submission.status == 'draft' %}is-active{% else %}is-done{% endif %}">
-              <div class="rcl-step-dot">{% if submission.status == 'needs_revision' or submission.status == 'draft' %}1{% else %}<i class="bi bi-check-lg"></i>{% endif %}</div>
+            <div class="rcl-step {% if submission.status == 'needs_revision' %}is-returned{% elif submission.status == 'draft' %}is-active{% else %}is-done{% endif %}">
+              <div class="rcl-step-dot">{% if submission.status == 'needs_revision' %}<i class="bi bi-arrow-counterclockwise"></i>{% elif submission.status == 'draft' %}1{% else %}<i class="bi bi-check-lg"></i>{% endif %}</div>
               <div class="rcl-step-label">Pemohon</div>
               <div class="rcl-step-sub">{% if submission.status == 'needs_revision' %}Perlu Revisi{% elif submission.status == 'draft' %}Draft{% else %}Submitted{% endif %}</div>
             </div>
             {% for stage in approval_stages %}
-              <div class="rcl-step {% if stage.is_skipped_by_matrix %}is-skipped{% elif stage.is_completed %}is-done{% elif stage.is_current %}is-active{% elif stage.is_rejected %}is-rejected{% endif %}" {% if stage.is_skipped_by_matrix %}title="Dilewati sesuai matriks batas akhir"{% endif %}>
+              <div class="rcl-step {% if stage.is_rejected %}is-rejected{% elif stage.is_returned %}is-returned{% elif stage.is_skipped_by_matrix %}is-skipped{% elif stage.is_stopped %}is-stopped{% elif stage.is_completed %}is-done{% elif stage.is_current %}is-active{% endif %}" {% if stage.is_skipped_by_matrix %}title="Dilewati sesuai matriks batas akhir"{% elif stage.is_stopped %}title="Tidak diproses karena alur berhenti"{% endif %}>
                 <div class="rcl-step-dot">
-                  {% if stage.is_completed %}
-                    <i class="bi bi-check-lg"></i>
-                  {% elif stage.is_rejected %}
+                  {% if stage.is_rejected %}
                     <i class="bi bi-x-lg"></i>
+                  {% elif stage.is_returned %}
+                    <i class="bi bi-arrow-counterclockwise"></i>
                   {% elif stage.is_skipped_by_matrix %}
                     <i class="bi bi-dash"></i>
-                  {% elif stage.is_current %}
-                    {{ stage.number }}
+                  {% elif stage.is_stopped %}
+                    <i class="bi bi-slash-circle"></i>
+                  {% elif stage.is_completed %}
+                    <i class="bi bi-check-lg"></i>
                   {% else %}
                     {{ stage.number }}
                   {% endif %}
                 </div>
                 <div class="rcl-step-label">{{ stage.name|cut:"Approval "|cut:"Review " }}</div>
                 <div class="rcl-step-sub">
-                  {% if stage.is_completed %}
+                  {% if stage.is_rejected %}
+                    Ditolak
+                  {% elif stage.is_returned %}
+                    Dikembalikan
+                  {% elif stage.is_skipped_by_matrix %}
+                    Dilewati
+                  {% elif stage.is_stopped %}
+                    {% if submission.status == 'needs_revision' %}Tertunda{% else %}Dihentikan{% endif %}
+                  {% elif stage.is_completed %}
                     Approved
                   {% elif stage.is_current %}
                     Menunggu
-                  {% elif stage.is_rejected %}
-                    Ditolak
-                  {% elif stage.is_skipped_by_matrix %}
-                    Dilewati
                   {% else %}
                     Berikutnya
                   {% endif %}
@@ -1281,7 +1309,7 @@
         {% else %}
           <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5">
             <i class="bi bi-arrow-left"></i>
-            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Back{% else %}Kembali{% endif %}</span>
+            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Back{% else %}Kembali{% endif %}</span>
           </a>
         {% endif %}
       {% endif %}
@@ -1309,7 +1337,7 @@
         {% if submission.form_definition.allow_withdrawal and submission.submitter == user %}
           <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#withdrawModal">
             <i class="bi bi-x-circle"></i>
-            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Withdraw{% else %}Withdraw Submission{% endif %}</span>
+            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Withdraw{% else %}Withdraw Submission{% endif %}</span>
           </button>
         {% endif %}
       {% endif %}
@@ -1317,7 +1345,7 @@
       {% if submission.status == 'needs_revision' and submission.submitter == user %}
         <a href="{% url 'forms_workflows:form_submit' submission.form_definition.slug %}?revision={{ submission.id }}" class="btn btn-sm btn-warning fw-semibold text-dark d-inline-flex align-items-center gap-1 shadow-sm">
           <i class="bi bi-pencil-square"></i>
-          <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Edit &amp; Resubmit{% else %}Perbaiki Pengajuan{% endif %}</span>
+          <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Edit &amp; Resubmit{% else %}Perbaiki Pengajuan{% endif %}</span>
         </a>
       {% endif %}
 
@@ -1367,11 +1395,11 @@
 
             <div class="modal-footer bg-light border-top py-2.5 px-3 d-flex justify-content-between">
               <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-dismiss="modal">
-                {% if submission.form_definition.slug == 'permohonan-kontrak' %}Cancel{% else %}Batal{% endif %}
+                {% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Cancel{% else %}Batal{% endif %}
               </button>
               <button type="submit" class="btn btn-sm btn-danger px-3.5 fw-semibold d-inline-flex align-items-center gap-1.5">
                 <i class="bi bi-x-circle"></i>
-                <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Withdraw{% else %}Ya, Tarik Pengajuan{% endif %}</span>
+                <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Withdraw{% else %}Ya, Tarik Pengajuan{% endif %}</span>
               </button>
             </div>
           </form>

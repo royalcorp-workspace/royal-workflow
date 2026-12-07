@@ -15,3 +15,7 @@ brain/
 .DS_Store
 Thumbs.db
 staticfiles/
+backups/
+*.sql
+*.dump*
+db.sqlite3*

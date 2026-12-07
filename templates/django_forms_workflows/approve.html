@@ -425,26 +425,34 @@
             </div>
           </div>
           {% for stage in approval_stages %}
-            <div class="pipeline-step-item {% if stage.is_completed %}is-completed{% elif stage.is_current %}is-current{% elif stage.is_rejected %}is-rejected{% endif %}">
+            <div class="pipeline-step-item {% if stage.is_rejected %}is-rejected{% elif stage.is_returned %}is-returned{% elif stage.is_completed %}is-completed{% elif stage.is_current %}is-current{% endif %}">
               <div>
                 {# Row 1: Step Index Badge & Stage Status Pill #}
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                  <span class="step-index-badge {% if stage.is_completed %}badge-completed{% elif stage.is_current %}badge-current{% elif stage.is_rejected %}badge-rejected{% else %}badge-pending{% endif %}">
-                    {% if stage.is_completed %}
-                      <i class="bi bi-check-lg"></i>
-                    {% elif stage.is_rejected %}
+                  <span class="step-index-badge {% if stage.is_rejected %}badge-rejected{% elif stage.is_completed %}badge-completed{% elif stage.is_current %}badge-current{% else %}badge-pending{% endif %}">
+                    {% if stage.is_rejected %}
                       <i class="bi bi-x-lg"></i>
+                    {% elif stage.is_returned %}
+                      <i class="bi bi-arrow-counterclockwise"></i>
+                    {% elif stage.is_completed %}
+                      <i class="bi bi-check-lg"></i>
                     {% else %}
                       {{ stage.number }}
                     {% endif %}
                   </span>
 
-                  {% if stage.is_current %}
+                  {% if stage.is_rejected %}
+                    <span class="badge bg-danger-subtle text-danger text-uppercase stage-pill">Ditolak</span>
+                  {% elif stage.is_returned %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">Dikembalikan</span>
+                  {% elif stage.is_skipped_by_matrix %}
+                    <span class="badge bg-secondary-subtle text-secondary text-uppercase stage-pill">Dilewati</span>
+                  {% elif stage.is_stopped %}
+                    <span class="badge bg-secondary-subtle text-secondary text-uppercase stage-pill">Dihentikan</span>
+                  {% elif stage.is_current %}
                     <span class="badge bg-primary text-white text-uppercase stage-pill">Active Stage</span>
                   {% elif stage.is_completed %}
                     <span class="badge bg-success-subtle text-success text-uppercase stage-pill">Approved</span>
-                  {% elif stage.is_rejected %}
-                    <span class="badge bg-danger-subtle text-danger text-uppercase stage-pill">Rejected</span>
                   {% endif %}
                 </div>
 
@@ -658,7 +666,7 @@
                                   <span>{{ field.value.filename }}</span>
                                 </a>
                               {% elif field.value|is_signature %}
-                                <img src="{{ field.value }}" alt="Signature" class="img-fluid border rounded p-1" style="max-height: 50px;">
+                                <img src="{{ field.value }}" alt="Signature" loading="lazy" decoding="async" class="img-fluid border rounded p-1" style="max-height: 50px;">
                               {% else %}
                                 {{ field.value|default:"—"|linebreaksbr }}
                               {% endif %}
@@ -758,7 +766,7 @@
                 Dokumen telah ditandatangani pada <strong>{{ signing_token.signed_at|date:"d M Y H:i" }}</strong> oleh <strong>{{ signing_token.signer_name }}</strong> ({{ signing_token.signer_title }}). Silakan periksa pratinjau dokumen di bawah, lalu klik <strong>Approve</strong> untuk meneruskan tiket ke Final Approval.
               </div>
               {% if signing_token.signature_image %}
-                <img src="{{ signing_token.signature_image }}" alt="TTD Toko" style="max-height: 44px; max-width: 120px;" class="bg-white border rounded p-1">
+                <img src="{{ signing_token.signature_image }}" alt="TTD Toko" loading="lazy" decoding="async" style="max-height: 44px; max-width: 120px;" class="bg-white border rounded p-1">
               {% endif %}
             </div>
           </div>

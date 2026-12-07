@@ -1497,7 +1497,7 @@ class DynamicForm(forms.Form):
                 else (cleaned_data.get("nomor_so") or "")
             ).strip()
             if raw_nomor_so:
-                if not re.fullmatch(r"\d+", raw_nomor_so):
+                if not re.fullmatch(r"[0-9]+", raw_nomor_so):
                     if "nomor_so" not in self._errors:
                         self.add_error(
                             "nomor_so",
@@ -1515,7 +1515,7 @@ class DynamicForm(forms.Form):
                 else (cleaned_data.get("total_so") or "")
             ).strip()
             if raw_total_so:
-                if not re.fullmatch(r"(?:\d+|\d{1,3}(?:\.\d{3})+)", raw_total_so):
+                if not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)", raw_total_so):
                     if "total_so" not in self._errors:
                         self.add_error(
                             "total_so",
@@ -1536,6 +1536,21 @@ class DynamicForm(forms.Form):
                         )
                     else:
                         cleaned_data["total_so"] = digits_total_so
+
+            raw_jenis_so = str(
+                self.data.get("jenis_so")
+                if "jenis_so" in self.data
+                else (cleaned_data.get("jenis_so") or "")
+            ).strip().upper()
+            if raw_jenis_so and raw_jenis_so not in {"ZO", "S6", "S5", "SG"}:
+                self._errors.pop("jenis_so", None)
+                self.add_error(
+                    "jenis_so",
+                    ValidationError(
+                        "Pilihan Jenis SO hanya diperbolehkan: ZO, S6, S5, atau SG.",
+                        code="invalid_choice",
+                    ),
+                )
 
         return cleaned_data
 

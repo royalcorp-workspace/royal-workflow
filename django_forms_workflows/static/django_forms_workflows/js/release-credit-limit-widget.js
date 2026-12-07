@@ -18,9 +18,12 @@
             return input.closest('.mb-3, .form-group, [id^="div_id_"]') || input.parentElement;
         }
 
+        const createdPanels = [];
+
         function createPanel(num, title, rightHint) {
             const box = document.createElement('div');
             box.className = 'wf-panel-box mb-4';
+            createdPanels.push(box);
 
             const header = document.createElement('div');
             header.className = 'wf-panel-header';
@@ -65,9 +68,16 @@
         const container = document.createElement('div');
         container.className = 'rcl-panels-container';
 
-        // Helper to find an input whether it is still in formEl or already moved into detached container
+        // Helper to find an input whether it is in formEl, container, or a detached panel
         function getFieldInput(name) {
-            return container.querySelector(`[name="${name}"]`) || formEl.querySelector(`[name="${name}"]`);
+            const sel = `[name="${name}"]`;
+            let el = container.querySelector(sel) || formEl.querySelector(sel);
+            if (el) return el;
+            for (let i = 0; i < createdPanels.length; i++) {
+                el = createdPanels[i].querySelector(sel);
+                if (el) return el;
+            }
+            return null;
         }
 
         // 01 — Informasi Dasar
@@ -89,7 +99,7 @@
             if (noPengajuanInput.value) {
                 noPengajuanInput.title = noPengajuanInput.value;
             } else {
-                noPengajuanInput.placeholder = 'Dibuat otomatis saat submit';
+                noPengajuanInput.placeholder = 'Dibuat otomatis setelah memilih Brand';
             }
         }
 
@@ -129,6 +139,21 @@
         let clAbortController = null;
         let clLatestSeq = 0;
         let lastPreviewKey = '';
+        function resetClNumberPreview(noEl) {
+            if (clAbortController) clAbortController.abort();
+            if (!noEl) return;
+            const isRevisionMode = Boolean(
+                document.getElementById('active_server_revision_data') ||
+                formEl.querySelector('input[name="revision_submission_id"]')
+            );
+            if (!isRevisionMode) {
+                noEl.value = '';
+                noEl.title = '';
+                lastPreviewKey = '';
+            }
+            noEl.placeholder = 'Dibuat otomatis setelah memilih Brand';
+        }
+
         async function refreshClNumberPreview(force = false) {
             const noEl = getFieldInput('no_pengajuan');
             const cabEl = getFieldInput('cabang');
@@ -136,7 +161,10 @@
             if (!noEl || !cabEl || !brdEl) return;
             const cab = getControlValue(cabEl);
             const brd = getControlValue(brdEl);
-            if (!cab || !brd) return;
+            if (!cab || !brd) {
+                resetClNumberPreview(noEl);
+                return;
+            }
 
             const key = `${cab}||${brd}`;
             const curVal = (noEl.value || '').trim();
@@ -184,7 +212,10 @@
             const brdEl = getFieldInput('brand');
             const cab = getControlValue(cabEl);
             const brd = getControlValue(brdEl);
-            if (!cab || !brd) return;
+            if (!cab || !brd) {
+                resetClNumberPreview(noEl);
+                return;
+            }
             const curVal = ((noEl && noEl.value) || '').trim();
             const key = `${cab}||${brd}`;
             if (!curVal || !matchesCurrentSelection(curVal, cab, brd) || (lastPreviewKey && lastPreviewKey !== key)) {
@@ -439,7 +470,7 @@
             function applyValueWithCaret(rawVal, digitsBeforeCaret) {
                 const formatted = formatDisplay
                     ? formatDisplay(rawVal)
-                    : String(rawVal || '').replace(/[^\d]/g, '');
+                    : String(rawVal || '').replace(/[^0-9]/g, '');
                 if (formatted !== inputEl.value) {
                     inputEl.value = formatted;
                 }
@@ -449,7 +480,7 @@
                         let seenDigits = 0;
                         newPos = formatted.length;
                         for (let i = 0; i < formatted.length; i++) {
-                            if (/\d/.test(formatted[i])) seenDigits++;
+                            if (/[0-9]/.test(formatted[i])) seenDigits++;
                             if (seenDigits >= digitsBeforeCaret) {
                                 newPos = i + 1;
                                 break;
@@ -462,47 +493,78 @@
                 }
             }
 
+            function insertCleanChunkAtSelection(rawChunk) {
+                const hadNonDigits = /[^0-9]/.test(rawChunk);
+                const cleanDigits = rawChunk.replace(/[^0-9]/g, '');
+                if (!cleanDigits) {
+                    if (hadNonDigits && onBlocked) onBlocked();
+                    return;
+                }
+                const start = inputEl.selectionStart ?? inputEl.value.length;
+                const end = inputEl.selectionEnd ?? start;
+                const merged = inputEl.value.slice(0, start) + cleanDigits + inputEl.value.slice(end);
+                const digitsBefore = (inputEl.value.slice(0, start) + cleanDigits).replace(/[^0-9]/g, '').length;
+                applyValueWithCaret(merged, digitsBefore);
+                if (hadNonDigits && onBlocked) {
+                    onBlocked();
+                } else if (onSanitized) {
+                    onSanitized(false);
+                }
+            }
+
             inputEl.addEventListener('keydown', function (e) {
                 if (e.ctrlKey || e.metaKey || e.altKey || allowedNavKeys.has(e.key)) {
                     return;
                 }
-                if (e.key && e.key.length === 1 && !/^[0-9]$/.test(e.key)) {
+                if ((e.key && e.key.length === 1 && !/^[0-9]$/.test(e.key)) || e.key === 'Dead') {
                     e.preventDefault();
                     if (onBlocked) onBlocked();
                 }
             });
 
+            const guardedInputTypes = new Set([
+                'insertText',
+                'insertCompositionText',
+                'insertFromComposition',
+                'insertReplacementText',
+                'insertFromDrop',
+                'insertFromPaste',
+            ]);
             inputEl.addEventListener('beforeinput', function (e) {
-                if (!e.data) return;
-                if ((e.inputType === 'insertText' || e.inputType === 'insertCompositionText') && /[^\d]/.test(e.data)) {
-                    const cleanChunk = e.data.replace(/[^\d]/g, '');
+                const chunk = e.data !== null && e.data !== undefined
+                    ? String(e.data)
+                    : (e.dataTransfer ? (e.dataTransfer.getData('text/plain') || e.dataTransfer.getData('text') || '') : '');
+                if (!chunk) return;
+                if (guardedInputTypes.has(e.inputType) && /[^0-9]/.test(chunk)) {
                     e.preventDefault();
-                    if (onBlocked) onBlocked();
-                    if (!cleanChunk) return;
-
-                    const start = inputEl.selectionStart ?? inputEl.value.length;
-                    const end = inputEl.selectionEnd ?? start;
-                    const merged = inputEl.value.slice(0, start) + cleanChunk + inputEl.value.slice(end);
-                    const digitsBefore = (inputEl.value.slice(0, start) + cleanChunk).replace(/[^\d]/g, '').length;
-                    applyValueWithCaret(merged, digitsBefore);
-                    if (onSanitized) onSanitized(true);
+                    insertCleanChunkAtSelection(chunk);
                 }
             });
 
             inputEl.addEventListener('paste', function (e) {
                 const clip = e.clipboardData || window.clipboardData;
                 if (!clip) return;
-                const pasted = clip.getData('text') || '';
-                const hadNonDigits = /[^\d]/.test(pasted);
-                const cleanDigits = pasted.replace(/[^\d]/g, '');
                 e.preventDefault();
+                insertCleanChunkAtSelection(clip.getData('text/plain') || clip.getData('text') || '');
+            });
 
-                const start = inputEl.selectionStart ?? inputEl.value.length;
-                const end = inputEl.selectionEnd ?? start;
-                const merged = inputEl.value.slice(0, start) + cleanDigits + inputEl.value.slice(end);
-                const digitsBefore = (inputEl.value.slice(0, start) + cleanDigits).replace(/[^\d]/g, '').length;
-                applyValueWithCaret(merged, digitsBefore);
+            inputEl.addEventListener('drop', function (e) {
+                e.preventDefault();
+                const dt = e.dataTransfer;
+                if (!dt) return;
+                const dropped = dt.getData('text/plain') || dt.getData('text') || '';
+                insertCleanChunkAtSelection(dropped);
+            });
 
+            inputEl.addEventListener('compositionend', function () {
+                const raw = inputEl.value || '';
+                const expectedAllowedRe = formatDisplay ? /[^0-9.]/ : /[^0-9]/;
+                const hadNonDigits = expectedAllowedRe.test(raw);
+                const caret = inputEl.selectionStart;
+                const digitsBefore = caret !== null
+                    ? raw.slice(0, caret).replace(/[^0-9]/g, '').length
+                    : null;
+                applyValueWithCaret(raw, digitsBefore);
                 if (hadNonDigits && onBlocked) {
                     onBlocked();
                 } else if (onSanitized) {
@@ -512,13 +574,25 @@
 
             inputEl.addEventListener('input', function () {
                 const raw = inputEl.value || '';
-                const expectedAllowedRe = formatDisplay ? /[^\d.]/ : /[^\d]/;
+                const expectedAllowedRe = formatDisplay ? /[^0-9.]/ : /[^0-9]/;
                 const hadNonDigits = expectedAllowedRe.test(raw);
                 const caret = inputEl.selectionStart;
                 const digitsBefore = caret !== null
-                    ? raw.slice(0, caret).replace(/[^\d]/g, '').length
+                    ? raw.slice(0, caret).replace(/[^0-9]/g, '').length
                     : null;
                 applyValueWithCaret(raw, digitsBefore);
+                if (hadNonDigits && onBlocked) {
+                    onBlocked();
+                } else if (onSanitized) {
+                    onSanitized(hadNonDigits);
+                }
+            });
+
+            inputEl.addEventListener('change', function () {
+                const raw = inputEl.value || '';
+                const expectedAllowedRe = formatDisplay ? /[^0-9.]/ : /[^0-9]/;
+                const hadNonDigits = expectedAllowedRe.test(raw);
+                applyValueWithCaret(raw, null);
                 if (hadNonDigits && onBlocked) {
                     onBlocked();
                 } else if (onSanitized) {
@@ -528,7 +602,7 @@
         }
 
         function formatRupiahDigits(val) {
-            const digits = String(val || '').replace(/[^\d]/g, '');
+            const digits = String(val || '').replace(/[^0-9]/g, '');
             if (!digits) return '';
             return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
         }
@@ -543,11 +617,8 @@
 
             validateNomorSo = function (showErrorIfEmpty = false) {
                 const raw = (nomorSoInput.value || '').trim();
-                const digits = raw.replace(/[^\d]/g, '');
-                if (raw !== digits) nomorSoInput.value = digits;
-
                 nomorSoInput.classList.remove('is-valid', 'is-invalid');
-                if (!digits) {
+                if (!raw) {
                     if (showErrorIfEmpty) {
                         nomorSoInput.classList.add('is-invalid');
                         setInlineFeedback(
@@ -560,7 +631,7 @@
                     setInlineFeedback(nomorSoFeedback, '', '');
                     return true;
                 }
-                if (!/^\d+$/.test(digits)) {
+                if (!/^[0-9]+$/.test(raw)) {
                     nomorSoInput.classList.add('is-invalid');
                     setInlineFeedback(
                         nomorSoFeedback,
@@ -569,6 +640,7 @@
                     );
                     return false;
                 }
+                nomorSoInput.value = raw;
                 nomorSoInput.classList.add('is-valid');
                 setInlineFeedback(nomorSoFeedback, '', '');
                 return true;
@@ -621,12 +693,9 @@
             let totalBlockedTimer = null;
 
             validateTotalSo = function (showErrorIfEmpty = false) {
-                const formatted = formatRupiahDigits(totalSoInput.value);
-                if (totalSoInput.value !== formatted) totalSoInput.value = formatted;
-                const digits = formatted.replace(/[^\d]/g, '');
-
+                const rawVal = (totalSoInput.value || '').trim();
                 totalSoInput.classList.remove('is-valid', 'is-invalid');
-                if (!digits) {
+                if (!rawVal) {
                     if (showErrorIfEmpty) {
                         totalSoInput.classList.add('is-invalid');
                         setInlineFeedback(
@@ -639,6 +708,18 @@
                     setInlineFeedback(totalSoFeedback, '', '');
                     return true;
                 }
+                if (!/^(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)$/.test(rawVal)) {
+                    totalSoInput.classList.add('is-invalid');
+                    setInlineFeedback(
+                        totalSoFeedback,
+                        'danger',
+                        '<i class="bi bi-exclamation-triangle me-1"></i> Total SO hanya boleh berisi angka (0-9) tanpa huruf atau karakter simbol.'
+                    );
+                    return false;
+                }
+                const formatted = formatRupiahDigits(rawVal);
+                if (totalSoInput.value !== formatted) totalSoInput.value = formatted;
+                const digits = formatted.replace(/[^0-9]/g, '');
                 if (parseInt(digits, 10) <= 0) {
                     totalSoInput.classList.add('is-invalid');
                     setInlineFeedback(
@@ -717,7 +798,7 @@
             }
         }
         if (!initialRows.length) {
-            initialRows = [{ nama_lampiran: '' }, { nama_lampiran: '' }];
+            initialRows = [{ nama_lampiran: '' }];
         }
 
         const tableWrap = document.createElement('div');
@@ -734,7 +815,7 @@
                 <tbody></tbody>
             </table>
             <button type="button" class="btn btn-sm btn-wf-add" id="btnAddRclLampiran">
-                <i class="bi bi-plus-lg me-1"></i> + Lampiran
+                <i class="bi bi-plus-lg me-1"></i> Lampiran
             </button>
         `;
         p4.body.appendChild(tableWrap);
@@ -807,6 +888,8 @@
                     tr.querySelector('.rcl-lampiran-file').value = '';
                     delete tr.dataset.existingPath;
                     delete tr.dataset.existingFilename;
+                    const badge = tr.querySelector('.text-success');
+                    if (badge) badge.remove();
                 } else {
                     tr.remove();
                 }
@@ -831,10 +914,6 @@
                 )
             );
 
-            if (nomorSoInput) {
-                nomorSoInput.value = String(nomorSoInput.value || '').replace(/[^\d]/g, '');
-            }
-
             if (!isDraftAction) {
                 const isNomorValid = validateNomorSo(true);
                 const isTotalValid = validateTotalSo(true);
@@ -849,9 +928,13 @@
                 }
             }
 
+            if (nomorSoInput) {
+                nomorSoInput.value = String(nomorSoInput.value || '').replace(/[^0-9]/g, '');
+            }
+
             // Unmask thousand separator dots so payload sent to server is pure digits (0-9)
             if (totalSoInput) {
-                totalSoInput.value = String(totalSoInput.value || '').replace(/[^\d]/g, '');
+                totalSoInput.value = String(totalSoInput.value || '').replace(/[^0-9]/g, '');
             }
         });
     });

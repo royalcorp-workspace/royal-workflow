@@ -471,12 +471,60 @@ body {
     display: none;
     position: fixed;
     top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(255,255,255,0.85);
-    z-index: 9999;
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(1px);
+    z-index: 10050;
     justify-content: center;
     align-items: center;
 }
 #loadingOverlay.active { display: flex; }
+
+/* ── Smooth Top Navigation Progress Bar & Content Transition ── */
+#navProgressBar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 0%;
+    height: 3px;
+    background: linear-gradient(90deg, #1e3a8a 0%, #2563eb 60%, #60a5fa 100%);
+    box-shadow: 0 0 8px rgba(37, 99, 235, 0.45);
+    z-index: 10050;
+    opacity: 0;
+    pointer-events: none;
+    transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+}
+#navProgressBar.active {
+    opacity: 1;
+    width: 78%;
+}
+#navProgressBar.done {
+    opacity: 0;
+    width: 100%;
+}
+.content-body {
+    transition: opacity 0.15s ease;
+}
+.content-body.nav-loading {
+    opacity: 0.72;
+}
+
+/* ── Shimmer Skeleton Placeholder (Tables & Lazy Previews) ── */
+@keyframes rwShimmer {
+    0% { background-position: -400px 0; }
+    100% { background-position: 400px 0; }
+}
+.rw-skeleton-bar {
+    display: inline-block;
+    height: 12px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+    background-size: 800px 100%;
+    animation: rwShimmer 1.3s infinite linear;
+}
+.rw-skeleton-row td {
+    padding-top: 12px !important;
+    padding-bottom: 12px !important;
+}
 
 /* ── Enterprise Design Tokens: Utility Classes ── */
 .rounded-xl {

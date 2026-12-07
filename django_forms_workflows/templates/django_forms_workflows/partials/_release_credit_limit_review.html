@@ -39,10 +39,6 @@
               <div class="fw-semibold text-dark">{{ form_data.brand|default:"—" }}</div>
             </div>
             <div class="col-12 col-md-4">
-              <div class="text-muted" style="font-size: 11.5px;">Kategori Produk</div>
-              <div class="fw-semibold text-dark">{{ rcl_ctx.matrix.product_category_label|default:"—" }}</div>
-            </div>
-            <div class="col-12 col-md-4">
               <div class="text-muted" style="font-size: 11.5px;">Nomor SO</div>
               <div class="fw-bold font-monospace text-dark">{{ form_data.nomor_so|default:"—" }}</div>
             </div>
@@ -215,7 +211,7 @@
         <i class="bi bi-calculator text-primary"></i>
         <span>Informasi Credit Accounting Cabang</span>
       </div>
-      <span class="text-muted fw-normal" style="font-size: 11.5px;">* Seluruh 5 nominal &amp; Jenis Produk wajib diisi sebelum menyetujui</span>
+      <span class="text-muted fw-normal" style="font-size: 11.5px;">* Total Over Credit &amp; Jenis Produk wajib diisi sebelum menyetujui</span>
     </div>
     <div class="card-body p-3 p-md-4">
       <div class="alert alert-danger py-2 px-3 small d-none mb-3" id="rclAccValidationAlert" role="alert"></div>
@@ -225,7 +221,7 @@
         <div class="row g-3">
           <div class="col-12 col-md-4">
             <label for="id_acc_plafon_saat_ini" class="form-label fw-semibold small text-dark">
-              Plafon Saat Ini <span class="text-danger">*</span>
+              Plafon Saat Ini
             </label>
             <div class="input-group">
               <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
@@ -238,12 +234,12 @@
             </label>
             <div class="input-group">
               <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
-              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_total_over_credit" name="acc_total_over_credit" value="{{ rcl_ctx.accounting_data.total_over_credit_input }}" data-field-label="Total Over Credit" placeholder="0" autocomplete="off">
+              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_total_over_credit" name="acc_total_over_credit" value="{{ rcl_ctx.accounting_data.total_over_credit_input }}" data-field-label="Total Over Credit" placeholder="0" autocomplete="off" required>
             </div>
           </div>
           <div class="col-12 col-md-4">
             <label for="id_acc_open_order_amount" class="form-label fw-semibold small text-dark">
-              Open Order Amount <span class="text-danger">*</span>
+              Open Order Amount
             </label>
             <div class="input-group">
               <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
@@ -252,7 +248,7 @@
           </div>
           <div class="col-12 col-md-4">
             <label for="id_acc_over_due" class="form-label fw-semibold small text-dark">
-              Over Due <span class="text-danger">*</span>
+              Over Due
             </label>
             <div class="input-group">
               <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
@@ -261,7 +257,7 @@
           </div>
           <div class="col-12 col-md-4">
             <label for="id_acc_rata_rata_omzet" class="form-label fw-semibold small text-dark">
-              Rata-rata Omzet Toko <span class="text-danger">*</span>
+              Rata-rata Omzet Toko
             </label>
             <div class="input-group">
               <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
@@ -272,7 +268,7 @@
             <label for="id_acc_jenis_produk" class="form-label fw-semibold small text-dark">
               Jenis Produk <span class="text-danger">*</span>
             </label>
-            <select class="form-select" id="id_acc_jenis_produk" name="acc_jenis_produk" data-field-label="Jenis Produk">
+            <select class="form-select" id="id_acc_jenis_produk" name="acc_jenis_produk" data-field-label="Jenis Produk" required>
               <option value="">-- Pilih Jenis Produk --</option>
               {% for opt in rcl_ctx.accounting_data.allowed_jenis_produk_options %}
                 <option value="{{ opt }}" {% if rcl_ctx.accounting_data.jenis_produk == opt %}selected{% endif %}>{{ opt }}</option>
@@ -293,24 +289,24 @@
         <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-2 pt-3 border-top">
           <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1">
             <i class="bi bi-arrow-left"></i>
-            <span>Kembali</span>
+            <span>Back</span>
           </a>
           <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
             <button type="submit" name="decision" value="save_accounting_draft" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" formnovalidate>
               <i class="bi bi-save"></i>
-              <span>Simpan Draft</span>
+              <span>Save Draft</span>
             </button>
             <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#rclRejectModal">
               <i class="bi bi-x-circle"></i>
-              <span>Tolak</span>
+              <span>Reject</span>
             </button>
             <button type="button" class="btn btn-sm btn-outline-warning text-dark d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#rclAccRevisionModal">
               <i class="bi bi-arrow-counterclockwise"></i>
-              <span>Kembalikan Revisi</span>
+              <span>Request Revision</span>
             </button>
             <button type="button" id="btnOpenAccApproveConfirm" class="btn btn-sm btn-success fw-semibold d-inline-flex align-items-center gap-1 shadow-sm">
               <i class="bi bi-check2-circle"></i>
-              <span>Setujui &amp; Lanjutkan</span>
+              <span>Approve</span>
             </button>
           </div>
         </div>
@@ -330,9 +326,9 @@
                 <div class="invalid-feedback">Alasan pengembalian revisi wajib diisi minimal 10 karakter.</div>
               </div>
               <div class="modal-footer" style="padding: 14px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
-                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-sm btn-warning fw-semibold text-dark rcl-modal-submit-btn" data-form-id="rclAccountingReviewForm" data-decision="request_revision" data-reason-input="id_acc_revision_reason">
-                  Kirim Pengembalian Revisi
+                  Request Revision
                 </button>
               </div>
             </div>
@@ -410,20 +406,20 @@
         <div class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center justify-content-between gap-2 pt-2 border-top">
           <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1">
             <i class="bi bi-arrow-left"></i>
-            <span>Kembali</span>
+            <span>Back</span>
           </a>
           <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
             <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#rclRejectModal">
               <i class="bi bi-x-circle"></i>
-              <span>Tolak</span>
+              <span>Reject</span>
             </button>
             <button type="button" class="btn btn-sm btn-outline-warning text-dark d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#rclApproverRevisionModal">
               <i class="bi bi-arrow-counterclockwise"></i>
-              <span>Kembalikan Revisi</span>
+              <span>Request Revision</span>
             </button>
             <button type="button" id="btnOpenApproverConfirm" class="btn btn-sm btn-success fw-semibold px-3 d-inline-flex align-items-center gap-1 shadow-sm">
               <i class="bi bi-check2-circle"></i>
-              <span>Setujui</span>
+              <span>Approve</span>
             </button>
           </div>
         </div>
@@ -443,9 +439,9 @@
                 <div class="invalid-feedback">Alasan pengembalian revisi wajib diisi minimal 10 karakter.</div>
               </div>
               <div class="modal-footer" style="padding: 14px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
-                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-sm btn-warning fw-semibold text-dark rcl-modal-submit-btn" data-form-id="rclApproverDecisionForm" data-decision="request_revision" data-reason-input="id_app_revision_reason">
-                  Kirim Pengembalian Revisi
+                  Request Revision
                 </button>
               </div>
             </div>
@@ -468,12 +464,18 @@
         </div>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
-      <div class="modal-body p-0 bg-light" style="min-height: 420px;">
+      <div class="modal-body p-0 bg-light position-relative" style="min-height: 420px;">
+        <div id="rclPreviewSpinner" class="d-none position-absolute top-0 start-0 w-100 h-100 align-items-center justify-content-center bg-light bg-opacity-75" style="z-index: 2;">
+          <div class="text-center">
+            <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Memuat pratinjau...</span></div>
+            <div class="small text-muted mt-2">Memuat pratinjau dokumen...</div>
+          </div>
+        </div>
         <div id="rclAttachmentIframeWrap" class="w-100 d-none" style="height: 75vh;">
           <iframe id="rclAttachmentIframe" src="about:blank" class="w-100 h-100 border-0 bg-white" title="Pratinjau Lampiran"></iframe>
         </div>
         <div id="rclAttachmentImageWrap" class="d-none p-3 text-center bg-dark bg-opacity-10" style="max-height: 75vh; overflow: auto;">
-          <img id="rclAttachmentImg" src="" alt="Pratinjau Lampiran" class="img-fluid rounded shadow-sm bg-white" style="max-height: 68vh; object-fit: contain;">
+          <img id="rclAttachmentImg" src="" alt="Pratinjau Lampiran" loading="lazy" decoding="async" class="img-fluid rounded shadow-sm bg-white" style="max-height: 68vh; object-fit: contain;">
         </div>
         <div id="rclAttachmentUnsupportedWrap" class="d-none p-5 text-center bg-white" style="min-height: 360px;">
           <div class="mx-auto" style="max-width: 460px;">
@@ -555,14 +557,14 @@
         </div>
       </div>
       <div class="modal-footer" style="padding: 14px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
         {% if rcl_ctx.is_accounting_pending_actor %}
         <button type="button" class="btn btn-sm btn-success fw-semibold rcl-confirm-approve-btn" data-form-id="rclAccountingReviewForm" data-decision="approve_accounting">
-          Ya, Setujui &amp; Lanjutkan
+          Approve
         </button>
         {% else %}
         <button type="button" class="btn btn-sm btn-success fw-semibold rcl-confirm-approve-btn" data-form-id="rclApproverDecisionForm" data-decision="approve">
-          Ya, Setujui
+          Approve
         </button>
         {% endif %}
       </div>
@@ -592,9 +594,9 @@
           <div class="invalid-feedback">Alasan penolakan wajib diisi minimal 10 karakter.</div>
         </div>
         <div class="modal-footer" style="padding: 14px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
           <button type="submit" id="btnConfirmRejectRcl" class="btn btn-sm btn-danger fw-semibold">
-            Ya, Tolak Pengajuan
+            Reject
           </button>
         </div>
       </form>
@@ -638,6 +640,27 @@
     const unsupFileEl = document.getElementById('rclAttachmentUnsupportedFilename');
     const unsupExtEl = document.getElementById('rclAttachmentUnsupportedExt');
     const unsupDownloadBtn = document.getElementById('rclAttachmentUnsupportedDownloadBtn');
+    const previewSpinnerEl = document.getElementById('rclPreviewSpinner');
+
+    function showPreviewSpinner() {
+      if (previewSpinnerEl) {
+        previewSpinnerEl.classList.remove('d-none');
+        previewSpinnerEl.classList.add('d-flex');
+      }
+    }
+    function hidePreviewSpinner() {
+      if (previewSpinnerEl) {
+        previewSpinnerEl.classList.add('d-none');
+        previewSpinnerEl.classList.remove('d-flex');
+      }
+    }
+    if (iframeEl) {
+      iframeEl.addEventListener('load', hidePreviewSpinner);
+    }
+    if (imgEl) {
+      imgEl.addEventListener('load', hidePreviewSpinner);
+      imgEl.addEventListener('error', hidePreviewSpinner);
+    }
 
     document.querySelectorAll('.rcl-btn-preview-attachment').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -655,10 +678,12 @@
         iframeWrap.classList.add('d-none');
         imgWrap.classList.add('d-none');
         unsupWrap.classList.add('d-none');
+        hidePreviewSpinner();
         iframeEl.src = 'about:blank';
         imgEl.src = '';
 
         if (kind === 'image') {
+          showPreviewSpinner();
           imgEl.src = previewUrl;
           imgWrap.classList.remove('d-none');
           openTabBtn.setAttribute('href', previewUrl);
@@ -673,11 +698,13 @@
           openTabBtn.classList.add('d-none');
           openTabBtn.classList.remove('d-inline-flex');
         } else {
+          showPreviewSpinner();
           iframeEl.src = previewUrl;
           iframeWrap.classList.remove('d-none');
           openTabBtn.setAttribute('href', previewUrl);
           openTabBtn.classList.remove('d-none');
           openTabBtn.classList.add('d-inline-flex');
+          setTimeout(hidePreviewSpinner, 8000);
         }
 
         bootstrap.Modal.getOrCreateInstance(previewModalEl).show();
@@ -727,20 +754,46 @@
   const accAlertEl = document.getElementById('rclAccValidationAlert');
   const approveModalEl = document.getElementById('rclApproveConfirmModal');
   const jenisProdukSelect = document.getElementById('id_acc_jenis_produk');
+  const omzetInput = document.getElementById('id_acc_rata_rata_omzet');
+  const nextStageLabelEl = document.getElementById('rclConfirmNextStageLabel');
+  async function refreshAccMatrixPreview() {
+    if (!nextStageLabelEl) return;
+    const params = new URLSearchParams({
+      jenis_hold: '{{ form_data.jenis_hold|default:"C1"|escapejs }}',
+      brand: '{{ form_data.brand|default:""|escapejs }}',
+      jenis_so: '{{ form_data.jenis_so|default:""|escapejs }}',
+      jenis_produk: jenisProdukSelect ? (jenisProdukSelect.value || '') : '',
+      total_so: '{{ form_data.total_so|default:"0"|escapejs }}',
+      rata_rata_omzet: omzetInput ? String(omzetInput.value || '').replace(/[^\d]/g, '') : '0',
+    });
+    try {
+      const resp = await fetch(`/forms/release-credit-limit/evaluate-matrix/?${params.toString()}`);
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (data && data.success && data.target_final_label) {
+        nextStageLabelEl.textContent = 'Approval ASM / BM';
+      }
+    } catch (_) { /* keep server-rendered fallback */ }
+  }
   if (jenisProdukSelect) {
     jenisProdukSelect.addEventListener('change', function () {
       if ((this.value || '').trim()) {
         this.classList.remove('is-invalid');
       }
+      refreshAccMatrixPreview();
     });
+  }
+  if (omzetInput) {
+    omzetInput.addEventListener('change', refreshAccMatrixPreview);
   }
   if (openAccApproveBtn && approveModalEl) {
     openAccApproveBtn.addEventListener('click', function () {
       const missing = [];
       let firstInvalid = null;
       rupiahInputs.forEach(function (inp) {
+        const isRequired = inp.required || inp.hasAttribute('required');
         const digits = String(inp.value || '').replace(/[^\d]/g, '');
-        if (!digits) {
+        if (isRequired && !digits) {
           inp.classList.add('is-invalid');
           missing.push(inp.getAttribute('data-field-label') || 'Field wajib');
           if (!firstInvalid) firstInvalid = inp;

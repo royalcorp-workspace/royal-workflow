@@ -978,6 +978,17 @@ document.addEventListener('DOMContentLoaded', function() {
 
         table.style.opacity = '0.65';
         table.style.transition = 'opacity 0.15s ease';
+        if (window.rwNavProgress) window.rwNavProgress.start();
+        const hubTbody = table.querySelector('tbody');
+        if (hubTbody) {
+            const colCnt = table.querySelectorAll('thead th').length || 6;
+            const widths = ['56%', '74%', '48%', '66%'];
+            let skelHtml = '';
+            for (let i = 0; i < 4; i++) {
+                skelHtml += `<tr class="rw-skeleton-row"><td colspan="${colCnt}"><div class="d-flex align-items-center gap-3"><span class="rw-skeleton-bar" style="width:${widths[i]};"></span><span class="rw-skeleton-bar ms-auto" style="width:15%;"></span></div></td></tr>`;
+            }
+            hubTbody.innerHTML = skelHtml;
+        }
 
         try {
             const resp = await fetch(targetUrl, {
@@ -1021,6 +1032,7 @@ document.addEventListener('DOMContentLoaded', function() {
         } finally {
             if (reqId === latestRequestId) {
                 table.style.opacity = '1';
+                if (window.rwNavProgress) window.rwNavProgress.reset();
             }
         }
     }

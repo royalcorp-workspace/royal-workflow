@@ -371,33 +371,38 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
             cabang = form_data.get("cabang") or "PUSAT"
             brand = form_data.get("brand") or "LADY"
             req_user = getattr(request, "user", None)
-            c_prof = resolve_company_profile(form_data=form_data, user=req_user)
-            seq = get_next_spk_sequence(
-                cabang=cabang,
-                brand=brand,
-                year=now.year,
-                form_slug="release-credit-limit",
-                exclude_submission_id=submission_pk,
-                company_profile=c_prof,
-            )
-            no_gen = format_official_cl_number(
-                nomor=seq,
-                brand=brand,
-                cabang=cabang,
-                date_val=now,
-                company_profile=c_prof,
-            )
-            form_data["no_pengajuan"] = no_gen
-            form_data["nomor_pengajuan"] = no_gen
+            from django.db import transaction as _rcl_tx
+            with _rcl_tx.atomic():
+                FormDefinition.objects.select_for_update().filter(
+                    slug="release-credit-limit"
+                ).first()
+                c_prof = resolve_company_profile(form_data=form_data, user=req_user)
+                seq = get_next_spk_sequence(
+                    cabang=cabang,
+                    brand=brand,
+                    year=now.year,
+                    form_slug="release-credit-limit",
+                    exclude_submission_id=submission_pk,
+                    company_profile=c_prof,
+                )
+                no_gen = format_official_cl_number(
+                    nomor=seq,
+                    brand=brand,
+                    cabang=cabang,
+                    date_val=now,
+                    company_profile=c_prof,
+                )
+                form_data["no_pengajuan"] = no_gen
+                form_data["nomor_pengajuan"] = no_gen
 
     raw_nomor = str(form_data.get("nomor_so") or "").strip()
     if raw_nomor:
-        nomor_digits = _re.sub(r"[^\d]", "", raw_nomor)
+        nomor_digits = _re.sub(r"[^0-9]", "", raw_nomor)
         form_data["nomor_so"] = nomor_digits
 
     raw_total = str(form_data.get("total_so") or "").strip()
     if raw_total:
-        digits = _re.sub(r"[^\d]", "", raw_total)
+        digits = _re.sub(r"[^0-9]", "", raw_total)
         form_data["total_so"] = digits
 
     raw_lampiran = form_data.get("lampiran_dokumen")
@@ -454,6 +459,18 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
                     })
 
     form_data["lampiran_dokumen"] = cleaned_items
+
+    from .services.release_credit_limit_workflow import (
+        evaluate_rcl_approval_matrix,
+    )
+
+    if is_submit:
+        matrix = evaluate_rcl_approval_matrix(form_data)
+        form_data["rcl_target_final_level"] = matrix["target_final_level"]
+        form_data["rcl_target_final_label"] = matrix["target_final_label"]
+        form_data["rcl_product_category"] = matrix["product_category_label"]
+        form_data["rcl_matrix_reason"] = matrix["matrix_reason"]
+
     return form_data
 
 
@@ -824,6 +841,11 @@ def form_submit(request, slug):
                     from .company_profiles import resolve_company_profile
                     comp_prof = resolve_company_profile(form_data=raw_data, user=request.user)
                     raw_data["perusahaan"] = comp_prof.get("display_name", "PT Anugrah Cemerlang Abadi")
+            elif form_def.slug == "release-credit-limit":
+                import re as _re_rcl
+                for numeric_key in ("nomor_so", "total_so"):
+                    if numeric_key in raw_data and raw_data[numeric_key] is not None:
+                        raw_data[numeric_key] = _re_rcl.sub(r"[^0-9]", "", str(raw_data[numeric_key] or ""))
 
             if draft:
                 draft.form_data = raw_data
@@ -1620,7 +1642,7 @@ def form_auto_save(request, slug):
             import re as _re_rcl
             for numeric_key in ("nomor_so", "total_so"):
                 if numeric_key in data and data[numeric_key] is not None:
-                    data[numeric_key] = _re_rcl.sub(r"[^\d]", "", str(data[numeric_key]))
+                    data[numeric_key] = _re_rcl.sub(r"[^0-9]", "", str(data[numeric_key]))
 
         draft.form_data = data
         draft.submission_ip = get_client_ip(request)
@@ -2094,7 +2116,7 @@ def form_submission_hub(request, slug):
                         stage_desc = active_task.workflow_stage.name or "Menunggu Review"
                         pic_name = pic_user_name or "-"
                         status_label = stage_desc
-                    status_subtext = f"Target: {fd.get('rcl_target_final_label')}" if fd.get("rcl_target_final_label") else (f"Cabang: {cab_label}" if cab_label else "")
+                    status_subtext = f"Cabang: {cab_label}" if cab_label else ""
                     badge_class = "badge-status-menunggu"
                 elif is_spk_form and s_order == 1:
                     stage_desc = "Review ASM"
@@ -2577,44 +2599,49 @@ def submission_detail(request, submission_id):
                 current_stage_number = 1
 
             all_sub_tasks = list(approval_tasks)
-            tasks_by_stage = {}
-            for t in all_sub_tasks:
-                if t.workflow_stage_id:
-                    tasks_by_stage.setdefault(t.workflow_stage_id, []).append(t)
-
-            rcl_target_level = ""
             if form_def and form_def.slug == "release-credit-limit":
+                from .services.release_credit_limit_workflow import build_rcl_approval_stages
+
                 rcl_target_level = str(
                     (rcl_ctx or {}).get("matrix", {}).get("target_final_level")
                     or form_data.get("rcl_target_final_level")
                     or ""
                 ).strip().upper()
-
-            for i, stage in enumerate(stages, start=1):
-                stage_tasks = tasks_by_stage.get(stage.id, [])
-                approved_count = sum(1 for t in stage_tasks if t.status == "approved")
-                is_skipped_by_matrix = False
-                if form_def and form_def.slug == "release-credit-limit" and rcl_target_level:
-                    if rcl_target_level == "ASM" and stage.order in (3, 4):
-                        is_skipped_by_matrix = True
-                    elif rcl_target_level == "NSM" and stage.order == 4:
-                        is_skipped_by_matrix = True
-                approval_stages.append(
-                    {
-                        "number": i,
-                        "name": stage.name,
-                        "approval_logic": stage.approval_logic,
-                        "total_stages": len(stages),
-                        "is_current": (not is_skipped_by_matrix) and i == current_stage_number and submission.status not in ("approved", "rejected", "needs_revision"),
-                        "is_completed": (not is_skipped_by_matrix) and approved_count > 0 and not any(t.status == "pending" for t in stage_tasks),
-                        "is_rejected": any(t.status == "rejected" for t in stage_tasks),
-                        "is_pending": (not is_skipped_by_matrix) and i > current_stage_number,
-                        "is_skipped_by_matrix": is_skipped_by_matrix,
-                        "tasks": stage_tasks,
-                        "approved_count": approved_count,
-                        "total_count": len(stage_tasks),
-                    }
+                approval_stages, current_stage_number = build_rcl_approval_stages(
+                    submission,
+                    stages,
+                    all_sub_tasks,
+                    rcl_target_level,
+                    exclude_skipped=True,
                 )
+            else:
+                tasks_by_stage = {}
+                for t in all_sub_tasks:
+                    if t.workflow_stage_id:
+                        tasks_by_stage.setdefault(t.workflow_stage_id, []).append(t)
+
+                for i, stage in enumerate(stages, start=1):
+                    stage_tasks = tasks_by_stage.get(stage.id, [])
+                    approved_count = sum(1 for t in stage_tasks if t.status == "approved")
+                    is_rejected = any(t.status == "rejected" for t in stage_tasks)
+                    approval_stages.append(
+                        {
+                            "number": i,
+                            "name": stage.name,
+                            "approval_logic": stage.approval_logic,
+                            "total_stages": len(stages),
+                            "is_current": (not is_rejected) and i == current_stage_number and submission.status not in ("approved", "rejected", "needs_revision"),
+                            "is_completed": (not is_rejected) and approved_count > 0 and not any(t.status == "pending" for t in stage_tasks),
+                            "is_rejected": is_rejected,
+                            "is_returned": False,
+                            "is_stopped": False,
+                            "is_pending": i > current_stage_number and submission.status not in ("approved", "rejected", "needs_revision"),
+                            "is_skipped_by_matrix": False,
+                            "tasks": stage_tasks,
+                            "approved_count": approved_count,
+                            "total_count": len(stage_tasks),
+                        }
+                    )
 
     audit_history_rows = (
         rcl_ctx["history_rows"]
@@ -2700,7 +2727,8 @@ def release_credit_limit_evaluate_matrix(request):
         {
             "jenis_hold": request.GET.get("jenis_hold", "C1"),
             "brand": request.GET.get("brand", ""),
-            "acc_jenis_produk": request.GET.get("jenis_produk", ""),
+            "jenis_so": request.GET.get("jenis_so", ""),
+            "acc_jenis_produk": request.GET.get("acc_jenis_produk") or request.GET.get("jenis_produk", ""),
             "total_so": request.GET.get("total_so", 0),
             "acc_rata_rata_omzet": request.GET.get("rata_rata_omzet", 0),
         }
@@ -2772,6 +2800,8 @@ def release_credit_limit_review_action(request, submission_id):
             raw_val = (request.POST.get(key) or "").strip()
             if raw_val != "":
                 fd[key] = parse_rupiah_amount(raw_val)
+            elif key in request.POST:
+                fd.pop(key, None)
 
         allowed_jp = get_allowed_jenis_produk_for_jenis_so(fd.get("jenis_so"))
         raw_jp = (request.POST.get("acc_jenis_produk") or "").strip()
@@ -2786,6 +2816,12 @@ def release_credit_limit_review_action(request, submission_id):
             fd["acc_jenis_produk"] = norm_jp
         elif "acc_jenis_produk" in request.POST:
             fd["acc_jenis_produk"] = ""
+
+        matrix = evaluate_rcl_approval_matrix(fd)
+        fd["rcl_target_final_level"] = matrix["target_final_level"]
+        fd["rcl_target_final_label"] = matrix["target_final_label"]
+        fd["rcl_product_category"] = matrix["product_category_label"]
+        fd["rcl_matrix_reason"] = matrix["matrix_reason"]
 
         submission.form_data = fd
         submission.save(update_fields=["form_data"])
@@ -2850,6 +2886,14 @@ def release_credit_limit_review_action(request, submission_id):
         pending_task.decision = "reject"
         pending_task.save()
 
+        # In RCL, sibling tasks in the same multi-group stage share 'any' logic;
+        # a single authorized rejection must veto immediately rather than waiting on siblings.
+        if pending_task.workflow_stage_id:
+            submission.approval_tasks.filter(
+                workflow_stage=pending_task.workflow_stage,
+                status="pending",
+            ).exclude(id=pending_task.id).update(status="skipped")
+
         workflow = pending_task.workflow_stage.workflow if pending_task.workflow_stage else form_def.workflow
         handle_rejection(submission, pending_task, workflow)
 
@@ -2876,12 +2920,20 @@ def release_credit_limit_review_action(request, submission_id):
 
         fd = dict(submission.form_data or {})
         missing_labels = []
+        mandatory_acc_keys = {"acc_total_over_credit"}
         for key, lbl in acc_field_map:
             raw_val = (request.POST.get(key) or "").strip()
-            if not raw_val or not re.search(r"\d", raw_val):
-                missing_labels.append(lbl)
+            has_digits = bool(raw_val and re.search(r"\d", raw_val))
+            if key in mandatory_acc_keys:
+                if not has_digits:
+                    missing_labels.append(lbl)
+                else:
+                    fd[key] = parse_rupiah_amount(raw_val)
             else:
-                fd[key] = parse_rupiah_amount(raw_val)
+                if has_digits:
+                    fd[key] = parse_rupiah_amount(raw_val)
+                elif key in request.POST:
+                    fd.pop(key, None)
 
         allowed_jp = get_allowed_jenis_produk_for_jenis_so(fd.get("jenis_so"))
         raw_jp = (request.POST.get("acc_jenis_produk") or "").strip()
@@ -2919,7 +2971,7 @@ def release_credit_limit_review_action(request, submission_id):
         pending_task.status = "approved"
         pending_task.completed_by = request.user
         pending_task.completed_at = timezone.now()
-        pending_task.comments = comments or f"Target Approver Akhir: {matrix['target_final_label']}"
+        pending_task.comments = comments
         pending_task.decision = "approve"
         pending_task.save()
 
@@ -2942,7 +2994,7 @@ def release_credit_limit_review_action(request, submission_id):
         )
         messages.success(
             request,
-            f"Data credit Accounting Cabang disimpan. Target Approver Akhir: {matrix['target_final_label']}. Pengajuan diteruskan ke ASM / BM.",
+            "Data credit Accounting Cabang disimpan. Pengajuan diteruskan ke ASM / BM.",
         )
         return redirect("forms_workflows:submission_detail", submission_id=submission.id)
 
@@ -4307,30 +4359,45 @@ def approve_submission(request, task_id):
                     "workflow_stage", "assigned_group", "assigned_to"
                 ).all()
             )
-            tasks_by_stage: dict = {}
-            for t in all_sub_tasks:
-                key = t.workflow_stage_id
-                tasks_by_stage.setdefault(key, []).append(t)
+            if form_def and form_def.slug == "release-credit-limit":
+                from .services.release_credit_limit_workflow import build_rcl_approval_stages
 
-            for i, stage in enumerate(stages, start=1):
-                stage_tasks = tasks_by_stage.get(stage.id, [])
-                approved_count = sum(1 for t in stage_tasks if t.status == "approved")
-                approval_stages.append(
-                    {
-                        "number": i,
-                        "name": stage.name,
-                        "approval_logic": stage.approval_logic,
-                        "total_stages": len(stages),
-                        "is_current": i == current_stage_number,
-                        "is_completed": approved_count > 0
-                        and not any(t.status == "pending" for t in stage_tasks),
-                        "is_rejected": any(t.status == "rejected" for t in stage_tasks),
-                        "is_pending": i > current_stage_number,
-                        "tasks": stage_tasks,
-                        "approved_count": approved_count,
-                        "total_count": len(stage_tasks),
-                    }
+                rcl_target_level = str((submission.form_data or {}).get("rcl_target_final_level") or "").strip().upper()
+                approval_stages, current_stage_number = build_rcl_approval_stages(
+                    submission,
+                    stages,
+                    all_sub_tasks,
+                    rcl_target_level,
+                    exclude_skipped=True,
                 )
+            else:
+                tasks_by_stage: dict = {}
+                for t in all_sub_tasks:
+                    key = t.workflow_stage_id
+                    tasks_by_stage.setdefault(key, []).append(t)
+
+                for i, stage in enumerate(stages, start=1):
+                    stage_tasks = tasks_by_stage.get(stage.id, [])
+                    approved_count = sum(1 for t in stage_tasks if t.status == "approved")
+                    is_rejected = any(t.status == "rejected" for t in stage_tasks)
+                    approval_stages.append(
+                        {
+                            "number": i,
+                            "name": stage.name,
+                            "approval_logic": stage.approval_logic,
+                            "total_stages": len(stages),
+                            "is_current": (not is_rejected) and i == current_stage_number and submission.status not in ("approved", "rejected", "needs_revision"),
+                            "is_completed": (not is_rejected) and approved_count > 0
+                            and not any(t.status == "pending" for t in stage_tasks),
+                            "is_rejected": is_rejected,
+                            "is_returned": False,
+                            "is_stopped": False,
+                            "is_pending": i > current_stage_number and submission.status not in ("approved", "rejected", "needs_revision"),
+                            "tasks": stage_tasks,
+                            "approved_count": approved_count,
+                            "total_count": len(stage_tasks),
+                        }
+                    )
 
             # Collect stage-scoped field names so the template can exclude
             # them from the read-only "Submission Data" table.
@@ -7872,7 +7939,11 @@ def approval_inbox_ajax(request):
         "delegations__delegated_to",
         "delegations__delegated_by",
         "submission__signing_tokens",
-    )[start : start + length]
+    )
+    # Defer heavy jsonb TOAST column when neither custom columns nor Kontrak Toko row renderer access form_data
+    if not extra_fields and form_slug and form_slug != "permohonan-kontrak":
+        page_qs = page_qs.defer("submission__form_data")
+    page_qs = page_qs[start : start + length]
 
     # --- Serialise ---
     can_push_user = _user_can_push_notifications(request.user)
