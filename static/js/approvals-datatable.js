@@ -60,7 +60,21 @@
             }
             $table.find('tbody').html(html);
         });
-        $table.on('xhr.dt draw.dt error.dt', clearSkeleton);
+        $table.on('xhr.dt draw.dt error.dt', function(e, settings) {
+            clearSkeleton();
+            if (e && e.type === 'draw' && settings && settings._rwAjaxError) {
+                var msg = settings._rwAjaxError === 'timeout'
+                    ? 'Permintaan data timeout. Periksa koneksi lalu muat ulang halaman.'
+                    : 'Gagal memuat data dari server. Silakan muat ulang halaman.';
+                settings._rwAjaxError = null;
+                var colspan = $table.find('thead th').length || 6;
+                $table.find('tbody').html(
+                    '<tr><td colspan="' + colspan + '" class="text-center py-4 text-danger small">' +
+                    '<i class="bi bi-exclamation-triangle-fill me-1"></i> ' + msg +
+                    '</td></tr>'
+                );
+            }
+        });
     }
 
     // Anti-Race Condition DataTables AJAX transport (aborts stale XHR & guards sequence ID)
@@ -78,14 +92,17 @@
             activeXhr = $.ajax({
                 url: ajaxUrl,
                 type: 'POST',
+                timeout: 20000,
                 data: data,
                 dataType: 'json',
                 success: function(json) {
                     if (reqSeq !== latestReqSeq) return;
+                    if (settings) settings._rwAjaxError = null;
                     callback(json);
                 },
                 error: function(xhr, status) {
                     if (status === 'abort' || reqSeq !== latestReqSeq) return;
+                    if (settings) settings._rwAjaxError = (status === 'timeout') ? 'timeout' : 'error';
                     callback({
                         draw: data.draw,
                         recordsTotal: 0,

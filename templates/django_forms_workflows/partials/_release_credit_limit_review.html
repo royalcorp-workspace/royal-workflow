@@ -471,6 +471,13 @@
             <div class="small text-muted mt-2">Memuat pratinjau dokumen...</div>
           </div>
         </div>
+        <div id="rclPreviewError" class="d-none p-5 text-center bg-white" style="min-height: 360px;">
+          <div class="mx-auto" style="max-width: 440px;">
+            <div class="mb-2 text-danger" style="font-size: 36px;"><i class="bi bi-exclamation-triangle-fill"></i></div>
+            <h6 class="fw-bold text-dark mb-1">Pratinjau Tidak Dapat Dimuat</h6>
+            <p class="small text-muted mb-3" id="rclPreviewErrorMsg">Gagal memuat pratinjau dokumen. Silakan buka di tab baru atau unduh file.</p>
+          </div>
+        </div>
         <div id="rclAttachmentIframeWrap" class="w-100 d-none" style="height: 75vh;">
           <iframe id="rclAttachmentIframe" src="about:blank" class="w-100 h-100 border-0 bg-white" title="Pratinjau Lampiran"></iframe>
         </div>
@@ -641,25 +648,42 @@
     const unsupExtEl = document.getElementById('rclAttachmentUnsupportedExt');
     const unsupDownloadBtn = document.getElementById('rclAttachmentUnsupportedDownloadBtn');
     const previewSpinnerEl = document.getElementById('rclPreviewSpinner');
+    const previewErrorEl = document.getElementById('rclPreviewError');
+    const previewErrorMsgEl = document.getElementById('rclPreviewErrorMsg');
+    let previewTimeoutTimer = null;
 
     function showPreviewSpinner() {
+      if (previewErrorEl) previewErrorEl.classList.add('d-none');
       if (previewSpinnerEl) {
         previewSpinnerEl.classList.remove('d-none');
         previewSpinnerEl.classList.add('d-flex');
       }
     }
     function hidePreviewSpinner() {
+      if (previewTimeoutTimer) {
+        clearTimeout(previewTimeoutTimer);
+        previewTimeoutTimer = null;
+      }
       if (previewSpinnerEl) {
         previewSpinnerEl.classList.add('d-none');
         previewSpinnerEl.classList.remove('d-flex');
       }
+    }
+    function showPreviewError(msg) {
+      hidePreviewSpinner();
+      if (iframeWrap) iframeWrap.classList.add('d-none');
+      if (imgWrap) imgWrap.classList.add('d-none');
+      if (previewErrorMsgEl && msg) previewErrorMsgEl.textContent = msg;
+      if (previewErrorEl) previewErrorEl.classList.remove('d-none');
     }
     if (iframeEl) {
       iframeEl.addEventListener('load', hidePreviewSpinner);
     }
     if (imgEl) {
       imgEl.addEventListener('load', hidePreviewSpinner);
-      imgEl.addEventListener('error', hidePreviewSpinner);
+      imgEl.addEventListener('error', function () {
+        showPreviewError('Gagal memuat gambar lampiran. Silakan buka di tab baru atau unduh file.');
+      });
     }
 
     document.querySelectorAll('.rcl-btn-preview-attachment').forEach(function (btn) {
@@ -742,7 +766,13 @@
       form.appendChild(hidden);
     }
     hidden.value = decisionValue;
+    const overlay = document.getElementById('loadingOverlay');
+    const msg = document.getElementById('loadingMessage');
+    if (msg) msg.textContent = 'Memproses keputusan...';
+    if (overlay) overlay.classList.add('active');
     if (triggerBtn) {
+      triggerBtn.setAttribute('data-rw-loading', '1');
+      triggerBtn.dataset.origHtml = triggerBtn.innerHTML;
       triggerBtn.disabled = true;
       triggerBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>Memproses...';
     }

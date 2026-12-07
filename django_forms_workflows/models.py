@@ -385,6 +385,14 @@ class FormDefinition(models.Model):
         transparently.  For forms with multiple workflows, use
         ``form_definition.workflows.all()`` directly.
         """
+        # Use the prefetched workflows cache when available to avoid N+1 queries
+        # from calling `.first()` on each FormDefinition in list views.
+        prefetched = getattr(self, "_prefetched_objects_cache", None)
+        if prefetched and "workflows" in prefetched:
+            workflows = prefetched["workflows"]
+            if not workflows:
+                return None
+            return min(workflows, key=lambda w: w.pk)
         # Use the reverse manager installed by the ForeignKey (related_name="workflows")
         return self.workflows.first()
 

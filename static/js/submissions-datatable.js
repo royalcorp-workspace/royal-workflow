@@ -309,11 +309,25 @@
             ajax: {
                 url: ajaxUrl,
                 type: 'POST',
+                timeout: 20000,
                 data: function(d) {
                     d.csrfmiddlewaretoken = csrfToken;
                     if (categorySlug) d.category = categorySlug;
                     if (formSlug) d.form = formSlug;
                     if (statusFilter && statusFilter !== 'all') d.status = statusFilter;
+                },
+                error: function(xhr, status) {
+                    if (status === 'abort') return;
+                    clearSkeleton();
+                    var msg = (status === 'timeout')
+                        ? 'Permintaan data timeout. Periksa koneksi lalu muat ulang halaman.'
+                        : 'Gagal memuat data dari server. Silakan muat ulang halaman.';
+                    var colspan = $table.find('thead th').length || 6;
+                    $table.find('tbody').html(
+                        '<tr><td colspan="' + colspan + '" class="text-center py-4 text-danger small">' +
+                        '<i class="bi bi-exclamation-triangle-fill me-1"></i> ' + msg +
+                        '</td></tr>'
+                    );
                 }
             },
             columns: columnsConfig,

@@ -1,7 +1,8 @@
 /**
  * Royal Workflow: Base UI Helper Scripts
- * Uniform Login-style #loadingOverlay for navigation & form submissions,
- * safe button name/value serialization, bfcache resets, and mobile drawer.
+ * Uniform Login-style #loadingOverlay for all internal navigation links,
+ * POST forms, and programmatic form.submit() confirmation modals,
+ * with safe button name/value serialization, bfcache resets, and mobile drawer.
  */
 (function() {
     var overlayTimer = null;
@@ -38,6 +39,19 @@
         }
     }
 
+    function lockTriggerButton(btn) {
+        if (!btn || btn.tagName !== 'BUTTON' && !(btn.tagName === 'INPUT' && btn.type === 'submit')) {
+            return;
+        }
+        if (btn.getAttribute('data-rw-loading')) return;
+        btn.setAttribute('data-rw-loading', '1');
+        if (btn.tagName === 'BUTTON' && !btn.disabled) {
+            btn.dataset.origHtml = btn.innerHTML;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>' + btn.innerHTML;
+        }
+        btn.disabled = true;
+    }
+
     function resetNavFeedback() {
         hideLoadingOverlay();
         var bar = document.getElementById('navProgressBar');
@@ -62,13 +76,44 @@
         reset: resetNavFeedback
     };
 
+    var origFormSubmit = HTMLFormElement.prototype.submit;
+    HTMLFormElement.prototype.submit = function() {
+        var form = this;
+        var method = (form.getAttribute('method') || 'get').toLowerCase();
+        if (
+            method === 'post' &&
+            !form.hasAttribute('data-no-spinner') &&
+            form.getAttribute('target') !== '_blank'
+        ) {
+            startNavProgress();
+            showLoadingOverlay(form.dataset.loadingMessage || 'Memproses...');
+            var activeEl = document.activeElement;
+            if (activeEl && activeEl.tagName === 'BUTTON' && !activeEl.hasAttribute('data-bs-dismiss')) {
+                lockTriggerButton(activeEl);
+            }
+        }
+        return origFormSubmit.apply(form, arguments);
+    };
+
+    window.submitWithLoading = function(form, message, triggerBtn) {
+        if (!form) return;
+        startNavProgress();
+        showLoadingOverlay(message || form.dataset.loadingMessage || 'Memproses...');
+        if (triggerBtn) {
+            lockTriggerButton(triggerBtn);
+        }
+        origFormSubmit.call(form);
+    };
+
     function isExcludedNavLink(link, e) {
+        // Evaluate defaultPrevented first so confirm() cancellations never trigger overlay
         if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
             return true;
         }
         if (
             link.hasAttribute('data-no-loading') ||
             link.hasAttribute('data-bs-toggle') ||
+            link.hasAttribute('data-bs-dismiss') ||
             link.hasAttribute('download') ||
             link.getAttribute('target') === '_blank'
         ) {
@@ -80,6 +125,9 @@
         }
         try {
             var resolved = new URL(link.href, window.location.href);
+            if (resolved.origin !== window.location.origin) {
+                return true;
+            }
             if (resolved.href === window.location.href) {
                 return true;
             }
@@ -87,6 +135,8 @@
             var lowerSearch = resolved.search.toLowerCase();
             if (
                 lowerPath.indexOf('/export') !== -1 ||
+                lowerPath.indexOf('/pdf/') !== -1 ||
+                lowerPath.endsWith('.pdf') ||
                 lowerSearch.indexOf('format=xlsx') !== -1 ||
                 lowerSearch.indexOf('format=csv') !== -1 ||
                 lowerSearch.indexOf('download=1') !== -1
@@ -102,9 +152,10 @@
     document.addEventListener('DOMContentLoaded', function() {
         resetNavFeedback();
 
-        // Uniform Login-style #loadingOverlay on sidebar, header, breadcrumb, and internal action links
+        // Uniform Login-style #loadingOverlay on all internal navigation links
+        // (sidebar, header, breadcrumb, Review, Detail, + Ajukan, Lanjutkan Draft)
         document.addEventListener('click', function(e) {
-            var link = e.target.closest('a.sidebar-link, .sidebar-header a, .topbar-breadcrumb a');
+            var link = e.target.closest('a[href]');
             if (!link || isExcludedNavLink(link, e)) {
                 return;
             }
@@ -139,13 +190,8 @@
                     startNavProgress();
                     showLoadingOverlay(loadingText);
 
-                    if (isSubmitBtn && !submitter.getAttribute('data-rw-loading')) {
-                        submitter.setAttribute('data-rw-loading', '1');
-                        if (submitter.tagName === 'BUTTON') {
-                            submitter.dataset.origHtml = submitter.innerHTML;
-                            submitter.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>' + submitter.innerHTML;
-                        }
-                        submitter.disabled = true;
+                    if (isSubmitBtn) {
+                        lockTriggerButton(submitter);
                     }
                 }, 0);
             });

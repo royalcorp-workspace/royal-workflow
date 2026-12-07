@@ -173,8 +173,10 @@
             }
 
             if (clAbortController) clAbortController.abort();
-            clAbortController = new AbortController();
+            const myClController = new AbortController();
+            clAbortController = myClController;
             const seq = ++clLatestSeq;
+            const clTimeoutTimer = setTimeout(() => myClController.abort(), 10000);
 
             const params = new URLSearchParams({ cabang: cab, brand: brd });
             const draftIdInput = formEl.querySelector('input[name="draft_id"]');
@@ -187,7 +189,7 @@
             }
             try {
                 const resp = await fetch(`/forms/release-credit-limit/next-spk-number/?${params.toString()}`, {
-                    signal: clAbortController.signal,
+                    signal: myClController.signal,
                 });
                 if (!resp.ok) return;
                 const data = await resp.json();
@@ -203,6 +205,8 @@
                 }
             } catch (err) {
                 if (err && err.name === 'AbortError') return;
+            } finally {
+                clearTimeout(clTimeoutTimer);
             }
         }
 
@@ -350,9 +354,15 @@
                 if (activeJdeAbort) {
                     activeJdeAbort.abort();
                 }
-                activeJdeAbort = new AbortController();
+                const myJdeController = new AbortController();
+                activeJdeAbort = myJdeController;
                 const seq = ++latestJdeSeq;
                 lastLookedUpCode = code;
+                let timedOut = false;
+                const jdeTimeoutTimer = setTimeout(() => {
+                    timedOut = true;
+                    myJdeController.abort();
+                }, 15000);
 
                 lookupBtn.disabled = true;
                 lookupBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mencari...';
@@ -362,10 +372,10 @@
 
                 try {
                     const resp = await fetch(`/api/lookup/jde-customer/?code=${encodeURIComponent(code)}`, {
-                        signal: activeJdeAbort.signal,
+                        signal: myJdeController.signal,
                     });
                     const data = await resp.json();
-                    if (seq !== latestJdeSeq) return;
+                    if (activeJdeAbort !== myJdeController || seq !== latestJdeSeq) return;
 
                     if (resp.ok && data.success && data.customer) {
                         const c = data.customer;
@@ -384,12 +394,15 @@
                         statusEl.innerHTML = `<i class="bi bi-info-circle me-1"></i> ${data.message || 'Customer tidak ditemukan di JDE, silakan isi manual.'}`;
                     }
                 } catch (err) {
-                    if (err && err.name === 'AbortError') return;
-                    if (seq !== latestJdeSeq) return;
+                    if (err && err.name === 'AbortError' && !timedOut) return;
+                    if (activeJdeAbort !== myJdeController || seq !== latestJdeSeq) return;
                     statusEl.className = 'jde-lookup-alert alert alert-danger small mt-2 mb-0 py-1.5 px-2.5';
-                    statusEl.innerHTML = '<i class="bi bi-x-circle me-1"></i> Gagal menghubungi layanan JDE. Silakan isi manual.';
+                    statusEl.innerHTML = timedOut
+                        ? '<i class="bi bi-clock-history me-1"></i> Permintaan ke layanan JDE timeout (&gt; 15 detik). Silakan coba lagi atau isi manual.'
+                        : '<i class="bi bi-x-circle me-1"></i> Gagal menghubungi layanan JDE. Silakan isi manual.';
                 } finally {
-                    if (seq === latestJdeSeq) {
+                    clearTimeout(jdeTimeoutTimer);
+                    if (activeJdeAbort === myJdeController) {
                         lookupBtn.disabled = false;
                         lookupBtn.innerHTML = '<i class="bi bi-search me-1"></i> Cari';
                     }
