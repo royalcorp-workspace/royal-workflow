@@ -8,7 +8,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
-<link rel="stylesheet" href="{% static 'css/enterprise-tables.css' %}?v=2.3">
+<link rel="stylesheet" href="{% static 'css/enterprise-tables.css' %}?v=2.4">
 {% endblock %}
 
 {% block content %}
@@ -77,15 +77,15 @@
               <input type="checkbox" id="selectAll" class="form-check-input" title="Select all on page">
             </th>
             {% endif %}
-            <th style="width: 26%;">DOKUMEN / NO. PENGAJUAN</th>
-            <th style="width: 17%;">SUBMITTER</th>
-            <th style="width: 19%;">CURRENT STEP</th>
+            <th style="width: 24%;">DOKUMEN / NO. PENGAJUAN</th>
+            <th style="width: 16%;">SUBMITTER</th>
+            <th style="width: 18%;">CURRENT STEP</th>
             <th style="width: 15%;">ASSIGNED ROLE</th>
             <th style="width: 13%;">SUBMITTED DATE</th>
             {% for field in form_fields %}
             <th class="extra-form-col" data-field="{{ field.field_name }}">{{ field.field_label }}</th>
             {% endfor %}
-            <th class="text-end" style="width: 10%; min-width: 90px;">ACTIONS</th>
+            <th class="text-end" style="min-width: 110px;">ACTIONS</th>
           </tr>
         </thead>
         <tbody></tbody>

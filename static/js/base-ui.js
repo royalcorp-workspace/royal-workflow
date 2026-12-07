@@ -26,7 +26,7 @@
         if (overlay) {
             overlay.classList.add('active');
             if (overlayTimer) clearTimeout(overlayTimer);
-            overlayTimer = setTimeout(resetNavFeedback, 10000);
+            overlayTimer = setTimeout(resetNavFeedback, 15000);
         }
     }
 
@@ -62,12 +62,19 @@
         reset: resetNavFeedback
     };
 
+    window.RoyalWorkflowUI = {
+        showLoading: showLoadingOverlay,
+        hideLoading: hideLoadingOverlay,
+        restoreButtons: resetNavFeedback
+    };
+
     function isExcludedNavLink(link, e) {
         if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
             return true;
         }
         if (
             link.hasAttribute('data-no-loading') ||
+            link.hasAttribute('data-no-spinner') ||
             link.hasAttribute('data-bs-toggle') ||
             link.hasAttribute('download') ||
             link.getAttribute('target') === '_blank'
@@ -102,20 +109,29 @@
     document.addEventListener('DOMContentLoaded', function() {
         resetNavFeedback();
 
-        // Uniform Login-style #loadingOverlay on sidebar, header, breadcrumb, and internal action links
+        // Uniform Login-style #loadingOverlay on sidebar, header, breadcrumb, and internal detail/approval links
         document.addEventListener('click', function(e) {
-            var link = e.target.closest('a.sidebar-link, .sidebar-header a, .topbar-breadcrumb a');
+            var link = e.target.closest('a.sidebar-link, .sidebar-header a, .topbar-breadcrumb a, a[href*="/submissions/"], a[href*="/approvals/"]');
             if (!link || isExcludedNavLink(link, e)) {
                 return;
             }
             startNavProgress();
-            showLoadingOverlay('Memuat halaman...');
+            var href = link.getAttribute('href') || '';
+            var navMsg = 'Memuat halaman...';
+            if (href.indexOf('/approvals/') !== -1 && href.endsWith('/approvals/')) {
+                navMsg = 'Membuka Approval Inbox...';
+            } else if (href.indexOf('/approvals/') !== -1) {
+                navMsg = 'Membuka halaman review...';
+            } else if (href.indexOf('/submissions/') !== -1) {
+                navMsg = 'Membuka detail pengajuan...';
+            }
+            showLoadingOverlay(navMsg);
         });
 
         // Uniform #loadingOverlay + safe button state on POST forms
         document.querySelectorAll('form[method="post"]').forEach(function(form) {
             form.addEventListener('submit', function(e) {
-                if (form.hasAttribute('data-no-spinner')) return;
+                if (form.hasAttribute('data-no-spinner') || form.hasAttribute('data-download-spinner')) return;
 
                 var submitter = e.submitter || document.activeElement;
                 var isSubmitBtn = submitter &&

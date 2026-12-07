@@ -179,7 +179,7 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
-    /* ── Realisasi & PPVM Box ── */
+    /* ── Realisasi & PWVM Box ── */
     .ppvm-box {
       background-color: #eff6ff;
       border: 1.5px solid #bfdbfe;
@@ -408,15 +408,15 @@
     </table>
   </div>
 
-  <!-- ==================== REALISASI & DOKUMEN PPVM JDE ==================== -->
+  <!-- ==================== REALISASI & DOKUMEN PWVM JDE ==================== -->
   {% if form_data.nomor_ppvm or submission.current_stage_order >= 5 %}
   <div class="ppvm-box">
     <div style="font-size: 7.5pt; font-weight: 700; color: #1e40af; text-transform: uppercase; margin-bottom: 2pt;">
-      D. Laporan Realisasi &amp; Pencocokan Dokumen PPVM (JDE Process)
+      D. Laporan Realisasi &amp; Pencocokan Dokumen PWVM (JDE Process)
     </div>
     <table style="width: 100%; font-size: 8pt;">
       <tr>
-        <td style="width: 35%;">No. Dokumen PPVM (JDE): <strong class="font-mono">{{ form_data.nomor_ppvm|default:"(Menunggu Input)" }}</strong></td>
+        <td style="width: 35%;">No. Dokumen PWVM (JDE): <strong class="font-mono">{{ form_data.nomor_ppvm|default:"(Menunggu Input)" }}</strong></td>
         <td style="width: 35%;">Total Realisasi Riil: <strong class="font-mono">Rp {{ form_data.realisasi_nominal|default:form_data.total_nominal|default:"0" }}</strong></td>
         <td style="width: 30%; text-align: right;">Status Closing: <strong>{% if submission.status == 'approved' %}CLOSED / VERIFIED{% else %}MENUNGGU CLOSING{% endif %}</strong></td>
       </tr>
@@ -492,7 +492,7 @@
         <div class="sig-date">{% if submission.sig_stage_3 %}{{ submission.sig_stage_3.stamped_at }}{% else %}-{% endif %}</div>
       </td>
 
-      <!-- 5. Finance (Pencairan & Closing PPVM) -->
+      <!-- 5. Finance (Pencairan & Closing PWVM) -->
       <td class="sig-cell">
         <div class="sig-role-header">5. Finance</div>
         <div class="sig-space">

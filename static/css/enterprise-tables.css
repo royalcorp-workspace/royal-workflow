@@ -234,7 +234,7 @@ table.dataTable.no-footer,
   border-bottom: none !important;
 }
 
-/* Approvals Inbox: fit full width without horizontal scrolling on desktop */
+/* Approvals Inbox: fit container width & allow clean horizontal scroll if viewport is narrow */
 .approvals-container .table-card {
   width: 100%;
   overflow: hidden;
@@ -246,9 +246,15 @@ table.dataTable.no-footer,
   table-layout: auto;
 }
 
+.approvals-container .table-responsive {
+  width: 100%;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
 @media (min-width: 992px) {
   .approvals-container .table-responsive {
-    overflow-x: hidden !important;
+    overflow-x: auto !important;
   }
   #approvalsTable,
   #completedTable {
@@ -262,11 +268,11 @@ table.dataTable.no-footer,
 .approvals-table thead th {
   background-color: #f8fafc;
   color: #475569;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  padding: 0.75rem 1rem;
+  padding: 0.7rem 0.75rem;
   border-bottom: 1px solid #e2e8f0 !important;
   border-top: none !important;
   white-space: nowrap;
@@ -276,11 +282,21 @@ table.dataTable.no-footer,
 #submissionsTable tbody td,
 #completedTable tbody td,
 .approvals-table tbody td {
-  padding: 0.85rem 1rem;
+  padding: 0.75rem 0.75rem;
   border-bottom: 1px solid #f1f5f9 !important;
   font-size: 13px;
   color: #334155;
   background-color: #ffffff;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+#approvalsTable th:last-child,
+#approvalsTable td:last-child,
+#completedTable th:last-child,
+#completedTable td:last-child {
+  white-space: nowrap;
+  min-width: 110px;
 }
 
 #approvalsTable tbody tr:hover td,
