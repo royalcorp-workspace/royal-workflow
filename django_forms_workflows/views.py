@@ -457,6 +457,43 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
     return form_data
 
 
+def _generate_fpb_number(user=None, cabang=None, tanggal_str=None, submission_pk=None):
+    """Generate official FPB number: FPB-[CABANG/UNIT KERJA]-[MMYY]-[NOMOR URUT]."""
+    now = timezone.now()
+    cabang_raw = str(cabang or "").strip()
+    if not cabang_raw and user and getattr(user, "is_authenticated", False):
+        ep = getattr(user, "employee_profile", None)
+        if ep:
+            cabang_raw = str(getattr(ep, "branch", "") or getattr(ep, "department", "") or "").strip()
+    cabang_code = re.sub(r"\s+", " ", cabang_raw).upper() if cabang_raw else "PUSAT"
+
+    periode = now.strftime("%m%y")
+    tgl_str = str(tanggal_str or "").strip()
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", tgl_str):
+        try:
+            from datetime import datetime as _dt
+            periode = _dt.strptime(tgl_str, "%Y-%m-%d").strftime("%m%y")
+        except Exception:
+            pass
+
+    if submission_pk:
+        seq = int(submission_pk)
+    else:
+        max_seq = 0
+        existing_nos = FormSubmission.objects.filter(
+            form_definition__slug="pengajuan-biaya"
+        ).values_list("form_data__nomor_pengajuan", flat=True)
+        for no_val in existing_nos:
+            if no_val:
+                m = re.search(r"-(\d{4,})$", str(no_val).strip())
+                if m:
+                    max_seq = max(max_seq, int(m.group(1)))
+        last_id = FormSubmission.objects.order_by("-id").values_list("id", flat=True).first() or 0
+        seq = max(max_seq, int(last_id)) + 1
+
+    return f"FPB-{cabang_code}-{periode}-{seq:04d}"
+
+
 def _process_pengajuan_biaya_data(form_data, submission_pk, request):
     """
     Normalizes and synchronizes form_data for 'pengajuan-biaya'
@@ -471,26 +508,14 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
     if not form_data.get("tanggal_pengajuan"):
         form_data["tanggal_pengajuan"] = now.strftime("%Y-%m-%d")
 
-    curr_no = form_data.get("nomor_pengajuan")
-    if not curr_no or "AUTO" in str(curr_no).upper() or curr_no == "Auto Number" or str(curr_no).startswith("PB/"):
-        sub_id = submission_pk or 1
-        cabang_raw = str(form_data.get("cabang") or "").strip()
-        if not cabang_raw and request and hasattr(request, "user") and request.user.is_authenticated:
-            ep = getattr(request.user, "employee_profile", None)
-            if ep:
-                cabang_raw = str(getattr(ep, "branch", "") or getattr(ep, "department", "") or "").strip()
-        cabang_code = re.sub(r"\s+", " ", cabang_raw).upper() if cabang_raw else "PUSAT"
-
-        tgl_str = str(form_data.get("tanggal_pengajuan") or "").strip()
-        periode = now.strftime("%m%y")
-        if re.match(r"^\d{4}-\d{2}-\d{2}$", tgl_str):
-            try:
-                from datetime import datetime as _dt
-                periode = _dt.strptime(tgl_str, "%Y-%m-%d").strftime("%m%y")
-            except Exception:
-                pass
-
-        form_data["nomor_pengajuan"] = f"FPB-{cabang_code}-{periode}-{int(sub_id):04d}"
+    curr_no = str(form_data.get("nomor_pengajuan") or "").strip()
+    if not curr_no or "AUTO" in curr_no.upper() or curr_no == "Auto Number" or curr_no.startswith("PB/"):
+        form_data["nomor_pengajuan"] = _generate_fpb_number(
+            user=getattr(request, "user", None) if request else None,
+            cabang=form_data.get("cabang"),
+            tanggal_str=form_data.get("tanggal_pengajuan"),
+            submission_pk=submission_pk,
+        )
 
     if not form_data.get("tanggal_transfer_dana"):
         form_data["tanggal_transfer_dana"] = now.strftime("%Y-%m-%d")
@@ -500,17 +525,28 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
         form_data["inisiator_username"] = request.user.username
         form_data["inisiator_nama"] = request.user.get_full_name() or request.user.username
 
-    # Mapping Kategori Barang -> PIC
+    # Mapping Kategori Barang -> PIC (Nama Person Penanggung Jawab)
     pic_map = {
-        "ATK": "General Affair (GA)",
-        "Perlengkapan Kantor & RT": "General Affair (GA)",
-        "IT & Komunikasi": "IT Support / Infrastructure",
-        "Pemeliharaan & Gedung (Maintenance)": "Building & Facility Management",
-        "Operasional Kendaraan & Transportasi": "Logistik & Operasional",
-        "Sales, Marketing & Promosi": "Marketing & Promo Support",
+        "ATK": "Rina Kartika",
+        "Perlengkapan Kantor & RT": "Rina Kartika",
+        "IT & Komunikasi": "Andi Wijaya",
+        "Pemeliharaan & Gedung (Maintenance)": "Budi Santoso",
+        "Operasional Kendaraan & Transportasi": "Hendra Gunawan",
+        "Sales, Marketing & Promosi": "Sari Wulandari",
+    }
+    legacy_div_names = {
+        "General Affair (GA)",
+        "IT Support / Infrastructure",
+        "Building & Facility Management",
+        "Logistik & Operasional",
+        "Marketing & Promo Support",
     }
     kategori = form_data.get("kategori_barang") or form_data.get("kategori_biaya") or "ATK"
-    pic = form_data.get("pic") or pic_map.get(kategori, "General Affair (GA)")
+    raw_pic = str(form_data.get("pic") or "").strip()
+    if not raw_pic or raw_pic in legacy_div_names:
+        pic = pic_map.get(kategori, "Rina Kartika")
+    else:
+        pic = raw_pic
     form_data["kategori_barang"] = kategori
     form_data["kategori_biaya"] = kategori
     form_data["pic"] = pic
@@ -1136,6 +1172,15 @@ def form_submit(request, slug):
                         initial_data["tanggal_pengajuan"] = today_str
                     if not initial_data.get("tanggal_transfer_dana"):
                         initial_data["tanggal_transfer_dana"] = today_str
+                    curr_no = str(initial_data.get("nomor_pengajuan") or "").strip()
+                    if not curr_no or curr_no == "Auto Number" or "AUTO" in curr_no.upper() or curr_no.startswith("PB/"):
+                        initial_data["nomor_pengajuan"] = _generate_fpb_number(
+                            user=user_or_none,
+                            cabang=initial_data.get("cabang"),
+                            tanggal_str=initial_data.get("tanggal_pengajuan"),
+                        )
+                    if not initial_data.get("pic") or initial_data.get("pic") == "General Affair (GA)":
+                        initial_data["pic"] = "Rina Kartika"
                 if form_def.slug == "permohonan-kontrak":
                     initial_data["kota_penandatanganan"] = "Bandung"
                     from .company_profiles import (
@@ -3545,7 +3590,7 @@ def approve_submission(request, task_id):
             "Finance (Verifikasi Realisasi Closing)", "Regional Sales Operation Manager (L2)", "Direksi"
         }):
             if task.workflow_stage and task.workflow_stage.order == 5 and getattr(form_def, "slug", "") == "pengajuan-biaya":
-                messages.info(request, "Silakan masukkan Laporan Realisasi dan Nomor PPVM melalui halaman detail pengajuan.")
+                messages.info(request, "Silakan masukkan Laporan Realisasi dan Nomor PWVM melalui halaman detail pengajuan.")
                 return redirect("forms_workflows:submission_detail", submission_id=submission.id)
             if request.method == "POST":
                 from django.http import HttpResponseForbidden
@@ -4013,6 +4058,8 @@ def approve_submission(request, task_id):
                     for k, v in updated_data.items()
                 }
             submission.form_data = updated_data
+            if getattr(form_def, "slug", "") == "pengajuan-biaya" and task.stage_number == 4 and decision == "approve":
+                submission.form_data["status_transfer_dana"] = "Berhasil"
             submission.save()
 
         # If this stage allows editing form data, validate and merge on approve
@@ -5012,8 +5059,8 @@ def resubmit_submission(request, submission_id):
 @require_http_methods(["POST"])
 def submit_realisasi_biaya(request, submission_id):
     """
-    Pemohon inputs Nomor PPVM (JDE) and Realisasi report on Stage 5 of Pengajuan Biaya.
-    Validates mandatory Nomor PPVM, updates submission form_data, and advances workflow to Stage 6 (Finance Pusat Closing).
+    Pemohon inputs Nomor PWVM (JDE) and Realisasi report on Stage 5 of Pengajuan Biaya.
+    Validates mandatory Nomor PWVM, updates submission form_data, and advances workflow to Stage 6 (Finance Pusat Closing).
     """
     submission = get_object_or_404(FormSubmission, id=submission_id)
     form_def = submission.form_definition
@@ -5031,16 +5078,17 @@ def submit_realisasi_biaya(request, submission_id):
         messages.warning(request, f"Pengajuan tidak berada pada tahap input realisasi (saat ini tahap {submission.current_stage_order}).")
         return redirect("forms_workflows:submission_detail", submission_id=submission_id)
 
-    nomor_ppvm = (request.POST.get("nomor_ppvm") or "").strip()
-    if not nomor_ppvm:
-        messages.error(request, "Nomor Dokumen PPVM (JDE) wajib diisi sebelum submit laporan realisasi.")
+    nomor_pwvm = (request.POST.get("nomor_pwvm") or request.POST.get("nomor_ppvm") or "").strip()
+    if not nomor_pwvm:
+        messages.error(request, "Nomor Dokumen PWVM (JDE) wajib diisi sebelum submit laporan realisasi.")
         return redirect("forms_workflows:submission_detail", submission_id=submission_id)
 
     realisasi_nominal = request.POST.get("realisasi_nominal")
     catatan_realisasi = (request.POST.get("catatan_realisasi") or "").strip()
 
     submission.form_data = submission.form_data or {}
-    submission.form_data["nomor_ppvm"] = nomor_ppvm
+    submission.form_data["nomor_ppvm"] = nomor_pwvm
+    submission.form_data["nomor_pwvm"] = nomor_pwvm
 
     if realisasi_nominal:
         try:
@@ -5070,7 +5118,7 @@ def submit_realisasi_biaya(request, submission_id):
         task.status = "approved"
         task.completed_by = request.user
         task.completed_at = timezone.now()
-        task.comment = f"Laporan Realisasi & No. PPVM '{nomor_ppvm}' diserahkan oleh Pemohon."
+        task.comment = f"Laporan Realisasi & No. PWVM '{nomor_pwvm}' diserahkan oleh Pemohon."
         task.save()
 
         from .workflow_engine import handle_approval
@@ -5085,14 +5133,14 @@ def submit_realisasi_biaya(request, submission_id):
         user=request.user,
         user_ip=get_client_ip(request),
         changes={
-            "nomor_ppvm": nomor_ppvm,
+            "nomor_pwvm": nomor_pwvm,
             "realisasi_nominal": submission.form_data.get("realisasi_nominal"),
         },
     )
 
     messages.success(
         request,
-        f"Laporan Realisasi dengan No. Dokumen PPVM (JDE) '{nomor_ppvm}' berhasil diserahkan dan diteruskan ke Finance Pusat untuk penutupan akhir (Closing)."
+        f"Laporan Realisasi dengan No. Dokumen PWVM (JDE) '{nomor_pwvm}' berhasil diserahkan dan diteruskan ke Finance Pusat untuk penutupan akhir (Closing)."
     )
     return redirect("forms_workflows:submission_detail", submission_id=submission_id)
 
@@ -7075,8 +7123,8 @@ def _resolve_form_data_urls(form_data):
     resolved.setdefault("e_signatures", resolved.get("e_signatures") or {})
     resolved.setdefault("kategori_barang", resolved.get("kategori_biaya") or "ATK")
     resolved.setdefault("kategori_biaya", resolved.get("kategori_barang") or "ATK")
-    resolved.setdefault("pic", resolved.get("nama_pic") or "General Affair (GA)")
-    resolved.setdefault("nama_pic", resolved.get("pic") or "General Affair (GA)")
+    resolved.setdefault("pic", resolved.get("nama_pic") or "Rina Kartika")
+    resolved.setdefault("nama_pic", resolved.get("pic") or "Rina Kartika")
     resolved.setdefault("catatan_pengajuan", resolved.get("catatan_justifikasi") or "")
     resolved.setdefault("catatan_justifikasi", resolved.get("catatan_pengajuan") or "")
     resolved.setdefault("metode_pembayaran", resolved.get("metode_pencairan") or "Transfer Rekening Bank")

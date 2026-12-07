@@ -543,19 +543,19 @@
               </div>
             {% endif %}
 
-            {# Step 6: Realisasi & Input No. PPVM (Pemohon) #}
+            {# Step 6: Realisasi & Input No. PWVM (Pemohon) #}
             {% if submission.current_stage_order > 5 or submission.status == 'approved' %}
               <div class="biaya-vstep-item done">
                 <div class="biaya-vstep-dot"><i class="bi bi-check-lg"></i></div>
                 <div class="biaya-vstep-card">
                   <div>
                     <div class="biaya-vstep-lane"><i class="bi bi-receipt me-1"></i>6. Pemohon</div>
-                    <div class="biaya-vstep-title">Input Realisasi &amp; PPVM</div>
-                    <div class="text-muted small mt-0.5">Nomor PPVM (JDE) dan bukti closing telah dilaporkan</div>
+                    <div class="biaya-vstep-title">Input Realisasi &amp; PWVM</div>
+                    <div class="text-muted small mt-0.5">Nomor PWVM (JDE) dan bukti closing telah dilaporkan</div>
                   </div>
                   <div class="text-end">
                     <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace py-1 px-2" style="font-size: 11px;">
-                      <i class="bi bi-check-circle-fill me-1"></i>PPVM Diinput
+                      <i class="bi bi-check-circle-fill me-1"></i>PWVM Diinput
                     </span>
                   </div>
                 </div>
@@ -566,12 +566,12 @@
                 <div class="biaya-vstep-card">
                   <div>
                     <div class="biaya-vstep-lane"><i class="bi bi-receipt me-1"></i>6. Pemohon</div>
-                    <div class="biaya-vstep-title">Input Realisasi &amp; PPVM</div>
-                    <div class="text-warning-emphasis small mt-0.5 fw-semibold">Menunggu input Nomor Dokumen PPVM (JDE) dari Pemohon</div>
+                    <div class="biaya-vstep-title">Input Realisasi &amp; PWVM</div>
+                    <div class="text-warning-emphasis small mt-0.5 fw-semibold">Menunggu input Nomor Dokumen PWVM (JDE) dari Pemohon</div>
                   </div>
                   <div class="text-end">
                     <span class="badge bg-warning text-dark font-monospace py-1 px-2" style="font-size: 11px;">
-                      <i class="bi bi-play-circle-fill me-1"></i>Input JDE &amp; PPVM
+                      <i class="bi bi-play-circle-fill me-1"></i>Input JDE &amp; PWVM
                     </span>
                   </div>
                 </div>
@@ -582,7 +582,7 @@
                 <div class="biaya-vstep-card">
                   <div>
                     <div class="biaya-vstep-lane"><i class="bi bi-receipt me-1"></i>6. Pemohon</div>
-                    <div class="biaya-vstep-title">Input Realisasi &amp; PPVM</div>
+                    <div class="biaya-vstep-title">Input Realisasi &amp; PWVM</div>
                     <div class="text-muted small mt-0.5">Dilakukan kasir setelah dana cair dan transaksi JDE selesai</div>
                   </div>
                   <div class="text-end">
@@ -594,19 +594,19 @@
               </div>
             {% endif %}
 
-            {# Step 7: Pencocokan PPVM & Approval Realisasi (Finance Pusat) #}
+            {# Step 7: Pencocokan PWVM & Approval Realisasi (Finance Pusat) #}
             {% if submission.status == 'approved' %}
               <div class="biaya-vstep-item done">
                 <div class="biaya-vstep-dot"><i class="bi bi-check-lg"></i></div>
                 <div class="biaya-vstep-card">
                   <div>
                     <div class="biaya-vstep-lane"><i class="bi bi-patch-check-fill me-1"></i>7. Finance Pusat &bull; Selesai</div>
-                    <div class="biaya-vstep-title">Pencocokan PPVM &amp; Closing</div>
-                    <div class="text-success small mt-0.5 fw-medium">Dokumen PPVM cocok dengan JDE &bull; Tiket selesai (Closed)</div>
+                    <div class="biaya-vstep-title">Pencocokan PWVM &amp; Closing</div>
+                    <div class="text-success small mt-0.5 fw-medium">Dokumen PWVM cocok dengan JDE &bull; Tiket selesai (Closed)</div>
                   </div>
                   <div class="text-end">
                     <span class="badge bg-success text-white font-monospace py-1 px-2" style="font-size: 11px;">
-                      <i class="bi bi-check-all me-1"></i>PPVM Cocok &bull; Closed
+                      <i class="bi bi-check-all me-1"></i>PWVM Cocok &bull; Closed
                     </span>
                   </div>
                 </div>
@@ -617,12 +617,12 @@
                 <div class="biaya-vstep-card">
                   <div>
                     <div class="biaya-vstep-lane"><i class="bi bi-patch-check me-1"></i>7. Finance Pusat</div>
-                    <div class="biaya-vstep-title">Pencocokan PPVM &amp; Closing</div>
-                    <div class="text-primary small mt-0.5 fw-medium">Verifikasi pencocokan nomor dokumen JDE PPVM oleh Finance Pusat</div>
+                    <div class="biaya-vstep-title">Pencocokan PWVM &amp; Closing</div>
+                    <div class="text-primary small mt-0.5 fw-medium">Verifikasi pencocokan nomor dokumen JDE PWVM oleh Finance Pusat</div>
                   </div>
                   <div class="text-end">
                     <span class="badge bg-primary text-white font-monospace py-1 px-2" style="font-size: 11px;">
-                      <i class="bi bi-play-circle-fill me-1"></i>Verifikasi JDE PPVM
+                      <i class="bi bi-play-circle-fill me-1"></i>Verifikasi JDE PWVM
                     </span>
                   </div>
                 </div>
@@ -633,7 +633,7 @@
                 <div class="biaya-vstep-card">
                   <div>
                     <div class="biaya-vstep-lane"><i class="bi bi-patch-check me-1"></i>7. Finance Pusat</div>
-                    <div class="biaya-vstep-title">Pencocokan PPVM &amp; Closing</div>
+                    <div class="biaya-vstep-title">Pencocokan PWVM &amp; Closing</div>
                     <div class="text-muted small mt-0.5">Penutupan akhir oleh Finance Pusat</div>
                   </div>
                   <div class="text-end">
@@ -732,7 +732,7 @@
 
             {% if form_data.nomor_ppvm %}
               <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 fw-bold font-monospace" style="font-size: 12px;">
-                <i class="bi bi-receipt me-1"></i>PPVM: {{ form_data.nomor_ppvm }}
+                <i class="bi bi-receipt me-1"></i>PWVM: {{ form_data.nomor_ppvm }}
               </span>
             {% endif %}
           </div>
@@ -1058,7 +1058,7 @@
       </div>
     </div>
 
-    <!-- ── 6. REALISASI PENGELUARAN & DOKUMEN PPVM (JDE) ── -->
+    <!-- ── 6. REALISASI PENGELUARAN & DOKUMEN PWVM (JDE) ── -->
     {% if submission.current_stage_order >= 4 or submission.status == 'approved' or form_data.nomor_ppvm or form_data.status_transfer_dana %}
     <div class="accordion-item biaya-accordion-item">
       <h2 class="accordion-header" id="headingBiayaRealisasi">
@@ -1066,13 +1066,13 @@
           <div class="d-flex align-items-center justify-content-between w-100 pe-3 flex-wrap gap-2">
             <div class="d-flex align-items-center gap-2">
               <i class="bi bi-receipt text-primary" style="font-size: 15px;"></i>
-              <span>6. Informasi Transfer Dana &amp; Realisasi Dokumen PPVM (JDE)</span>
+              <span>6. Informasi Transfer Dana &amp; Realisasi Dokumen PWVM (JDE)</span>
             </div>
             <span class="biaya-section-meta text-muted font-monospace">
               {% if form_data.nomor_ppvm %}
-                PPVM: <strong class="text-primary">{{ form_data.nomor_ppvm }}</strong>
+                PWVM: <strong class="text-primary">{{ form_data.nomor_ppvm }}</strong>
               {% elif submission.current_stage_order >= 5 %}
-                <span class="text-warning fw-semibold">Menunggu Input PPVM</span>
+                <span class="text-warning fw-semibold">Menunggu Input PWVM</span>
               {% else %}
                 <span class="text-muted">Menunggu Transfer</span>
               {% endif %}
@@ -1105,13 +1105,13 @@
               </div>
             </div>
 
-            {# Detail Realisasi & No. PPVM JDE #}
+            {# Detail Realisasi & No. PWVM JDE #}
             <div class="col-12 col-md-6">
               <div class="p-3 rounded border bg-white h-100">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                  <span class="biaya-kv-label"><i class="bi bi-receipt text-primary me-1"></i>Dokumen PPVM (JDE) &amp; Realisasi</span>
+                  <span class="biaya-kv-label"><i class="bi bi-receipt text-primary me-1"></i>Dokumen PWVM (JDE) &amp; Realisasi</span>
                   {% if submission.status == 'approved' %}
-                    <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace" style="font-size: 10px;">PPVM TERCOCOKKAN SAH</span>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace" style="font-size: 10px;">PWVM TERCOCOKKAN SAH</span>
                   {% elif submission.current_stage_order >= 5 %}
                     <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace" style="font-size: 10px;">TAHAP REALISASI / CLOSING</span>
                   {% else %}
@@ -1119,7 +1119,7 @@
                   {% endif %}
                 </div>
                 <div class="small text-dark mt-1">
-                  No. Dokumen PPVM (JDE): 
+                  No. Dokumen PWVM (JDE): 
                   {% if form_data.nomor_ppvm %}
                     <span class="biaya-code-badge fw-bold text-primary font-monospace fs-6">{{ form_data.nomor_ppvm }}</span>
                   {% else %}

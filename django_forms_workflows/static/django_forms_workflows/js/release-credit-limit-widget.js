@@ -329,10 +329,17 @@
                 statusEl.className = 'jde-lookup-alert alert alert-light border small mt-2 mb-0 py-1.5 px-2.5 text-muted';
                 statusEl.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mencari data customer di JDE...';
 
+                let isTimeout = false;
+                const timeoutId = setTimeout(function () {
+                    isTimeout = true;
+                    if (activeJdeAbort) activeJdeAbort.abort();
+                }, 15000);
+
                 try {
                     const resp = await fetch(`/api/lookup/jde-customer/?code=${encodeURIComponent(code)}`, {
                         signal: activeJdeAbort.signal,
                     });
+                    clearTimeout(timeoutId);
                     const data = await resp.json();
                     if (seq !== latestJdeSeq) return;
 
@@ -353,11 +360,19 @@
                         statusEl.innerHTML = `<i class="bi bi-info-circle me-1"></i> ${data.message || 'Customer tidak ditemukan di JDE, silakan isi manual.'}`;
                     }
                 } catch (err) {
-                    if (err && err.name === 'AbortError') return;
+                    clearTimeout(timeoutId);
+                    if (err && err.name === 'AbortError') {
+                        if (isTimeout && seq === latestJdeSeq) {
+                            statusEl.className = 'jde-lookup-alert alert alert-danger small mt-2 mb-0 py-1.5 px-2.5';
+                            statusEl.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i> Pencarian data JDE melebihi batas waktu (timeout). Silakan coba lagi atau isi manual.';
+                        }
+                        return;
+                    }
                     if (seq !== latestJdeSeq) return;
                     statusEl.className = 'jde-lookup-alert alert alert-danger small mt-2 mb-0 py-1.5 px-2.5';
                     statusEl.innerHTML = '<i class="bi bi-x-circle me-1"></i> Gagal menghubungi layanan JDE. Silakan isi manual.';
                 } finally {
+                    clearTimeout(timeoutId);
                     if (seq === latestJdeSeq) {
                         lookupBtn.disabled = false;
                         lookupBtn.innerHTML = '<i class="bi bi-search me-1"></i> Cari';

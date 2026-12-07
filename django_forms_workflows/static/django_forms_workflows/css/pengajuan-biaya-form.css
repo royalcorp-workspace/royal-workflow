@@ -154,6 +154,25 @@ main.container:has([data-form-slug="pengajuan-biaya"]),
     margin-bottom: 1.15rem !important;
 }
 
+/* ── Uniform Section 1 Field Sizing (including PIC & Nomor Pengajuan) ── */
+#form_pengajuan-biaya #sec1_body input.form-control,
+#form_pengajuan-biaya #sec1_body select.form-select {
+    width: 100% !important;
+    min-height: 42px !important;
+    height: 42px !important;
+    padding: 0.5rem 0.85rem !important;
+    font-size: 0.9rem !important;
+    border-radius: 8px !important;
+}
+
+#form_pengajuan-biaya #sec1_body textarea.form-control {
+    width: 100% !important;
+    min-height: 42px !important;
+    padding: 0.5rem 0.85rem !important;
+    font-size: 0.9rem !important;
+    border-radius: 8px !important;
+}
+
 /* ── Top Metric Limit Cards (Executive Dashboard in Column B) ── */
 .wf-metric-grid {
     display: grid;

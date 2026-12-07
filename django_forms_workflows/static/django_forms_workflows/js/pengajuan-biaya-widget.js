@@ -29,7 +29,7 @@
 
     var KATEGORI_MAPPING = {
         'ATK': {
-            pic: 'General Affair (GA)',
+            pic: 'Rina Kartika',
             items: [
                 'Kertas HVS A4 75/80 gr',
                 'Kertas HVS F4 75/80 gr',
@@ -46,7 +46,7 @@
             defaultSatuan: 'Rim'
         },
         'Perlengkapan Kantor & RT': {
-            pic: 'General Affair (GA)',
+            pic: 'Rina Kartika',
             items: [
                 'Air Minum Galon',
                 'Paket Kopi, Teh, Gula Karyawan & Tamu',
@@ -62,7 +62,7 @@
             defaultSatuan: 'Galon'
         },
         'IT & Komunikasi': {
-            pic: 'IT Support / Infrastructure',
+            pic: 'Andi Wijaya',
             items: [
                 'Kabel LAN Cat6 + RJ45',
                 'Mouse USB Standard',
@@ -78,7 +78,7 @@
             defaultSatuan: 'Unit'
         },
         'Pemeliharaan & Gedung (Maintenance)': {
-            pic: 'Building & Facility Management',
+            pic: 'Budi Santoso',
             items: [
                 'Cuci & Servis Berkala AC Cabang',
                 'Tambah / Isi Freon AC',
@@ -93,7 +93,7 @@
             defaultSatuan: 'Unit'
         },
         'Operasional Kendaraan & Transportasi': {
-            pic: 'Logistik & Operasional',
+            pic: 'Hendra Gunawan',
             items: [
                 'BBM Operasional Kendaraan',
                 'Ganti Oli Mesin Kendaraan Operasional',
@@ -106,7 +106,7 @@
             defaultSatuan: 'Liter'
         },
         'Sales, Marketing & Promosi': {
-            pic: 'Marketing & Promo Support',
+            pic: 'Sari Wulandari',
             items: [
                 'Cetak Spanduk / Banner / X-Banner',
                 'Cetak Brosur / Flyer Penjualan',
@@ -496,15 +496,22 @@
             syncPicMapping();
         }
 
-        // Live preview Format Nomor Pengajuan: FPB-[CABANG/UNIT KERJA]-[MMYY]-AUTO
+        // Live preview Format Nomor Pengajuan: FPB-[CABANG/UNIT KERJA]-[MMYY]-[NOMOR URUT]
         var inputNomor = form.querySelector('[name="nomor_pengajuan"]');
         var inputCabang = form.querySelector('[name="cabang"]');
+        if (inputNomor) {
+            inputNomor.readOnly = true;
+            inputNomor.style.backgroundColor = '#f8fafc';
+            inputNomor.style.fontWeight = '600';
+        }
         function syncNomorPengajuanPreview() {
             if (!inputNomor) return;
             var currVal = String(inputNomor.value || '').trim();
-            if (!currVal || currVal === 'Auto Number' || currVal.toUpperCase().indexOf('AUTO') !== -1) {
+            var seqMatch = currVal.match(/-(\d{4,})$/);
+            var seqPart = seqMatch ? seqMatch[1] : null;
+            if (seqPart || !currVal || currVal === 'Auto Number' || currVal.toUpperCase().indexOf('AUTO') !== -1) {
                 var cabVal = inputCabang ? String(inputCabang.value || '').trim().replace(/\s+/g, ' ').toUpperCase() : '';
-                var cabCode = cabVal || 'CABANG';
+                var cabCode = cabVal || 'PUSAT';
                 var tglVal = inputTanggal ? String(inputTanggal.value || '').trim() : '';
                 var mmyy = '';
                 var m = tglVal.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -514,7 +521,7 @@
                     var now = new Date();
                     mmyy = String(now.getMonth() + 1).padStart(2, '0') + String(now.getFullYear()).slice(-2);
                 }
-                inputNomor.value = 'FPB-' + cabCode + '-' + mmyy + '-AUTO';
+                inputNomor.value = 'FPB-' + cabCode + '-' + mmyy + '-' + (seqPart || '0001');
             }
         }
         if (inputCabang) inputCabang.addEventListener('change', syncNomorPengajuanPreview);

@@ -945,14 +945,14 @@
             <div class="d-flex align-items-start gap-2.5">
               <div class="text-warning-emphasis fs-4"><i class="bi bi-exclamation-circle-fill"></i></div>
               <div>
-                <h6 class="fw-bold text-dark mb-1">Tahap 5: Input Nomor Dokumen PPVM (JDE) &amp; Laporan Realisasi</h6>
-                <p class="text-secondary small mb-0">Dana pengajuan telah dicairkan oleh Finance. Silakan masukkan <strong>Nomor Dokumen PPVM</strong> yang Anda peroleh dari sistem JDE serta nota realisasi sebelum melanjutkan ke verifikasi akhir Finance Pusat.</p>
+                <h6 class="fw-bold text-dark mb-1">Tahap 5: Input Nomor Dokumen PWVM (JDE) &amp; Laporan Realisasi</h6>
+                <p class="text-secondary small mb-0">Dana pengajuan telah dicairkan oleh Finance. Silakan masukkan <strong>Nomor Dokumen PWVM</strong> yang Anda peroleh dari sistem JDE serta nota realisasi sebelum melanjutkan ke verifikasi akhir Finance Pusat.</p>
               </div>
             </div>
             <div>
               <button type="button" class="btn btn-primary btn-sm fw-semibold px-3 py-2 text-nowrap d-inline-flex align-items-center gap-1.5 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalInputRealisasiBiaya">
                 <i class="bi bi-receipt"></i>
-                <span>Input Realisasi &amp; No. PPVM</span>
+                <span>Input Realisasi &amp; No. PWVM</span>
               </button>
             </div>
           </div>
@@ -1291,7 +1291,7 @@
       {% if submission.form_definition.slug == 'pengajuan-biaya' and submission.current_stage_order == 5 and submission.submitter == user or submission.form_definition.slug == 'pengajuan-biaya' and submission.current_stage_order == 5 and user.is_superuser %}
         <button type="button" class="btn btn-sm btn-primary fw-semibold d-inline-flex align-items-center gap-1.5 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalInputRealisasiBiaya">
           <i class="bi bi-receipt"></i>
-          <span>Input Realisasi &amp; No. PPVM</span>
+          <span>Input Realisasi &amp; No. PWVM</span>
         </button>
       {% endif %}
       {% if submission.status == 'draft' and submission.submitter == user %}
@@ -1380,7 +1380,7 @@
     </div>
   {% endif %}
 
-  {# ── Modal Input Realisasi & Nomor PPVM (Pengajuan Biaya Stage 5) ── #}
+  {# ── Modal Input Realisasi & Nomor PWVM (Pengajuan Biaya Stage 5) ── #}
   {% if submission.form_definition.slug == 'pengajuan-biaya' and submission.current_stage_order == 5 and submission.submitter == user or submission.form_definition.slug == 'pengajuan-biaya' and submission.current_stage_order == 5 and user.is_superuser %}
     <div class="modal fade" id="modalInputRealisasiBiaya" tabindex="-1" aria-labelledby="modalInputRealisasiBiayaLabel" aria-hidden="true" data-bs-backdrop="static">
       <div class="modal-dialog modal-dialog-centered">
@@ -1388,7 +1388,7 @@
           <div class="modal-header bg-primary text-white py-3">
             <h5 class="modal-title h6 fw-bold mb-0 d-flex align-items-center gap-2" id="modalInputRealisasiBiayaLabel">
               <i class="bi bi-receipt"></i>
-              <span>Input Laporan Realisasi &amp; No. Dokumen PPVM (JDE)</span>
+              <span>Input Laporan Realisasi &amp; No. Dokumen PWVM (JDE)</span>
             </h5>
             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
@@ -1397,13 +1397,13 @@
             <div class="modal-body p-3 p-md-4">
               <div class="alert alert-info border-info-subtle bg-info-subtle text-dark p-2.5 small mb-3 rounded-2">
                 <i class="bi bi-info-circle-fill text-primary me-1"></i>
-                Setelah dana dicairkan oleh Finance, masukkan <strong>Nomor Dokumen PPVM</strong> yang Anda dapatkan dari transaksi JDE beserta bukti nota pengeluaran riil.
+                Setelah dana dicairkan oleh Finance, masukkan <strong>Nomor Dokumen PWVM</strong> yang Anda dapatkan dari transaksi JDE beserta bukti nota pengeluaran riil.
               </div>
               <div class="mb-3">
                 <label for="id_nomor_ppvm" class="form-label text-dark fw-bold small">
-                  Nomor Dokumen PPVM (JDE) <span class="text-danger">*</span>
+                  Nomor Dokumen PWVM (JDE) <span class="text-danger">*</span>
                 </label>
-                <input type="text" name="nomor_ppvm" id="id_nomor_ppvm" class="form-control font-monospace fw-semibold" placeholder="Contoh: PPVM-2026-00123" value="{{ form_data.nomor_ppvm|default:'' }}" required>
+                <input type="text" name="nomor_ppvm" id="id_nomor_ppvm" class="form-control font-monospace fw-semibold" placeholder="Contoh: PWVM-2026-00123" value="{{ form_data.nomor_ppvm|default:'' }}" required>
                 <div class="form-text text-muted small" style="font-size: 11px;">Nomor Payment Without Voucher Match dari JDE. Wajib diisi sebelum submit realisasi.</div>
               </div>
               <div class="mb-3">

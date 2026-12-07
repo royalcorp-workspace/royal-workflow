@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="{% static 'django_forms_workflows/css/kontrak-form.css' %}?v=20261123_footer_fix">
 {% endif %}
 {% if form_def.slug == 'pengajuan-biaya' or form_def.slug == 'release-credit-limit' %}
-<link rel="stylesheet" href="{% static 'django_forms_workflows/css/pengajuan-biaya-form.css' %}?v=20261201_v3">
+<link rel="stylesheet" href="{% static 'django_forms_workflows/css/pengajuan-biaya-form.css' %}?v=20261202_v4">
 {% endif %}
 <style>
     /* ── Enterprise Document UI Styling ── */
@@ -822,7 +822,7 @@
     })();
 </script>
 {% if form_def.slug == 'pengajuan-biaya' %}
-<script src="{% static 'django_forms_workflows/js/pengajuan-biaya-widget.js' %}?v=20261201_v3"></script>
+<script src="{% static 'django_forms_workflows/js/pengajuan-biaya-widget.js' %}?v=20261202_v4"></script>
 {% elif form_def.slug == 'release-credit-limit' %}
 <script src="{% static 'django_forms_workflows/js/release-credit-limit-widget.js' %}?v=20261127_rcl_v13"></script>
 {% endif %}
