@@ -3,6 +3,20 @@ services:
     image: postgres:16-alpine
     container_name: royal_workflow_db
     restart: always
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=512MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - jit=off
     env_file:
       - .env
     environment:

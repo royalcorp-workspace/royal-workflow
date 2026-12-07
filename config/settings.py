@@ -182,6 +182,14 @@ STORAGES = {
 }
 
 
+# Local-memory cache (per-worker; used for short-TTL role-isolated UI metadata)
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'royal-workflow-locmem',
+    }
+}
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 

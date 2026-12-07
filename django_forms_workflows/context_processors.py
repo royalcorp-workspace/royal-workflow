@@ -3,7 +3,27 @@ Context processors for django_forms_workflows.
 """
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db.models import Q
+
+
+def get_request_user_groups(request):
+    """Memoize user groups, sorted group IDs, and group names on request."""
+    cached = getattr(request, "_rw_user_groups_bundle", None)
+    if cached is not None:
+        return cached
+
+    user = getattr(request, "user", None)
+    if user is None or not user.is_authenticated:
+        bundle = ([], (), set())
+    else:
+        groups = list(user.groups.all())
+        group_ids = tuple(sorted(g.id for g in groups))
+        group_names = {g.name for g in groups}
+        bundle = (groups, group_ids, group_names)
+
+    request._rw_user_groups_bundle = bundle
+    return bundle
 
 
 def forms_workflows(request):
@@ -32,13 +52,11 @@ def forms_workflows(request):
     sidebar_categories = []
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:
+        user_groups, user_group_ids, user_group_names = get_request_user_groups(request)
         if user.is_superuser:
             user_is_approver = True
         else:
             from .models import ApprovalTask, StageApprovalGroup
-
-            user_groups = user.groups.all()
-            user_group_names = set(user_groups.values_list("name", flat=True))
 
             # Roles that are strictly Pemohon / Submitter (no managerial approval authority)
             is_only_kasir = (
@@ -80,89 +98,94 @@ def forms_workflows(request):
                     .exists()
                 )
 
-        try:
-            from .models import FormCategory, FormDefinition
-            from django.urls import reverse
+        sidebar_cache_key = (
+            f"rw:sidebar:{user.id}:{int(user.is_superuser)}:"
+            f"{int(user.is_staff)}:{','.join(map(str, user_group_ids))}"
+        )
+        cached_sidebar = cache.get(sidebar_cache_key)
+        if cached_sidebar is not None:
+            sidebar_categories = cached_sidebar
+        else:
+            try:
+                from .models import FormCategory, FormDefinition
+                from django.urls import reverse
 
-            # Fetch active forms accessible to the user
-            if user.is_superuser or user.is_staff:
-                forms_qs = (
-                    FormDefinition.objects.filter(is_active=True)
-                    .select_related("category")
-                    .order_by("category__order", "category__name", "name")
-                )
-            else:
-                user_groups = user.groups.all()
-                user_group_names = set(user_groups.values_list("name", flat=True))
+                # Fetch active forms accessible to the user
+                if user.is_superuser or user.is_staff:
+                    forms_qs = (
+                        FormDefinition.objects.filter(is_active=True)
+                        .select_related("category")
+                        .order_by("category__order", "category__name", "name")
+                    )
+                else:
+                    is_contract_role = bool(
+                        user_group_names.intersection({
+                            "Sales Support",
+                            "Area Sales Manager (L1)",
+                            "Regional Sales Operation Manager (L2)",
+                            "Direksi",
+                            "Sales Staff",
+                            "Promotor",
+                        })
+                    )
 
-                is_contract_role = bool(
-                    user_group_names.intersection({
-                        "Sales Support",
-                        "Area Sales Manager (L1)",
-                        "Regional Sales Operation Manager (L2)",
-                        "Direksi",
-                        "Sales Staff",
-                        "Promotor",
+                    access_filter = (
+                        # 1. Standard submit or view access
+                        Q(submit_groups__in=user_groups)
+                        | Q(view_groups__in=user_groups)
+                        # 2. Reviewer or Admin groups access
+                        | Q(reviewer_groups__in=user_groups)
+                        | Q(admin_groups__in=user_groups)
+                        # 3. Workflow stage approver group access
+                        | Q(workflows__stages__approval_groups__in=user_groups)
+                        # 4. User has submitted or has pending/historical approval tasks
+                        | Q(submissions__submitter=user)
+                        | Q(submissions__approval_tasks__assigned_to=user)
+                        | Q(submissions__approval_tasks__assigned_group__in=user_groups)
+                        # 5. Publicly open form (both view and submit are unrestricted)
+                        | (Q(view_groups__isnull=True) & Q(submit_groups__isnull=True))
+                    )
+
+                    if is_contract_role:
+                        access_filter |= Q(slug__in=["permohonan-kontrak", "release-credit-limit"])
+
+                    forms_qs = (
+                        FormDefinition.objects.filter(is_active=True)
+                        .filter(access_filter)
+                        .select_related("category")
+                        .distinct()
+                        .order_by("category__order", "category__name", "name")
+                    )
+
+                cat_map = {}
+                for form in forms_qs:
+                    cat = form.category
+                    cat_key = cat.id if cat else 0
+                    if cat_key not in cat_map:
+                        cat_name = cat.name if cat else "General"
+                        if "sales" in cat_name.lower():
+                            cat_name = "Sales & Marketing"
+                        cat_map[cat_key] = {
+                            "category": cat,
+                            "category_name": cat_name,
+                            "forms": [],
+                        }
+
+                    try:
+                        hub_url = reverse("forms_workflows:form_submission_hub", kwargs={"slug": form.slug})
+                    except Exception:
+                        hub_url = f"/forms/{form.slug}/"
+
+                    cat_map[cat_key]["forms"].append({
+                        "slug": form.slug,
+                        "name": form.name,
+                        "hub_url": hub_url,
                     })
-                )
 
-                access_filter = (
-                    # 1. Standard submit or view access
-                    Q(submit_groups__in=user_groups)
-                    | Q(view_groups__in=user_groups)
-                    # 2. Reviewer or Admin groups access
-                    | Q(reviewer_groups__in=user_groups)
-                    | Q(admin_groups__in=user_groups)
-                    # 3. Workflow stage approver group access
-                    | Q(workflows__stages__approval_groups__in=user_groups)
-                    # 4. User has submitted or has pending/historical approval tasks
-                    | Q(submissions__submitter=user)
-                    | Q(submissions__approval_tasks__assigned_to=user)
-                    | Q(submissions__approval_tasks__assigned_group__in=user_groups)
-                    # 5. Publicly open form (both view and submit are unrestricted)
-                    | (Q(view_groups__isnull=True) & Q(submit_groups__isnull=True))
-                )
-
-                if is_contract_role:
-                    access_filter |= Q(slug__in=["permohonan-kontrak", "release-credit-limit"])
-
-                forms_qs = (
-                    FormDefinition.objects.filter(is_active=True)
-                    .filter(access_filter)
-                    .select_related("category")
-                    .distinct()
-                    .order_by("category__order", "category__name", "name")
-                )
-
-            cat_map = {}
-            for form in forms_qs:
-                cat = form.category
-                cat_key = cat.id if cat else 0
-                if cat_key not in cat_map:
-                    cat_name = cat.name if cat else "General"
-                    if "sales" in cat_name.lower():
-                        cat_name = "Sales & Marketing"
-                    cat_map[cat_key] = {
-                        "category": cat,
-                        "category_name": cat_name,
-                        "forms": [],
-                    }
-
-                try:
-                    hub_url = reverse("forms_workflows:form_submission_hub", kwargs={"slug": form.slug})
-                except Exception:
-                    hub_url = f"/forms/{form.slug}/"
-
-                cat_map[cat_key]["forms"].append({
-                    "slug": form.slug,
-                    "name": form.name,
-                    "hub_url": hub_url,
-                })
-
-
-            sidebar_categories = list(cat_map.values())
-        except Exception:
-            sidebar_categories = []
+                sidebar_categories = list(cat_map.values())
+                cache.set(sidebar_cache_key, sidebar_categories, 60)
+            except Exception:
+                sidebar_categories = []
 
     return {
         "site_name": fw_settings.get("SITE_NAME", "Django Forms Workflows"),

@@ -30,12 +30,14 @@ def topbar_notifications(request):
         return {"unread_notifications_count": 0, "recent_notifications": []}
 
     try:
+        from django_forms_workflows.context_processors import get_request_user_groups
         from django_forms_workflows.models import ApprovalTask
         from django.db.models import Q
 
+        user_groups, _, _ = get_request_user_groups(request)
         pending_tasks = (
             ApprovalTask.objects.filter(
-                Q(assigned_to=request.user) | Q(assigned_group__in=request.user.groups.all()),
+                Q(assigned_to=request.user) | Q(assigned_group__in=user_groups),
                 status="pending",
             )
             .select_related("submission", "submission__form_definition", "workflow_stage")

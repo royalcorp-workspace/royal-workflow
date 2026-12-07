@@ -1984,7 +1984,9 @@ def form_submission_hub(request, slug):
 
     # Order newest first
     submissions_qs = (
-        submissions_qs.select_related("submitter")
+        submissions_qs.select_related(
+            "submitter", "form_definition", "form_definition__category"
+        )
         .prefetch_related(tasks_prefetch, tokens_prefetch)
         .order_by("-created_at")
     )
@@ -7694,7 +7696,14 @@ def completed_approvals_ajax(request):
     if search:
         qs = qs.filter(_build_submission_search_q(search, form_slug)).distinct()
 
-    records_filtered = qs.count()
+    has_active_filter = bool(
+        category_slug
+        or form_slug
+        or (status_filter in ("pending_approval", "approved", "rejected", "withdrawn"))
+        or stage_filter
+        or search
+    )
+    records_filtered = qs.count() if has_active_filter else records_total
 
     # --- Ordering ---
     if not col_name or col_name not in _COMPLETED_SORTABLE or col_name == "completed_at":
@@ -7894,7 +7903,8 @@ def approval_inbox_ajax(request):
     if search:
         qs = qs.filter(_build_task_search_q(search, form_slug)).distinct()
 
-    records_filtered = qs.count()
+    has_active_filter = bool(category_slug or form_slug or stage_filter or search)
+    records_filtered = qs.count() if has_active_filter else records_total
 
     # --- Ordering ---
     if col_name not in _INBOX_SORTABLE:
@@ -8191,7 +8201,8 @@ def my_submissions_ajax(request):
             | _form_data_search_q(form_slug, search, field_prefix="form_data")
         )
 
-    records_filtered = qs.count()
+    has_active_filter = bool(category_slug or form_slug or search)
+    records_filtered = qs.count() if has_active_filter else records_total
 
     if col_name not in _MY_SUB_SORTABLE:
         col_name = "submitted_at"

@@ -942,6 +942,8 @@
             }
         }
 
+        let activeKontrakJdeController = null;
+
         async function doLookup() {
             const code = jdeInput.value.trim();
             if (!code) {
@@ -954,12 +956,28 @@
                 return;
             }
 
+            if (activeKontrakJdeController) {
+                activeKontrakJdeController.abort();
+            }
+            const myJdeController = new AbortController();
+            activeKontrakJdeController = myJdeController;
+            let timedOut = false;
+            const jdeTimeoutTimer = setTimeout(() => {
+                timedOut = true;
+                myJdeController.abort();
+            }, 15000);
+
             btn.disabled = true;
             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mencari...';
+            alertBox.className = 'jde-lookup-alert alert alert-light border d-block text-muted';
+            alertBox.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mencari data customer di JDE...';
 
             try {
-                const res = await fetch(`/api/lookup/jde-customer/?code=${encodeURIComponent(code)}`);
+                const res = await fetch(`/api/lookup/jde-customer/?code=${encodeURIComponent(code)}`, {
+                    signal: myJdeController.signal,
+                });
                 const data = await res.json();
+                if (activeKontrakJdeController !== myJdeController) return;
 
                 if (res.ok && data.success && data.customer) {
                     const c = data.customer;
@@ -1062,6 +1080,8 @@
                     alertBox.innerHTML = `<i class="bi bi-x-circle me-1"></i> ${data.message || 'Customer JDE tidak ditemukan.'}`;
                 }
             } catch (err) {
+                if (err && err.name === 'AbortError' && !timedOut) return;
+                if (activeKontrakJdeController !== myJdeController) return;
                 console.error('Error lookup JDE:', err);
                 if (jdeInput.dataset.lastLookedUpCode && jdeInput.dataset.lastLookedUpCode !== code) {
                     resetJdeAutofillFields(form);
@@ -1070,10 +1090,15 @@
                 unlockTopField(form);
                 unlockNpwpField(form);
                 alertBox.className = 'jde-lookup-alert alert alert-danger d-block';
-                alertBox.innerHTML = '<i class="bi bi-x-circle me-1"></i> Gagal menghubungi layanan JDE Lookup.';
+                alertBox.innerHTML = timedOut
+                    ? '<i class="bi bi-clock-history me-1"></i> Permintaan ke layanan JDE timeout (&gt; 15 detik). Silakan coba lagi atau isi manual.'
+                    : '<i class="bi bi-x-circle me-1"></i> Gagal menghubungi layanan JDE Lookup. Silakan coba lagi.';
             } finally {
-                btn.disabled = false;
-                btn.innerHTML = '<i class="bi bi-search"></i> Cari Customer JDE';
+                clearTimeout(jdeTimeoutTimer);
+                if (activeKontrakJdeController === myJdeController) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-search"></i> Cari Customer JDE';
+                }
             }
         }
 
@@ -1760,6 +1785,12 @@
             }
 
             const currentFetchId = ++activeFetchSeqId;
+            if (window._activeSpkSeqController) {
+                window._activeSpkSeqController.abort();
+            }
+            const mySpkController = new AbortController();
+            window._activeSpkSeqController = mySpkController;
+            const spkTimeoutTimer = setTimeout(() => mySpkController.abort(), 10000);
             try {
                 const urlParams = new URLSearchParams(window.location.search);
                 const draftId = form.querySelector('input[name="draft_id"]')?.value || urlParams.get('draft') || urlParams.get('draft_id') || '';
@@ -1771,7 +1802,9 @@
                 if (draftId) {
                     params.set('draft_id', draftId);
                 }
-                const res = await fetch(`/forms/${formSlug}/next-spk-number/?${params.toString()}`);
+                const res = await fetch(`/forms/${formSlug}/next-spk-number/?${params.toString()}`, {
+                    signal: mySpkController.signal,
+                });
                 if (res.ok) {
                     const data = await res.json();
                     if (currentFetchId !== activeFetchSeqId) {
@@ -1783,7 +1816,11 @@
                     }
                 }
             } catch (err) {
-                console.warn('[updateSPK] Gagal mengambil nomor urut SPK dari server:', err);
+                if (!err || err.name !== 'AbortError') {
+                    console.warn('[updateSPK] Gagal mengambil nomor urut SPK dari server:', err);
+                }
+            } finally {
+                clearTimeout(spkTimeoutTimer);
             }
             return null;
         }
@@ -4515,10 +4552,14 @@
                 if (btnRetry) btnRetry.addEventListener('click', () => fetchAndRenderPdf(true));
             }
 
+            let activePdfController = null;
+
             function fetchAndRenderPdf(force) {
                 if (!form) return;
                 const btnOpen = container.querySelector('#btnOpenPdfNewTab');
                 const btnDownload = container.querySelector('#btnDownloadDraftPdf');
+                const btnRefresh = container.querySelector('#btnRefreshPdfPreview');
+                const btnRetry = container.querySelector('#btnRetryPdfPreview');
                 const pageBadge = container.querySelector('#spkPageBadge');
                 const errorMsg = container.querySelector('#spkPdfErrorMessage');
 
@@ -4529,6 +4570,25 @@
                     if (errorEl) errorEl.classList.add('d-none');
                     return;
                 }
+
+                if (activePdfController) {
+                    activePdfController.abort();
+                }
+                const myPdfController = new AbortController();
+                activePdfController = myPdfController;
+                let timedOut = false;
+                const pdfTimeoutTimer = setTimeout(() => {
+                    timedOut = true;
+                    myPdfController.abort();
+                }, 30000);
+
+                // Anti-double-click on Refresh / Retry buttons
+                if (btnRefresh) {
+                    if (!btnRefresh.dataset.origHtml) btnRefresh.dataset.origHtml = btnRefresh.innerHTML;
+                    btnRefresh.disabled = true;
+                    btnRefresh.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Memuat...';
+                }
+                if (btnRetry) btnRetry.disabled = true;
 
                 // Show loading spinner
                 if (loadingEl) loadingEl.style.display = 'flex';
@@ -4560,6 +4620,7 @@
                         'X-CSRFToken': csrfToken,
                     },
                     body: fd,
+                    signal: myPdfController.signal,
                 })
                 .then(resp => {
                     if (!resp.ok) {
@@ -4581,6 +4642,7 @@
                     return resp.blob().then(blob => ({ blob, filename }));
                 })
                 .then(({ blob, filename }) => {
+                    if (activePdfController !== myPdfController) return;
                     if (container._activeBlobUrl) {
                         URL.revokeObjectURL(container._activeBlobUrl);
                     }
@@ -4605,12 +4667,28 @@
                     }
                 })
                 .catch(err => {
+                    if (err && err.name === 'AbortError' && !timedOut) return;
+                    if (activePdfController !== myPdfController) return;
                     console.error('Error fetching preview PDF:', err);
                     container._isPdfLoaded = false;
                     if (loadingEl) loadingEl.style.display = 'none';
                     if (errorEl) {
                         errorEl.classList.remove('d-none');
-                        if (errorMsg) errorMsg.textContent = err.message || String(err);
+                        if (errorMsg) {
+                            errorMsg.textContent = timedOut
+                                ? 'Pembuatan pratinjau PDF timeout (> 30 detik). Silakan klik Coba Lagi.'
+                                : 'Gagal memuat pratinjau PDF SPK. Periksa koneksi Anda lalu klik Coba Lagi.';
+                        }
+                    }
+                })
+                .finally(() => {
+                    clearTimeout(pdfTimeoutTimer);
+                    if (activePdfController === myPdfController) {
+                        if (btnRefresh) {
+                            btnRefresh.disabled = false;
+                            if (btnRefresh.dataset.origHtml) btnRefresh.innerHTML = btnRefresh.dataset.origHtml;
+                        }
+                        if (btnRetry) btnRetry.disabled = false;
                     }
                 });
             }
