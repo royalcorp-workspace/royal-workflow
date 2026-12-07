@@ -1,47 +1,160 @@
 /**
  * Royal Workflow: Base UI Helper Scripts
+ * Uniform Login-style #loadingOverlay for navigation & form submissions,
+ * safe button name/value serialization, bfcache resets, and mobile drawer.
  */
 (function() {
+    var overlayTimer = null;
+
     function hideLoadingOverlay() {
+        if (overlayTimer) {
+            clearTimeout(overlayTimer);
+            overlayTimer = null;
+        }
         var overlay = document.getElementById('loadingOverlay');
         if (overlay) {
             overlay.classList.remove('active');
         }
     }
 
-    document.addEventListener('DOMContentLoaded', function() {
-        // Dismiss overlay on initial DOM load
-        hideLoadingOverlay();
+    function showLoadingOverlay(message) {
+        var overlay = document.getElementById('loadingOverlay');
+        var msg = document.getElementById('loadingMessage');
+        if (msg && message) {
+            msg.textContent = message;
+        }
+        if (overlay) {
+            overlay.classList.add('active');
+            if (overlayTimer) clearTimeout(overlayTimer);
+            overlayTimer = setTimeout(resetNavFeedback, 10000);
+        }
+    }
 
-        // Form submission loading overlay handler
+    function startNavProgress() {
+        var bar = document.getElementById('navProgressBar');
+        if (bar) {
+            bar.classList.remove('done');
+            bar.classList.add('active');
+        }
+    }
+
+    function resetNavFeedback() {
+        hideLoadingOverlay();
+        var bar = document.getElementById('navProgressBar');
+        if (bar) {
+            bar.classList.remove('active', 'done');
+        }
+        var content = document.querySelector('.content-body');
+        if (content) {
+            content.classList.remove('nav-loading');
+        }
+        document.querySelectorAll('button[data-rw-loading="1"], input[data-rw-loading="1"]').forEach(function(btn) {
+            btn.disabled = false;
+            if (btn.tagName === 'BUTTON' && btn.dataset.origHtml !== undefined) {
+                btn.innerHTML = btn.dataset.origHtml;
+            }
+            btn.removeAttribute('data-rw-loading');
+        });
+    }
+
+    window.rwNavProgress = {
+        start: startNavProgress,
+        reset: resetNavFeedback
+    };
+
+    function isExcludedNavLink(link, e) {
+        if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+            return true;
+        }
+        if (
+            link.hasAttribute('data-no-loading') ||
+            link.hasAttribute('data-bs-toggle') ||
+            link.hasAttribute('download') ||
+            link.getAttribute('target') === '_blank'
+        ) {
+            return true;
+        }
+        var rawHref = (link.getAttribute('href') || '').trim();
+        if (!rawHref || rawHref === '#' || rawHref.charAt(0) === '#' || rawHref.indexOf('javascript:') === 0) {
+            return true;
+        }
+        try {
+            var resolved = new URL(link.href, window.location.href);
+            if (resolved.href === window.location.href) {
+                return true;
+            }
+            var lowerPath = resolved.pathname.toLowerCase();
+            var lowerSearch = resolved.search.toLowerCase();
+            if (
+                lowerPath.indexOf('/export') !== -1 ||
+                lowerSearch.indexOf('format=xlsx') !== -1 ||
+                lowerSearch.indexOf('format=csv') !== -1 ||
+                lowerSearch.indexOf('download=1') !== -1
+            ) {
+                return true;
+            }
+        } catch (err) {
+            return true;
+        }
+        return false;
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        resetNavFeedback();
+
+        // Uniform Login-style #loadingOverlay on sidebar, header, breadcrumb, and internal action links
+        document.addEventListener('click', function(e) {
+            var link = e.target.closest('a.sidebar-link, .sidebar-header a, .topbar-breadcrumb a');
+            if (!link || isExcludedNavLink(link, e)) {
+                return;
+            }
+            startNavProgress();
+            showLoadingOverlay('Memuat halaman...');
+        });
+
+        // Uniform #loadingOverlay + safe button state on POST forms
         document.querySelectorAll('form[method="post"]').forEach(function(form) {
             form.addEventListener('submit', function(e) {
                 if (form.hasAttribute('data-no-spinner')) return;
-                var overlay = document.getElementById('loadingOverlay');
-                var msg = document.getElementById('loadingMessage');
-                if (overlay) {
-                    var submitter = e.submitter || document.activeElement;
-                    var isDraft = submitter && (submitter.value === 'draft' || submitter.id === 'btnSaveDraft' || submitter.classList.contains('btn-save-draft'));
-                    overlay.classList.add('active');
-                    if (msg) {
-                        if (isDraft) {
-                            msg.textContent = 'Menyimpan draf pengajuan...';
-                        } else if (form.dataset.loadingMessage) {
-                            msg.textContent = form.dataset.loadingMessage;
-                        } else {
-                            msg.textContent = 'Processing...';
-                        }
-                    }
-                    // Failsafe auto-dismiss (maksimal 10 detik)
-                    setTimeout(hideLoadingOverlay, 10000);
-                }
+
+                var submitter = e.submitter || document.activeElement;
+                var isSubmitBtn = submitter &&
+                    (submitter.tagName === 'BUTTON' || (submitter.tagName === 'INPUT' && submitter.type === 'submit')) &&
+                    form.contains(submitter);
+
                 setTimeout(function() {
-                    if (e.defaultPrevented && overlay) {
-                        overlay.classList.remove('active');
+                    if (e.defaultPrevented) {
+                        resetNavFeedback();
+                        return;
+                    }
+                    var isDraft = submitter && (
+                        submitter.value === 'draft' ||
+                        submitter.id === 'btnSaveDraft' ||
+                        submitter.classList.contains('btn-save-draft')
+                    );
+                    var loadingText = isDraft
+                        ? 'Menyimpan draf pengajuan...'
+                        : (form.dataset.loadingMessage || 'Memproses...');
+
+                    startNavProgress();
+                    showLoadingOverlay(loadingText);
+
+                    if (isSubmitBtn && !submitter.getAttribute('data-rw-loading')) {
+                        submitter.setAttribute('data-rw-loading', '1');
+                        if (submitter.tagName === 'BUTTON') {
+                            submitter.dataset.origHtml = submitter.innerHTML;
+                            submitter.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>' + submitter.innerHTML;
+                        }
+                        submitter.disabled = true;
                     }
                 }, 0);
             });
         });
+
+        // Reset if HTML5 native validation fails
+        document.addEventListener('invalid', function() {
+            resetNavFeedback();
+        }, true);
 
         // Mobile sidebar drawer toggle handler
         var sidebarToggle = document.getElementById('mobileSidebarToggle');
@@ -66,13 +179,12 @@
         }
     });
 
-    // Reset loading overlay saat halaman dipulihkan dari bfcache (Back-Forward Cache)
-    window.addEventListener('pageshow', function(event) {
-        hideLoadingOverlay();
+    // Reset overlay & button states when restored from bfcache (Back/Forward)
+    window.addEventListener('pageshow', function() {
+        resetNavFeedback();
     });
 
-    // Cadangan sebelum halaman di-unload
     window.addEventListener('pagehide', function() {
-        setTimeout(hideLoadingOverlay, 500);
+        setTimeout(resetNavFeedback, 500);
     });
 })();

@@ -39,6 +39,30 @@
         };
     }
 
+    // Dynamic Shimmer Skeleton Rows for DataTables (cleared on xhr/draw/error)
+    function bindTableSkeleton($table, table) {
+        function clearSkeleton() {
+            $table.find('tbody tr.rw-skeleton-row').remove();
+        }
+        $table.on('preXhr.dt', function() {
+            var visCols = 0;
+            try {
+                visCols = table.columns(':visible').count();
+            } catch (e) {}
+            var colspan = visCols || $table.find('thead th').length || 6;
+            var widths = ['58%', '76%', '46%', '68%', '40%'];
+            var html = '';
+            for (var i = 0; i < 5; i++) {
+                html += '<tr class="rw-skeleton-row"><td colspan="' + colspan + '"><div class="d-flex align-items-center gap-3">' +
+                    '<span class="rw-skeleton-bar" style="width:' + widths[i % widths.length] + ';"></span>' +
+                    '<span class="rw-skeleton-bar ms-auto" style="width:14%;"></span>' +
+                    '</div></td></tr>';
+            }
+            $table.find('tbody').html(html);
+        });
+        $table.on('xhr.dt draw.dt error.dt', clearSkeleton);
+    }
+
     // Anti-Race Condition DataTables AJAX transport (aborts stale XHR & guards sequence ID)
     function createAntiRaceAjax(ajaxUrl, buildExtraParams) {
         var activeXhr = null;
@@ -515,6 +539,7 @@
             }
         });
 
+        bindTableSkeleton($table, table);
         bindLiveSearchControls(table);
 
         setupColumnPicker(table, colIndexMap, colPrefsKey);
@@ -830,6 +855,7 @@
             }
         });
 
+        bindTableSkeleton($table, table);
         bindLiveSearchControls(table);
 
         setupColumnPicker(table, colIndexMap, colPrefsKey);

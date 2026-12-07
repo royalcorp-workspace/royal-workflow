@@ -151,10 +151,25 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         (function() {
+            var overlayTimer = null;
             function hideLoadingOverlay() {
+                if (overlayTimer) {
+                    clearTimeout(overlayTimer);
+                    overlayTimer = null;
+                }
                 var overlay = document.getElementById('loadingOverlay');
                 if (overlay) {
                     overlay.classList.remove('active');
+                }
+            }
+            function showLoadingOverlay(message) {
+                var overlay = document.getElementById('loadingOverlay');
+                var msg = document.getElementById('loadingMessage');
+                if (msg && message) msg.textContent = message;
+                if (overlay) {
+                    overlay.classList.add('active');
+                    if (overlayTimer) clearTimeout(overlayTimer);
+                    overlayTimer = setTimeout(hideLoadingOverlay, 10000);
                 }
             }
 
@@ -162,26 +177,40 @@
             document.addEventListener('DOMContentLoaded', function() {
                 hideLoadingOverlay();
 
+                document.addEventListener('click', function(e) {
+                    if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                    var link = e.target.closest('a.nav-link, a.sidebar-link, .navbar-brand');
+                    if (!link) return;
+                    if (link.hasAttribute('data-no-loading') || link.hasAttribute('data-bs-toggle') || link.hasAttribute('download') || link.getAttribute('target') === '_blank') return;
+                    var href = (link.getAttribute('href') || '').trim();
+                    if (!href || href === '#' || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) return;
+                    try {
+                        var resolved = new URL(link.href, window.location.href);
+                        if (resolved.href === window.location.href) return;
+                        var lp = resolved.pathname.toLowerCase(), ls = resolved.search.toLowerCase();
+                        if (lp.indexOf('/export') !== -1 || ls.indexOf('format=xlsx') !== -1 || ls.indexOf('format=csv') !== -1 || ls.indexOf('download=1') !== -1) return;
+                    } catch (err) { return; }
+                    showLoadingOverlay('Memuat halaman...');
+                });
+
                 document.querySelectorAll('form[method="post"]').forEach(function(form) {
-                    form.addEventListener('submit', function() {
-                        // Skip the overlay for forms that trigger a file download.
+                    form.addEventListener('submit', function(e) {
                         if (form.hasAttribute('data-no-spinner')) return;
-                        var overlay = document.getElementById('loadingOverlay');
-                        var msg = document.getElementById('loadingMessage');
-                        if (overlay) {
-                            overlay.classList.add('active');
-                            if (msg && form.dataset.loadingMessage) {
-                                msg.textContent = form.dataset.loadingMessage;
+                        setTimeout(function() {
+                            if (e.defaultPrevented) {
+                                hideLoadingOverlay();
+                                return;
                             }
-                            // Failsafe auto-dismiss (maksimal 10 detik jika navigasi tertahan)
-                            setTimeout(hideLoadingOverlay, 10000);
-                        }
+                            showLoadingOverlay(form.dataset.loadingMessage || 'Memproses...');
+                        }, 0);
                     });
                 });
+
+                document.addEventListener('invalid', hideLoadingOverlay, true);
             });
 
             // 2. bfcache reset: saat navigasi Back / Forward mengembalikan halaman dari memory cache
-            window.addEventListener('pageshow', function(event) {
+            window.addEventListener('pageshow', function() {
                 hideLoadingOverlay();
             });
 

@@ -666,7 +666,7 @@
                                   <span>{{ field.value.filename }}</span>
                                 </a>
                               {% elif field.value|is_signature %}
-                                <img src="{{ field.value }}" alt="Signature" class="img-fluid border rounded p-1" style="max-height: 50px;">
+                                <img src="{{ field.value }}" alt="Signature" loading="lazy" decoding="async" class="img-fluid border rounded p-1" style="max-height: 50px;">
                               {% else %}
                                 {{ field.value|default:"—"|linebreaksbr }}
                               {% endif %}
@@ -766,7 +766,7 @@
                 Dokumen telah ditandatangani pada <strong>{{ signing_token.signed_at|date:"d M Y H:i" }}</strong> oleh <strong>{{ signing_token.signer_name }}</strong> ({{ signing_token.signer_title }}). Silakan periksa pratinjau dokumen di bawah, lalu klik <strong>Approve</strong> untuk meneruskan tiket ke Final Approval.
               </div>
               {% if signing_token.signature_image %}
-                <img src="{{ signing_token.signature_image }}" alt="TTD Toko" style="max-height: 44px; max-width: 120px;" class="bg-white border rounded p-1">
+                <img src="{{ signing_token.signature_image }}" alt="TTD Toko" loading="lazy" decoding="async" style="max-height: 44px; max-width: 120px;" class="bg-white border rounded p-1">
               {% endif %}
             </div>
           </div>

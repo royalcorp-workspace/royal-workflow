@@ -11,8 +11,9 @@ from django.db import connections
 from django.db.backends.signals import connection_created
 
 settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
-connections["default"].settings_dict.setdefault("OPTIONS", {})["timeout"] = 30
-connections["default"].close()
+if connections["default"].vendor == "sqlite":
+    connections["default"].settings_dict.setdefault("OPTIONS", {})["timeout"] = 30
+    connections["default"].close()
 
 
 def _set_sqlite_busy_timeout(sender, connection, **kwargs):
@@ -48,11 +49,12 @@ def run_tests():
         "no_pengajuan", "cabang", "brand",
         "kode_customer_jde", "nama_customer", "nama_toko", "nama_toko_parent",
         "nama_pemilik", "email", "no_telepon", "keterangan",
-        "nomor_so", "jenis_so", "jenis_produk", "total_so", "jenis_hold",
+        "nomor_so", "jenis_so", "total_so", "jenis_hold",
         "lampiran_dokumen",
     ]
     for ef in expected_fields:
         assert ef in fields, f"Missing FormField: {ef}"
+    assert "jenis_produk" not in fields, "Sales Counter field 'jenis_produk' must be removed!"
     jenis_so_field = FormField.objects.get(form_definition=form_def, field_name="jenis_so")
     assert jenis_so_field.choices == "ZO, S6, S5, SG", f"Unexpected jenis_so choices: {jenis_so_field.choices!r}"
     print(f"✓ FormDefinition '{form_def.name}' seeded with {len(fields)} fields under '{form_def.category.name}'.")
@@ -83,7 +85,8 @@ def run_tests():
     assert resp_get.status_code == 200, f"Submit GET returned {resp_get.status_code}"
     html_get = resp_get.content.decode("utf-8")
     assert "Form Pengajuan Release Credit Limit" in html_get
-    assert "release-credit-limit-widget.js?v=20261203_rcl_v18" in html_get, "Missing ?v=20261203_rcl_v18 script tag!"
+    assert "release-credit-limit-widget.js?v=20261207_rcl_v20" in html_get, "Missing ?v=20261207_rcl_v20 script tag!"
+    assert 'name="jenis_produk"' not in html_get, "Sales Counter form must NOT render input name='jenis_produk'!"
     assert "Dibuat otomatis saat submit" not in html_get, "Old placeholder 'Dibuat otomatis saat submit' still in form HTML!"
     assert 'placeholder="Dibuat otomatis setelah memilih Brand"' in html_get, "Missing updated placeholder on no_pengajuan!"
     import re
@@ -106,7 +109,7 @@ def run_tests():
     assert "Dibuat otomatis saat submit" not in rcl_js, "Old placeholder still present in staticfiles release-credit-limit-widget.js!"
     assert "initialRows = [{ nama_lampiran: '' }];" in rcl_js, "Expected 1 default lampiran row in staticfiles release-credit-limit-widget.js!"
     assert "[{ nama_lampiran: '' }, { nama_lampiran: '' }]" not in rcl_js, "Old 2-row default still present in staticfiles release-credit-limit-widget.js!"
-    for numeric_tok in ["attachStrictNumericGuard", "formatRupiahDigits", "validateNomorSo", "validateTotalSo", "insertFromDrop", "insertFromPaste", "text/plain"]:
+    for numeric_tok in ["createdPanels", "attachStrictNumericGuard", "formatRupiahDigits", "validateNomorSo", "validateTotalSo", "insertFromDrop", "insertFromPaste", "text/plain"]:
         assert numeric_tok in rcl_js, f"Missing strict numeric guard token '{numeric_tok}' in staticfiles!"
     print("✓ Form page /forms/release-credit-limit/submit/ rendered 200 OK with all 16 inputs, 3 footer buttons, and 0 Kontrak Toko leaks.")
 
@@ -226,7 +229,7 @@ def run_tests():
     from django_forms_workflows.services.release_credit_limit_workflow import parse_rupiah_amount
 
     bad_payload_exact = "1000000---=====[;;;'"
-    for bad_nomor in [bad_payload_exact, "SO-2026-01", "1000 000", "-1000", "1000.50", "١٢٣٤"]:
+    for bad_nomor in [bad_payload_exact, "SO-123", "1000abc", "SO-2026-01", "1000 000", "-1000", "1000.50", "١٢٣٤"]:
         f_bad_num = DynamicForm(
             form_def,
             user=u_sales,
@@ -246,7 +249,7 @@ def run_tests():
         assert not f_bad_num.is_valid(), f"DynamicForm MUST reject invalid nomor_so={bad_nomor!r}"
         assert "nomor_so" in f_bad_num.errors, f"Expected error on nomor_so for {bad_nomor!r}, got {f_bad_num.errors}"
 
-    for bad_total in [bad_payload_exact, "1.000.000,50", "abc123", "-500000", "0", "000", "10.00.00", "١٠٠٠٠٠٠"]:
+    for bad_total in [bad_payload_exact, "10.50", "1.000.000,50", "abc123", "1000abc", "-500000", "0", "000", "10.00.00", "١٠٠٠٠٠٠"]:
         f_bad_tot = DynamicForm(
             form_def,
             user=u_sales,
@@ -479,7 +482,7 @@ def run_tests():
     assert get_allowed_jenis_produk_for_jenis_so("S5") == ["Foam", "Non Woven"]
     assert get_allowed_jenis_produk_for_jenis_so("S6") == ["Foam", "Non Woven"]
     assert get_allowed_jenis_produk_for_jenis_so("SO") == ["Mattress", "Foam", "Non Woven"]
-    assert evaluate_rcl_approval_matrix({"jenis_hold": "C1", "brand": "Serenity", "jenis_so": "SG", "jenis_produk": "Foam", "total_so": 31000000, "acc_rata_rata_omzet": 0})["target_final_level"] == "NSM"
+    assert evaluate_rcl_approval_matrix({"jenis_hold": "C1", "brand": "Serenity", "jenis_so": "SG", "acc_jenis_produk": "Foam", "total_so": 31000000, "acc_rata_rata_omzet": 0})["target_final_level"] == "NSM"
     assert evaluate_rcl_approval_matrix({"jenis_hold": "C1", "brand": "Serenity", "jenis_so": "S5", "total_so": 31000000, "acc_rata_rata_omzet": 0})["target_final_level"] == "NSM"
     assert evaluate_rcl_approval_matrix({"jenis_hold": "C1", "brand": "Elite Springbed", "jenis_so": "S6", "total_so": 31000000, "acc_rata_rata_omzet": 0})["target_final_level"] == "NSM"
     assert evaluate_rcl_approval_matrix({"jenis_hold": "C1", "brand": "Elite Springbed", "acc_jenis_produk": "Foam", "total_so": 30000000, "acc_rata_rata_omzet": 0})["target_final_level"] == "ASM"
@@ -525,23 +528,23 @@ def run_tests():
 
     created_subs = []
 
-    def submit_rcl(brand, total_so_str, jenis_hold, so_no, cabang="Pusat", actor=None, jenis_so="SG", jenis_produk="Mattress"):
+    def submit_rcl(brand, total_so_str, jenis_hold, so_no, cabang=None, actor=None, jenis_so="SG"):
         time.sleep(0.4)
         submitter = actor or u_submitter_pusat
+        effective_cabang = cabang or getattr(getattr(u_acc_pusat, "employee_profile", None), "branch", None) or "Pusat"
         c = Client()
         c.force_login(submitter)
         r = c.post(
             "/forms/release-credit-limit/submit/",
             data={
                 "action": "submit",
-                "cabang": cabang,
+                "cabang": effective_cabang,
                 "brand": brand,
                 "kode_customer_jde": "100228",
                 "nama_customer": "VERONICA SHERLY BERATA",
                 "nama_toko": "VERONICA SHERLY BERATA",
                 "nomor_so": so_no,
                 "jenis_so": jenis_so,
-                "jenis_produk": jenis_produk,
                 "total_so": total_so_str,
                 "jenis_hold": jenis_hold,
                 "lampiran_dokumen": "[]",
@@ -806,18 +809,17 @@ def run_tests():
     assert "Menunggu" not in stepper_rej2 and "Berikutnya" not in stepper_rej2
     print("✓ Case F passed: Stage 2 Rejection wizard shows Stage 1 Approved, Stage 2 Ditolak, Stage 3-4 Dihentikan.")
 
-    # CASE G: Foam + Rp 31.000.000 on Springbed Brand ('Serenity', SG, C1) -> Target Akhir NSM from Sales Counter through NSM approval
-    sub_g = submit_rcl("Serenity", "31.000.000", "C1", "202601008", jenis_so="SG", jenis_produk="Foam")
-    assert sub_g.form_data.get("rcl_target_final_level") == "NSM", f"Expected NSM immediately at submit, got {sub_g.form_data.get('rcl_target_final_level')}"
+    # CASE G: Accounting Cabang selects Foam + Rp 31.000.000 on Springbed Brand ('Serenity', SG, C1) -> locks routing to NSM (4 nodes)
+    sub_g = submit_rcl("Serenity", "31.000.000", "C1", "202601008", jenis_so="SG")
+    assert "jenis_produk" not in (sub_g.form_data or {}), "Sales Counter submission must not store jenis_produk!"
     h_g_pem = c_pem.get(f"/forms/submissions/{sub_g.id}/").content.decode("utf-8")
     assert "Target Akhir" not in h_g_pem and "Akhir:" not in h_g_pem
-    assert "Kategori Produk" not in h_g_pem and all(lbl in h_g_pem for lbl in ("Nomor SO", "Jenis SO", "Jenis Produk"))
-    stepper_g_pem = h_g_pem.split('class="rcl-stepper"', 1)[1].split("</div>\n        </div>", 1)[0]
-    assert stepper_g_pem.count("rcl-step-label") == 4, f"Expected 4 nodes at submit, got {stepper_g_pem.count('rcl-step-label')}"
-    assert "NSM" in stepper_g_pem and "GM" not in stepper_g_pem and "Dilewati" not in stepper_g_pem
+    assert "Kategori Produk" not in h_g_pem and all(lbl in h_g_pem for lbl in ("Nomor SO", "Jenis SO"))
+    card1_g_pem = h_g_pem.split('id="rclSalesCounterCollapse"', 1)[1].split("Informasi Toko", 1)[0]
+    assert "Jenis Produk" not in card1_g_pem, "Card 1 (Sales Counter) must NOT display Jenis Produk!"
 
     h_g_acc = c_acc.get(f"/forms/submissions/{sub_g.id}/").content.decode("utf-8")
-    assert '<option value="Foam" selected>' in h_g_acc, "Accounting Jenis Produk dropdown must be prefilled with 'Foam'!"
+    assert '<option value="Foam" selected>' not in h_g_acc, "Accounting Jenis Produk dropdown must NOT prefill from Sales Counter!"
     assert "Target Akhir" not in h_g_acc and "Akhir:" not in h_g_acc
     assert "Kategori Produk" not in h_g_acc and all(lbl in h_g_acc for lbl in ("Nomor SO", "Jenis SO", "Jenis Produk"))
     c_acc.post(
@@ -846,6 +848,9 @@ def run_tests():
     h_g_asm = c_asm.get(f"/forms/submissions/{sub_g.id}/").content.decode("utf-8")
     assert "Target Akhir" not in h_g_asm and "Akhir:" not in h_g_asm and "Target Approver Akhir" not in h_g_asm
     assert "Kategori Produk" not in h_g_asm and all(lbl in h_g_asm for lbl in ("Nomor SO", "Jenis SO", "Jenis Produk"))
+    stepper_g_asm = h_g_asm.split('class="rcl-stepper"', 1)[1].split("</div>\n        </div>", 1)[0]
+    assert stepper_g_asm.count("rcl-step-label") == 4, f"Expected 4 nodes after Accounting picks Foam, got {stepper_g_asm.count('rcl-step-label')}"
+    assert "NSM" in stepper_g_asm and "GM" not in stepper_g_asm and "Dilewati" not in stepper_g_asm
     c_asm.post(f"/forms/release-credit-limit/review/{sub_g.id}/", data={"decision": "approve"})
     time.sleep(0.4)
     sub_g.refresh_from_db()
@@ -859,10 +864,10 @@ def run_tests():
     assert sub_g.approval_tasks.filter(stage_number=4).count() == 0, "GM stage must NOT be created!"
     hub_html = c_pem.get("/forms/release-credit-limit/").content.decode("utf-8")
     assert "Target:" not in hub_html and "Target Akhir" not in hub_html
-    print("✓ Case G passed: Foam + Rp 31.000.000 consistently routed to NSM (4 nodes) from Sales Counter submit through NSM approval, with Target Akhir hidden from UI.")
+    print("✓ Case G passed: Accounting Cabang selects Foam + Rp 31.000.000 -> routed to NSM (4 nodes) through NSM approval.")
 
     # CASE H: Accounting Credit mandatory rule — ONLY Total Over Credit (+ Jenis Produk) mandatory; 4 other nominal fields optional
-    sub_h = submit_rcl("Lady Americana", "4.000.000", "C1", "202601009", jenis_so="ZO", jenis_produk="Mattress")
+    sub_h = submit_rcl("Lady Americana", "4.000.000", "C1", "202601009", jenis_so="ZO")
     h_h_acc = c_acc.get(f"/forms/submissions/{sub_h.id}/").content.decode("utf-8")
     import re as _re
     for req_id in ("id_acc_total_over_credit", "id_acc_jenis_produk"):

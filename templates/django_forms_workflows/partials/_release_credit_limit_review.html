@@ -47,10 +47,6 @@
               <div class="fw-semibold text-dark">{{ form_data.jenis_so|default:"—" }}</div>
             </div>
             <div class="col-12 col-md-4">
-              <div class="text-muted" style="font-size: 11.5px;">Jenis Produk</div>
-              <div class="fw-semibold text-dark">{{ form_data.jenis_produk|default:rcl_ctx.accounting_data.jenis_produk|default:"—" }}</div>
-            </div>
-            <div class="col-12 col-md-4">
               <div class="text-muted" style="font-size: 11.5px;">Total SO</div>
               <div class="fw-bold font-monospace text-primary">{{ form_data.total_so|default:"0"|rupiah_format }}</div>
             </div>
@@ -468,12 +464,18 @@
         </div>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
-      <div class="modal-body p-0 bg-light" style="min-height: 420px;">
+      <div class="modal-body p-0 bg-light position-relative" style="min-height: 420px;">
+        <div id="rclPreviewSpinner" class="d-none position-absolute top-0 start-0 w-100 h-100 align-items-center justify-content-center bg-light bg-opacity-75" style="z-index: 2;">
+          <div class="text-center">
+            <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Memuat pratinjau...</span></div>
+            <div class="small text-muted mt-2">Memuat pratinjau dokumen...</div>
+          </div>
+        </div>
         <div id="rclAttachmentIframeWrap" class="w-100 d-none" style="height: 75vh;">
           <iframe id="rclAttachmentIframe" src="about:blank" class="w-100 h-100 border-0 bg-white" title="Pratinjau Lampiran"></iframe>
         </div>
         <div id="rclAttachmentImageWrap" class="d-none p-3 text-center bg-dark bg-opacity-10" style="max-height: 75vh; overflow: auto;">
-          <img id="rclAttachmentImg" src="" alt="Pratinjau Lampiran" class="img-fluid rounded shadow-sm bg-white" style="max-height: 68vh; object-fit: contain;">
+          <img id="rclAttachmentImg" src="" alt="Pratinjau Lampiran" loading="lazy" decoding="async" class="img-fluid rounded shadow-sm bg-white" style="max-height: 68vh; object-fit: contain;">
         </div>
         <div id="rclAttachmentUnsupportedWrap" class="d-none p-5 text-center bg-white" style="min-height: 360px;">
           <div class="mx-auto" style="max-width: 460px;">
@@ -638,6 +640,27 @@
     const unsupFileEl = document.getElementById('rclAttachmentUnsupportedFilename');
     const unsupExtEl = document.getElementById('rclAttachmentUnsupportedExt');
     const unsupDownloadBtn = document.getElementById('rclAttachmentUnsupportedDownloadBtn');
+    const previewSpinnerEl = document.getElementById('rclPreviewSpinner');
+
+    function showPreviewSpinner() {
+      if (previewSpinnerEl) {
+        previewSpinnerEl.classList.remove('d-none');
+        previewSpinnerEl.classList.add('d-flex');
+      }
+    }
+    function hidePreviewSpinner() {
+      if (previewSpinnerEl) {
+        previewSpinnerEl.classList.add('d-none');
+        previewSpinnerEl.classList.remove('d-flex');
+      }
+    }
+    if (iframeEl) {
+      iframeEl.addEventListener('load', hidePreviewSpinner);
+    }
+    if (imgEl) {
+      imgEl.addEventListener('load', hidePreviewSpinner);
+      imgEl.addEventListener('error', hidePreviewSpinner);
+    }
 
     document.querySelectorAll('.rcl-btn-preview-attachment').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -655,10 +678,12 @@
         iframeWrap.classList.add('d-none');
         imgWrap.classList.add('d-none');
         unsupWrap.classList.add('d-none');
+        hidePreviewSpinner();
         iframeEl.src = 'about:blank';
         imgEl.src = '';
 
         if (kind === 'image') {
+          showPreviewSpinner();
           imgEl.src = previewUrl;
           imgWrap.classList.remove('d-none');
           openTabBtn.setAttribute('href', previewUrl);
@@ -673,11 +698,13 @@
           openTabBtn.classList.add('d-none');
           openTabBtn.classList.remove('d-inline-flex');
         } else {
+          showPreviewSpinner();
           iframeEl.src = previewUrl;
           iframeWrap.classList.remove('d-none');
           openTabBtn.setAttribute('href', previewUrl);
           openTabBtn.classList.remove('d-none');
           openTabBtn.classList.add('d-inline-flex');
+          setTimeout(hidePreviewSpinner, 8000);
         }
 
         bootstrap.Modal.getOrCreateInstance(previewModalEl).show();
