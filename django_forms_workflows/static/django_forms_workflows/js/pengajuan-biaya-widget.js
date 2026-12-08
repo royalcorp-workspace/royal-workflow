@@ -13,6 +13,12 @@
 (function () {
     'use strict';
 
+    function formatRibuan(num) {
+        var n = parseInt(num, 10);
+        if (isNaN(n) || n <= 0) return '';
+        return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
     function formatRupiah(num) {
         var n = parseInt(num, 10);
         if (isNaN(n) || n < 0) n = 0;
@@ -125,6 +131,39 @@
         'Pcs', 'Rim', 'Box', 'Pack', 'Unit', 'Set', 'Roll', 'Galon', 'Botol', 'Liter', 'Bulan', 'Kegiatan', 'Lusin', 'Meter'
     ];
 
+    var VA_OPTIONS = [
+        'BCA Virtual Account',
+        'Mandiri Virtual Account',
+        'BRI Virtual Account (BRIVA)',
+        'BNI Virtual Account',
+        'Permata Virtual Account',
+        'CIMB Niaga VA'
+    ];
+
+    function initSelect2Element(el, extraOpts) {
+        if (!el || !window.jQuery || !window.jQuery.fn || !window.jQuery.fn.select2) return;
+        var $el = window.jQuery(el);
+        if ($el.data('select2')) {
+            try { $el.select2('destroy'); } catch (e) {}
+        }
+        var opts = Object.assign({
+            theme: 'bootstrap-5',
+            width: '100%',
+            allowClear: false,
+            language: {
+                noResults: function () { return 'Data tidak ditemukan'; },
+                searching: function () { return 'Mencari...'; }
+            }
+        }, extraOpts || {});
+        $el.select2(opts);
+        if (!el.dataset.s2ChangeBound) {
+            el.dataset.s2ChangeBound = 'true';
+            $el.on('select2:select select2:unselect select2:clear', function () {
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+        }
+    }
+
     function initPengajuanBiayaForm() {
         var form = document.querySelector('form[data-form-slug="pengajuan-biaya"]') || 
                    document.querySelector('#form_pengajuan-biaya');
@@ -145,9 +184,20 @@
         if (!fieldsWrapper) return;
 
         function getFieldWrapper(fieldName) {
-            return form.querySelector('.field-' + fieldName) || 
+            var fw = form.querySelector('.field-' + fieldName) || 
                    form.querySelector('[name="' + fieldName + '"]')?.closest('.field-wrapper') ||
                    form.querySelector('[name="' + fieldName + '"]')?.closest('.mb-3');
+            if (fw) {
+                // Unwrap/flatten nested Crispy Forms .row > .col-md-* so input fills 100% of parent column
+                var nestedRow = fw.querySelector(':scope > .row');
+                if (nestedRow) {
+                    nestedRow.classList.add('mx-0');
+                    nestedRow.querySelectorAll(':scope > [class*="col-"]').forEach(function (colEl) {
+                        colEl.className = 'col-12 px-0';
+                    });
+                }
+            }
+            return fw;
         }
 
         // 1. Locate Section 1 fields
@@ -216,13 +266,16 @@
         var inputDokPendukung = form.querySelector('[name="dokumen_pendukung"]');
         var inputLampiranData = form.querySelector('[name="lampiran_data"]');
 
-        // Budget numbers
-        var valLimit = parseRupiah(form.querySelector('[name="limit_anggaran"]')?.value || '10000000');
-        var valTerpakai = parseRupiah(form.querySelector('[name="limit_terpakai"]')?.value || '4500000');
-        var valSisaLimit = parseRupiah(form.querySelector('[name="sisa_limit"]')?.value || '5500000');
+        // Budget numbers (initialized from server-rendered hidden inputs; refreshed dynamically via API)
+        var inputLimitAnggaran = form.querySelector('[name="limit_anggaran"]');
+        var inputLimitTerpakai = form.querySelector('[name="limit_terpakai"]');
+        var inputSisaLimit = form.querySelector('[name="sisa_limit"]');
+        var valLimit = parseRupiah(inputLimitAnggaran ? inputLimitAnggaran.value : '10000000');
+        var valTerpakai = parseRupiah(inputLimitTerpakai ? inputLimitTerpakai.value : '0');
         if (valLimit === 0) valLimit = 10000000;
-        if (valTerpakai === 0) valTerpakai = 4500000;
-        if (valSisaLimit === 0) valSisaLimit = valLimit - valTerpakai;
+        var valSisaLimit = inputSisaLimit && inputSisaLimit.value !== ''
+            ? parseRupiah(inputSisaLimit.value)
+            : Math.max(0, valLimit - valTerpakai);
 
         // Ensure PIC field is readonly and styled nicely
         if (inputPic) {
@@ -382,8 +435,8 @@
                     '</table>' +
                 '</div>' +
                 '<div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">' +
-                    '<button type="button" class="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-3 py-1.5 shadow-sm fw-semibold" id="btn_add_item_row">' +
-                        '<i class="bi bi-plus-circle-fill"></i> + Item Pengajuan' +
+                    '<button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1.5 fw-semibold" id="btn_add_item_row">' +
+                        '<i class="bi bi-plus-circle"></i><span>Tambah Item</span>' +
                     '</button>' +
                     '<span class="text-muted small">' +
                         '<i class="bi bi-calculator me-1"></i>Subtotal dihitung otomatis (Qty &times; Harga Satuan)' +
@@ -428,8 +481,8 @@
             '<div class="card-body p-3 p-md-4">' +
                 '<div class="lampiran-rows-container" id="lampiran_rows_container"></div>' +
                 '<div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">' +
-                    '<button type="button" class="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-3 py-1.5 shadow-sm fw-semibold" id="btn_add_lampiran_row">' +
-                        '<i class="bi bi-plus-circle-fill"></i> + Tambah Lampiran' +
+                    '<button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1.5 fw-semibold" id="btn_add_lampiran_row">' +
+                        '<i class="bi bi-plus-circle"></i><span>Tambah Lampiran</span>' +
                     '</button>' +
                     '<span class="text-muted small">' +
                         '<i class="bi bi-file-earmark-arrow-up me-1"></i>Format yang didukung: PDF, JPG, PNG, DOCX' +
@@ -483,10 +536,19 @@
 
         // Synchronize Kategori Barang -> PIC Mapping
         function syncPicMapping() {
-            var selectedKat = inputKategori ? inputKategori.value : 'ATK';
-            var mapInfo = KATEGORI_MAPPING[selectedKat] || KATEGORI_MAPPING['ATK'];
+            var selectedKat = inputKategori ? inputKategori.value : '';
+            var mapInfo = KATEGORI_MAPPING[selectedKat];
+            if (!mapInfo && selectedKat) {
+                // Case-insensitive fallback match
+                var lowerKat = selectedKat.toLowerCase();
+                Object.keys(KATEGORI_MAPPING).forEach(function (k) {
+                    if (!mapInfo && k.toLowerCase() === lowerKat) {
+                        mapInfo = KATEGORI_MAPPING[k];
+                    }
+                });
+            }
             if (inputPic) {
-                inputPic.value = mapInfo.pic;
+                inputPic.value = mapInfo && mapInfo.pic ? mapInfo.pic : '';
             }
         }
         if (inputKategori) {
@@ -494,6 +556,90 @@
                 syncPicMapping();
             });
             syncPicMapping();
+        }
+
+        function refreshSatuanDropdowns() {
+            var selects = form.querySelectorAll('#tbody_item_pengajuan tr.item-pengajuan-row .item-select-satuan');
+            selects.forEach(function (sel) {
+                var prevVal = sel.value;
+                var html = '<option value="">- Satuan -</option>';
+                SATUAN_OPTIONS.forEach(function (sat) {
+                    var isSelected = (prevVal === sat);
+                    html += '<option value="' + sat + '"' + (isSelected ? ' selected' : '') + '>' + sat + '</option>';
+                });
+                if (prevVal && SATUAN_OPTIONS.indexOf(prevVal) === -1) {
+                    html += '<option value="' + prevVal + '" selected>' + prevVal + '</option>';
+                }
+                sel.innerHTML = html;
+                initSelect2Element(sel, { dropdownAutoWidth: false });
+            });
+        }
+
+        function updateBudgetCardsUI() {
+            var elLimit = document.getElementById('card_val_limit');
+            var elTerpakai = document.getElementById('card_val_terpakai');
+            var elSisa = document.getElementById('card_val_sisa');
+            if (elLimit) elLimit.textContent = formatRupiah(valLimit);
+            if (elTerpakai) elTerpakai.textContent = formatRupiah(valTerpakai);
+            if (elSisa) elSisa.textContent = formatRupiah(valSisaLimit);
+            if (inputLimitAnggaran) inputLimitAnggaran.value = valLimit;
+            if (inputLimitTerpakai) inputLimitTerpakai.value = valTerpakai;
+            if (inputSisaLimit) inputSisaLimit.value = valSisaLimit;
+        }
+
+        function fetchDynamicPengajuanBiayaConfig(cabangVal) {
+            var url = '/forms/pengajuan-biaya/config/';
+            if (cabangVal) {
+                url += '?cabang=' + encodeURIComponent(cabangVal);
+            }
+            fetch(url, {
+                method: 'GET',
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then(function (resp) {
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                return resp.json();
+            })
+            .then(function (cfg) {
+                if (cfg && cfg.kategori_mapping && Object.keys(cfg.kategori_mapping).length > 0) {
+                    Object.keys(cfg.kategori_mapping).forEach(function (k) {
+                        var existing = KATEGORI_MAPPING[k] || {};
+                        KATEGORI_MAPPING[k] = Object.assign({}, existing, cfg.kategori_mapping[k]);
+                    });
+                    // Also remove stale keys not in DB mapping
+                    Object.keys(KATEGORI_MAPPING).forEach(function (k) {
+                        if (!Object.prototype.hasOwnProperty.call(cfg.kategori_mapping, k)) {
+                            delete KATEGORI_MAPPING[k];
+                        }
+                    });
+                    syncPicMapping();
+                }
+                if (cfg && Array.isArray(cfg.satuan_options) && cfg.satuan_options.length > 0) {
+                    SATUAN_OPTIONS = cfg.satuan_options.slice();
+                    refreshSatuanDropdowns();
+                }
+                if (cfg && Array.isArray(cfg.va_options) && cfg.va_options.length > 0) {
+                    VA_OPTIONS = cfg.va_options.slice();
+                    if (typeof refreshVaDropdown === 'function') {
+                        refreshVaDropdown();
+                    }
+                }
+                if (cfg && typeof cfg.limit_anggaran === 'number') {
+                    valLimit = cfg.limit_anggaran;
+                    valTerpakai = typeof cfg.limit_terpakai === 'number' ? cfg.limit_terpakai : 0;
+                    valSisaLimit = typeof cfg.sisa_limit === 'number'
+                        ? cfg.sisa_limit
+                        : Math.max(0, valLimit - valTerpakai);
+                    updateBudgetCardsUI();
+                    if (typeof recalculateItemTable === 'function') {
+                        recalculateItemTable();
+                    }
+                }
+            })
+            .catch(function (err) {
+                console.warn('[PengajuanBiayaWidget] Dynamic config fetch fallback:', err);
+            });
         }
 
         // Live preview Format Nomor Pengajuan: FPB-[CABANG/UNIT KERJA]-[MMYY]-[NOMOR URUT]
@@ -524,24 +670,36 @@
                 inputNomor.value = 'FPB-' + cabCode + '-' + mmyy + '-' + (seqPart || '0001');
             }
         }
-        if (inputCabang) inputCabang.addEventListener('change', syncNomorPengajuanPreview);
+        if (inputCabang) {
+            inputCabang.addEventListener('change', function () {
+                syncNomorPengajuanPreview();
+                fetchDynamicPengajuanBiayaConfig(inputCabang.value);
+            });
+        }
         if (inputTanggal) inputTanggal.addEventListener('change', syncNomorPengajuanPreview);
         syncNomorPengajuanPreview();
+        fetchDynamicPengajuanBiayaConfig(inputCabang ? inputCabang.value : '');
 
         // =========================================================================
-        // POPULATE SECTION 4: INFORMASI PENCAIRAN DANA
+        // POPULATE SECTION 4: INFORMASI PENCAIRAN DANA (DINAMIS SESUAI METODE)
         // =========================================================================
         var sec4Row = document.getElementById('sec4_row');
+        var sec4Body = document.getElementById('sec4_body');
+        var sec4InfoEl = sec4Body ? sec4Body.querySelector('.small.text-muted') : null;
+        var inputMetodeBayar = form.querySelector('[name="metode_pembayaran"]') || form.querySelector('[name="metode_pencairan"]');
+        var inputNamaBank = form.querySelector('[name="nama_bank"]');
+        var inputNomorRekening = form.querySelector('[name="nomor_rekening"]');
+
         if (fMetodeBayar) {
-            fMetodeBayar.className = 'col-md-4 mb-3';
+            fMetodeBayar.className = 'col-12 col-md-6 mb-3';
             sec4Row.appendChild(fMetodeBayar);
         }
         if (fNamaBank) {
-            fNamaBank.className = 'col-md-4 mb-3';
+            fNamaBank.className = 'col-12 col-md-6 mb-3';
             sec4Row.appendChild(fNamaBank);
         }
         if (fNomorRekening) {
-            fNomorRekening.className = 'col-md-4 mb-3';
+            fNomorRekening.className = 'col-12 col-md-6 mb-3';
             var rekLabel = fNomorRekening.querySelector('label');
             if (rekLabel && !rekLabel.querySelector('.badge-opsional')) {
                 var badge = document.createElement('span');
@@ -551,6 +709,146 @@
                 rekLabel.appendChild(badge);
             }
             sec4Row.appendChild(fNomorRekening);
+        }
+
+        var wrapVaSelect = null;
+        var selectVaProvider = null;
+        if (inputNamaBank && inputNamaBank.parentNode) {
+            wrapVaSelect = document.createElement('div');
+            wrapVaSelect.id = 'wrap_va_provider_select';
+            wrapVaSelect.style.display = 'none';
+            selectVaProvider = document.createElement('select');
+            selectVaProvider.id = 'select_va_provider';
+            selectVaProvider.className = 'form-select';
+            wrapVaSelect.appendChild(selectVaProvider);
+            inputNamaBank.parentNode.insertBefore(wrapVaSelect, inputNamaBank.nextSibling);
+        }
+
+        function refreshVaDropdown() {
+            if (!selectVaProvider) return;
+            var currentVal = (inputNamaBank ? inputNamaBank.value : '') || selectVaProvider.value || '';
+            var html = '<option value="">-- Pilih / Ketik Provider VA --</option>';
+            var found = false;
+            VA_OPTIONS.forEach(function (vaItem) {
+                var prov = (typeof vaItem === 'string') ? vaItem : (vaItem.provider || '');
+                var noVa = (typeof vaItem === 'string') ? '' : (vaItem.nomor_va || '');
+                if (!prov) return;
+                var sel = (currentVal && currentVal.toLowerCase() === prov.toLowerCase());
+                if (sel) found = true;
+                var displayLabel = noVa ? (prov + ' — ' + noVa) : prov;
+                html += '<option value="' + prov.replace(/"/g, '&quot;') + '" data-nomor-va="' + noVa.replace(/"/g, '&quot;') + '"' + (sel ? ' selected' : '') + '>' + displayLabel + '</option>';
+            });
+            if (currentVal && !found) {
+                html += '<option value="' + currentVal.replace(/"/g, '&quot;') + '" data-nomor-va="" selected>' + currentVal + '</option>';
+            }
+            selectVaProvider.innerHTML = html;
+            initSelect2Element(selectVaProvider, {
+                tags: true,
+                placeholder: 'Pilih atau ketik provider VA baru...',
+                createTag: function (params) {
+                    var term = (params.term || '').trim();
+                    if (!term) return null;
+                    return { id: term, text: term + ' (Tambah Baru)', newTag: true };
+                }
+            });
+        }
+
+        if (selectVaProvider) {
+            refreshVaDropdown();
+            selectVaProvider.addEventListener('change', function () {
+                var selOpt = selectVaProvider.options[selectVaProvider.selectedIndex];
+                var noVa = selOpt ? (selOpt.getAttribute('data-nomor-va') || '') : '';
+                if (inputNamaBank) {
+                    inputNamaBank.value = selectVaProvider.value || '';
+                    inputNamaBank.classList.remove('is-invalid');
+                }
+                if (inputNomorRekening && noVa) {
+                    inputNomorRekening.value = noVa;
+                    inputNomorRekening.classList.remove('is-invalid');
+                }
+            });
+        }
+
+        function syncMetodePembayaranUI(isUserChange) {
+            var val = inputMetodeBayar ? String(inputMetodeBayar.value || '').trim() : '';
+            var isTunai = val.toLowerCase().indexOf('kas kecil') !== -1 || val.toLowerCase().indexOf('tunai') !== -1 || val.toLowerCase().indexOf('petty cash') !== -1 || val.toLowerCase().indexOf('cash') !== -1;
+            var isVA = val.toLowerCase().indexOf('virtual account') !== -1 || val.toLowerCase().indexOf('lainnya') !== -1;
+
+            var bankLabel = fNamaBank ? fNamaBank.querySelector('label') : null;
+            var rekLabel = fNomorRekening ? fNomorRekening.querySelector('label') : null;
+
+            if (isTunai) {
+                if (fMetodeBayar) fMetodeBayar.className = 'col-12 col-md-6 mb-3';
+                if (fNamaBank) fNamaBank.style.display = 'none';
+                if (fNomorRekening) fNomorRekening.style.display = 'none';
+                if (wrapVaSelect) wrapVaSelect.style.display = 'none';
+                if (inputNamaBank) {
+                    inputNamaBank.style.display = '';
+                    if (isUserChange) inputNamaBank.value = '';
+                    inputNamaBank.required = false;
+                    inputNamaBank.removeAttribute('required');
+                    inputNamaBank.classList.remove('is-invalid');
+                }
+                if (inputNomorRekening) {
+                    if (isUserChange) inputNomorRekening.value = '';
+                    inputNomorRekening.required = false;
+                    inputNomorRekening.removeAttribute('required');
+                    inputNomorRekening.classList.remove('is-invalid');
+                }
+                if (sec4InfoEl) {
+                    sec4InfoEl.innerHTML = '<i class="bi bi-info-circle me-1 text-primary"></i>Pencairan dilakukan secara tunai (Cash) tanpa memerlukan informasi rekening bank.';
+                }
+            } else if (isVA) {
+                if (fMetodeBayar) fMetodeBayar.className = 'col-12 col-md-6 mb-3';
+                if (fNamaBank) fNamaBank.style.display = '';
+                if (fNomorRekening) fNomorRekening.style.display = '';
+                if (bankLabel) bankLabel.innerHTML = 'Provider Virtual Account (VA) <span class="text-danger">*</span>';
+                if (inputNamaBank) {
+                    inputNamaBank.style.display = 'none';
+                    inputNamaBank.required = true;
+                }
+                if (wrapVaSelect) {
+                    wrapVaSelect.style.display = '';
+                    refreshVaDropdown();
+                }
+                if (rekLabel) {
+                    rekLabel.innerHTML = 'Nomor Virtual Account / Referensi <span class="badge bg-secondary-subtle text-secondary ms-1 badge-opsional font-monospace" style="font-size: 10px;">Opsional</span>';
+                }
+                if (inputNomorRekening) {
+                    inputNomorRekening.placeholder = 'Masukkan nomor Virtual Account atau kode referensi';
+                }
+                if (sec4InfoEl) {
+                    sec4InfoEl.innerHTML = '<i class="bi bi-info-circle me-1 text-primary"></i>Pilih Provider Virtual Account dari daftar, atau ketik nama baru jika belum tersedia di dropdown.';
+                }
+            } else {
+                // Default / Transfer Rekening Bank
+                if (fMetodeBayar) fMetodeBayar.className = 'col-12 col-md-6 mb-3';
+                if (fNamaBank) fNamaBank.style.display = '';
+                if (fNomorRekening) fNomorRekening.style.display = '';
+                if (wrapVaSelect) wrapVaSelect.style.display = 'none';
+                if (inputNamaBank) inputNamaBank.style.display = '';
+                if (bankLabel) bankLabel.innerHTML = 'Nama Bank <span class="text-danger">*</span>';
+                if (inputNamaBank) {
+                    inputNamaBank.placeholder = 'Contoh: BCA / Mandiri / BRI';
+                    inputNamaBank.required = Boolean(val);
+                }
+                if (rekLabel) {
+                    rekLabel.innerHTML = 'Nomor Rekening <span class="badge bg-secondary-subtle text-secondary ms-1 badge-opsional font-monospace" style="font-size: 10px;">Opsional</span>';
+                }
+                if (inputNomorRekening) {
+                    inputNomorRekening.placeholder = 'Masukkan nomor rekening tujuan (opsional)';
+                }
+                if (sec4InfoEl) {
+                    sec4InfoEl.innerHTML = '<i class="bi bi-info-circle me-1 text-primary"></i>Informasi rekening digunakan sebagai tujuan transfer pengajuan biaya. Nomor Rekening bersifat opsional.';
+                }
+            }
+        }
+
+        if (inputMetodeBayar) {
+            inputMetodeBayar.addEventListener('change', function () {
+                syncMetodePembayaranUI(true);
+            });
+            syncMetodePembayaranUI(false);
         }
 
         // =========================================================================
@@ -603,9 +901,9 @@
             var descVal = (itemData.deskripsi || itemData.nama || '').replace(/"/g, '&quot;');
             var qtyVal = parseInt(itemData.qty, 10) || 1;
             var rawHarga = itemData.harga_satuan !== undefined ? itemData.harga_satuan : itemData.harga;
-            var hargaNum = parseInt(rawHarga, 10);
-            var hargaAttrVal = (!isNaN(hargaNum) && hargaNum > 0) ? hargaNum : '';
-            var subtotalVal = qtyVal * ((!isNaN(hargaNum) && hargaNum > 0) ? hargaNum : 0);
+            var hargaNum = parseRupiah(rawHarga);
+            var hargaAttrVal = hargaNum > 0 ? formatRibuan(hargaNum) : '';
+            var subtotalVal = qtyVal * hargaNum;
 
             tr.innerHTML = 
                 '<td class="text-center fw-bold row-index-cell">' + (index + 1) + '</td>' +
@@ -620,8 +918,8 @@
                 '</td>' +
                 '<td>' +
                     '<div class="input-group input-group-sm">' +
-                        '<span class="input-group-text bg-light">Rp</span>' +
-                        '<input type="number" class="form-control form-control-sm text-end font-monospace item-input-harga" min="1" step="500" placeholder="0" value="' + hargaAttrVal + '" required>' +
+                        '<span class="input-group-text bg-light fw-semibold">Rp</span>' +
+                        '<input type="text" inputmode="numeric" class="form-control form-control-sm text-end font-monospace item-input-harga" placeholder="0" value="' + hargaAttrVal + '" required>' +
                     '</div>' +
                 '</td>' +
                 '<td>' +
@@ -656,9 +954,8 @@
             });
 
             inputHarga.addEventListener('input', function () {
-                if (parseInt(inputHarga.value, 10) < 0 || isNaN(parseInt(inputHarga.value, 10))) {
-                    inputHarga.value = 0;
-                }
+                var numericVal = parseRupiah(inputHarga.value);
+                inputHarga.value = numericVal > 0 ? formatRibuan(numericVal) : '';
                 recalculateItemTable();
             });
 
@@ -671,11 +968,16 @@
                     inputDesc.value = '';
                     inputQty.value = 1;
                     selectSatuan.value = '';
+                    if (window.jQuery && window.jQuery(selectSatuan).data('select2')) {
+                        window.jQuery(selectSatuan).val('').trigger('change');
+                    }
                     inputHarga.value = '';
                 }
                 reindexTableRows();
                 recalculateItemTable();
             });
+
+            initSelect2Element(selectSatuan, { dropdownAutoWidth: false });
 
             return tr;
         }
@@ -711,7 +1013,7 @@
 
                 var qty = parseInt(inputQty ? inputQty.value : 1, 10) || 1;
                 var satuan = selectSatuan ? selectSatuan.value : '';
-                var harga = parseInt(inputHarga ? inputHarga.value : 0, 10) || 0;
+                var harga = parseRupiah(inputHarga ? inputHarga.value : 0);
                 var subtotal = qty * harga;
 
                 if (subtotalCell) {
@@ -965,6 +1267,19 @@
                 }
             });
 
+            // Validasi dinamis Metode Pembayaran -> Nama Bank / Provider
+            var metodeVal = inputMetodeBayar ? String(inputMetodeBayar.value || '').trim().toLowerCase() : '';
+            var isTunaiMethod = metodeVal.indexOf('kas kecil') !== -1 || metodeVal.indexOf('tunai') !== -1 || metodeVal.indexOf('petty cash') !== -1 || metodeVal.indexOf('cash') !== -1;
+            if (isTunaiMethod) {
+                if (inputNamaBank) inputNamaBank.value = '';
+                if (inputNomorRekening) inputNomorRekening.value = '';
+            } else if (metodeVal && inputNamaBank && !String(inputNamaBank.value || '').trim()) {
+                inputNamaBank.classList.add('is-invalid');
+                var bankErrLabel = (metodeVal.indexOf('virtual account') !== -1 || metodeVal.indexOf('lainnya') !== -1) ? 'Nama Bank / Provider VA' : 'Nama Bank';
+                errors.push('<strong>' + bankErrLabel + '</strong> wajib diisi untuk metode pembayaran ini.');
+                if (!firstInvalid) firstInvalid = inputNamaBank;
+            }
+
             var rows = tbodyItems.querySelectorAll('tr.item-pengajuan-row');
             var totalEstimasi = 0;
             rows.forEach(function (row, idx) {
@@ -975,7 +1290,7 @@
                 var rowNum = idx + 1;
 
                 var qtyVal = parseInt(inputQty ? inputQty.value : 0, 10) || 0;
-                var hargaVal = parseInt(inputHarga ? inputHarga.value : 0, 10) || 0;
+                var hargaVal = parseRupiah(inputHarga ? inputHarga.value : 0);
                 totalEstimasi += (qtyVal * hargaVal);
 
                 if (inputDesc && !inputDesc.value.trim()) {
@@ -1016,6 +1331,17 @@
         });
 
         console.log('[PengajuanBiayaWidget] 5-section restructuring initialized successfully.');
+
+        // Initialize Select2 on all main form dropdowns
+        if (inputCabang && inputCabang.tagName === 'SELECT') {
+            initSelect2Element(inputCabang);
+        }
+        if (inputKategori && inputKategori.tagName === 'SELECT') {
+            initSelect2Element(inputKategori);
+        }
+        if (inputMetodeBayar && inputMetodeBayar.tagName === 'SELECT') {
+            initSelect2Element(inputMetodeBayar);
+        }
     }
 
     if (document.readyState === 'loading') {

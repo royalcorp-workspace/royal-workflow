@@ -259,6 +259,68 @@ class Command(BaseCommand):
             },
         )
 
+        sol_kategori_pic, _ = SharedOptionList.objects.update_or_create(
+            slug="kategori-barang-pic",
+            defaults={
+                "name": "Master Kategori Barang & PIC (Pengajuan Biaya)",
+                "items": [
+                    {"value": "ATK", "label": "ATK", "pic": "Rina Kartika"},
+                    {"value": "Perlengkapan Kantor & RT", "label": "Perlengkapan Kantor & RT", "pic": "Rina Kartika"},
+                    {"value": "IT & Komunikasi", "label": "IT & Komunikasi", "pic": "Andi Wijaya"},
+                    {"value": "Pemeliharaan & Gedung (Maintenance)", "label": "Pemeliharaan & Gedung (Maintenance)", "pic": "Budi Santoso"},
+                    {"value": "Operasional Kendaraan & Transportasi", "label": "Operasional Kendaraan & Transportasi", "pic": "Hendra Gunawan"},
+                    {"value": "Sales, Marketing & Promosi", "label": "Sales, Marketing & Promosi", "pic": "Sari Wulandari"},
+                ],
+                "is_active": True,
+            },
+        )
+
+        SharedOptionList.objects.update_or_create(
+            slug="satuan-biaya",
+            defaults={
+                "name": "Master Satuan Item (Pengajuan Biaya)",
+                "items": [
+                    {"value": s, "label": s}
+                    for s in [
+                        "Pcs", "Rim", "Box", "Pack", "Unit", "Set", "Roll",
+                        "Galon", "Botol", "Liter", "Bulan", "Kegiatan", "Lusin", "Meter",
+                    ]
+                ],
+                "is_active": True,
+            },
+        )
+        SharedOptionList.objects.update_or_create(
+            slug="provider-va",
+            defaults={
+                "name": "Provider Virtual Account (VA) per Cabang",
+                "is_active": True,
+                "items": [
+                    {"cabang": "Cabang Jakarta Pusat", "value": "BCA Virtual Account", "label": "BCA Virtual Account", "nomor_va": "39010811223301"},
+                    {"cabang": "Cabang Jakarta Pusat", "value": "Mandiri Virtual Account", "label": "Mandiri Virtual Account", "nomor_va": "88908112233001"},
+                    {"cabang": "Cabang Jakarta Barat", "value": "BCA Virtual Account", "label": "BCA Virtual Account", "nomor_va": "39010811223302"},
+                    {"cabang": "Cabang Bandung", "value": "Mandiri Virtual Account", "label": "Mandiri Virtual Account", "nomor_va": "889081234567890"},
+                    {"cabang": "Cabang Surabaya", "value": "BRI Virtual Account (BRIVA)", "label": "BRI Virtual Account (BRIVA)", "nomor_va": "77880123456701"},
+                    {"cabang": "Kantor Pusat (HO)", "value": "BNI Virtual Account", "label": "BNI Virtual Account", "nomor_va": "80010811223399"},
+                ],
+            },
+        )
+
+        SharedOptionList.objects.update_or_create(
+            slug="plafon-limit-cabang",
+            defaults={
+                "name": "Master Plafon Limit Anggaran Cabang",
+                "items": [
+                    {"value": "Cabang Jakarta Pusat", "label": "Cabang Jakarta Pusat", "limit": 15000000},
+                    {"value": "Cabang Bandung", "label": "Cabang Bandung", "limit": 10000000},
+                    {"value": "Cabang Surabaya", "label": "Cabang Surabaya", "limit": 12000000},
+                    {"value": "Cabang Denpasar", "label": "Cabang Denpasar", "limit": 10000000},
+                    {"value": "Cabang Medan", "label": "Cabang Medan", "limit": 10000000},
+                    {"value": "Kantor Pusat / Holding", "label": "Kantor Pusat / Holding", "limit": 20000000},
+                ],
+                "is_active": True,
+            },
+        )
+
         # 4. Workflow Definition & Multi-Stage Approval Flow (Hierarki WORKFLOW-Pengajuan Biaya.drawio (3).png)
         workflow, _ = WorkflowDefinition.objects.get_or_create(
             form_definition=form,
@@ -392,16 +454,10 @@ class Command(BaseCommand):
                 "required": True,
                 "order": 4,
                 "width": "half",
-                "choices": [
-                    {"value": "ATK", "label": "ATK"},
-                    {"value": "Perlengkapan Kantor & RT", "label": "Perlengkapan Kantor & RT"},
-                    {"value": "IT & Komunikasi", "label": "IT & Komunikasi"},
-                    {"value": "Pemeliharaan & Gedung (Maintenance)", "label": "Pemeliharaan & Gedung (Maintenance)"},
-                    {"value": "Operasional Kendaraan & Transportasi", "label": "Operasional Kendaraan & Transportasi"},
-                    {"value": "Sales, Marketing & Promosi", "label": "Sales, Marketing & Promosi"},
-                ],
+                "shared_option_list": sol_kategori_pic,
+                "choices": sol_kategori_pic.items,
                 "default_value": "ATK",
-                "help_text": "Kategori Barang menjadi acuan untuk menentukan PIC dan item yang dapat diajukan.",
+                "help_text": "Kategori Barang menjadi acuan untuk menentukan PIC secara dinamis.",
             },
             {
                 "field_name": "pic",
@@ -503,7 +559,7 @@ class Command(BaseCommand):
                 "width": "third",
                 "choices": [
                     {"value": "Transfer Rekening Bank", "label": "Transfer Rekening Bank"},
-                    {"value": "Kas Kecil / Petty Cash (Tunai)", "label": "Kas Kecil / Petty Cash (Tunai)"},
+                    {"value": "Cash", "label": "Cash"},
                     {"value": "Virtual Account / Lainnya", "label": "Virtual Account / Lainnya"},
                 ],
                 "default_value": "Transfer Rekening Bank",
@@ -554,7 +610,7 @@ class Command(BaseCommand):
             # ── WORKFLOW DOWNSTREAM (Stages 4, 5, 6) ──
             {
                 "field_name": "status_transfer_dana",
-                "field_label": "Status Transfer Dana (Finance)",
+                "field_label": "Status Pencairan Dana (Finance)",
                 "field_type": "select",
                 "required": False,
                 "order": 19,
@@ -581,14 +637,14 @@ class Command(BaseCommand):
             },
             {
                 "field_name": "nomor_referensi_transfer",
-                "field_label": "No. Referensi Bank / Transfer",
+                "field_label": "No. Referensi Pencairan / Bukti Transaksi",
                 "field_type": "text",
                 "required": False,
                 "order": 21,
                 "width": "half",
                 "workflow_stage": stages_by_order[4],
-                "placeholder": "",
-                "help_text": "Nomor referensi bukti transaksi transfer bank.",
+                "placeholder": "No. referensi transfer, kode VA, atau no. bukti kas kecil",
+                "help_text": "Nomor referensi transfer bank, kode Virtual Account, atau nomor bukti kas kecil/tunai.",
             },
             {
                 "field_name": "nomor_ppvm",

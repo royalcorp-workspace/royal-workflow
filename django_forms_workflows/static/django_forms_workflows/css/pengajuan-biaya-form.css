@@ -155,9 +155,28 @@ main.container:has([data-form-slug="pengajuan-biaya"]),
 }
 
 /* ── Uniform Section 1 Field Sizing (including PIC & Nomor Pengajuan) ── */
+#form_pengajuan-biaya #sec1_body .field-wrapper,
+#form_pengajuan-biaya #sec1_body .mb-3 {
+    max-width: 100% !important;
+}
+
+#form_pengajuan-biaya #sec1_body .field-wrapper > .row {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+}
+
+#form_pengajuan-biaya #sec1_body .field-wrapper > .row > [class*="col-"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 0 0 100% !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+
 #form_pengajuan-biaya #sec1_body input.form-control,
 #form_pengajuan-biaya #sec1_body select.form-select {
     width: 100% !important;
+    max-width: 100% !important;
     min-height: 42px !important;
     height: 42px !important;
     padding: 0.5rem 0.85rem !important;
@@ -171,6 +190,28 @@ main.container:has([data-form-slug="pengajuan-biaya"]),
     padding: 0.5rem 0.85rem !important;
     font-size: 0.9rem !important;
     border-radius: 8px !important;
+}
+
+/* ── Prevent overflow & ensure responsive grid alignment in all sections ── */
+.pengajuan-biaya-restructured-flow,
+.pengajuan-biaya-restructured-flow .card {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+#form_pengajuan-biaya #sec4_row > [class*="col-"],
+#form_pengajuan-biaya #sec1_body .row > [class*="col-"] {
+    min-width: 0;
+}
+
+#form_pengajuan-biaya #sec4_row input.form-control,
+#form_pengajuan-biaya #sec4_row select.form-select {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: 42px !important;
 }
 
 /* ── Top Metric Limit Cards (Executive Dashboard in Column B) ── */

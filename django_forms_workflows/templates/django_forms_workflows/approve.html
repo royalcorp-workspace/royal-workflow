@@ -234,7 +234,9 @@
       <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
         <div>
           <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+            {% if submission.form_definition.slug != 'pengajuan-biaya' %}
             <h1 class="h4 fw-bold text-dark mb-0">Review Submission #{{ submission.id }}</h1>
+            {% endif %}
             <span class="badge-status-pill badge-status-{{ submission.status }}">
               {{ submission.get_status_display }}
             </span>
@@ -255,7 +257,7 @@
           <div class="text-secondary small d-flex align-items-center gap-2 flex-wrap">
             <span class="fw-semibold text-dark">{{ submission.form_definition.name }}</span>
             <span>&bull;</span>
-            <span>Submitted by <strong>{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Anonymous{% endif %}</strong></span>
+            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Submitted by{% else %}Diajukan oleh{% endif %} <strong>{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Anonymous{% endif %}</strong></span>
             <span>&bull;</span>
             <span><i class="bi bi-calendar3 me-1"></i>{{ submission.created_at|date:"Y-m-d H:i" }}</span>
           </div>
@@ -266,7 +268,7 @@
           {% if allow_reassign %}
             <a href="{% url 'forms_workflows:reassign_task' task.id %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5" style="white-space: nowrap;">
               <i class="bi bi-person-lines-fill"></i>
-              <span>Reassign Task</span>
+              <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Reassign Task{% else %}Alihkan Tugas{% endif %}</span>
             </a>
           {% endif %}
 
@@ -288,7 +290,7 @@
 
           <a href="{% url 'forms_workflows:approval_inbox' %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5" style="white-space: nowrap;">
             <i class="bi bi-arrow-left"></i>
-            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Back{% else %}Back to Inbox{% endif %}</span>
+            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Back{% else %}Kembali{% endif %}</span>
           </a>
 
         </div>
@@ -557,11 +559,13 @@
   <div class="doc-card mb-3" id="submittedFormPayloadCard">
     <div class="doc-card-header d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3">
       <div class="d-flex align-items-center gap-2">
-        <span class="text-uppercase tracking-wider text-muted fw-bold" style="font-size: 11px; letter-spacing: 0.05em;">Rincian Data Pengajuan (Submission Data)</span>
+        <span class="text-uppercase tracking-wider text-muted fw-bold" style="font-size: 11px; letter-spacing: 0.05em;">Rincian Data Pengajuan</span>
         {% if allow_edit_form_data %}
           <span class="badge bg-warning-subtle text-warning-emphasis small border border-warning-subtle" style="font-size: 10px;">Editable</span>
         {% else %}
-          <span class="text-muted small font-monospace" style="font-size: 11px;">(Read-only)</span>
+          {% if submission.form_definition.slug == 'permohonan-kontrak' %}
+        <span class="text-muted small font-monospace" style="font-size: 11px;">(Read-only)</span>
+        {% endif %}
         {% endif %}
       </div>
       {% if submission.form_definition.slug == 'permohonan-kontrak' %}
@@ -590,104 +594,6 @@
       {% endif %}
     </div>
   </div>
-
-  {# ── Previous Stage Notes & Responses (Chronological Audit) ── #}
-  {% if approval_step_sections %}
-    <div class="doc-card mb-3 shadow-sm border">
-      <div class="doc-card-header bg-light py-2.5 px-3 d-flex align-items-center justify-content-between border-bottom">
-        <div class="d-flex align-items-center gap-2">
-          <i class="bi bi-clock-history text-primary fs-5"></i>
-          <span class="doc-card-title fw-bold text-dark mb-0" style="font-size: 15px;">Previous Stage Review Notes</span>
-        </div>
-        <span class="badge bg-secondary-subtle text-secondary border px-2.5 py-1 font-monospace" style="font-size: 11.5px;">
-          <i class="bi bi-check2-all me-1"></i>{{ approval_step_sections|length }} Completed Stages
-        </span>
-      </div>
-      <div class="doc-card-body p-0">
-        <div class="table-responsive">
-          <table class="table table-bordered table-hover table-striped align-middle mb-0" style="font-size: 13px;">
-            <thead class="table-light text-secondary border-bottom" style="font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em;">
-              <tr>
-                <th class="text-center py-2.5 px-2" style="width: 45px;">#</th>
-                <th class="py-2.5 px-3" style="min-width: 170px;">Tahapan Persetujuan</th>
-                <th class="py-2.5 px-3" style="min-width: 180px;">Reviewer / Approver</th>
-                <th class="text-center py-2.5 px-3" style="width: 130px;">Status</th>
-                <th class="py-2.5 px-3" style="width: 160px;">Waktu Respon</th>
-                <th class="py-2.5 px-3" style="min-width: 250px;">Catatan &amp; Respon</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for section in approval_step_sections %}
-              <tr>
-                <td class="text-center text-muted fw-bold">{{ forloop.counter }}</td>
-                <td class="px-3 fw-bold text-dark">
-                  {{ section.display_label|default:section.step_name }}
-                </td>
-                <td class="px-3">
-                  <div class="fw-semibold text-dark">
-                    <i class="bi bi-person-check-fill text-success me-1"></i>{{ section.completed_by|default:"Reviewer" }}
-                  </div>
-                  {% if section.is_surrogate %}
-                    <div class="text-secondary small" style="font-size: 11px;">(on behalf of {{ section.assigned_to }})</div>
-                  {% endif %}
-                </td>
-                <td class="text-center px-3">
-                  {% if section.status == "approved" %}
-                    <span class="badge bg-success text-white px-2 py-1"><i class="bi bi-check-circle me-1"></i>Approved</span>
-                  {% elif section.status == "rejected" %}
-                    <span class="badge bg-danger text-white px-2 py-1"><i class="bi bi-x-circle me-1"></i>Rejected</span>
-                  {% else %}
-                    <span class="badge bg-secondary text-white px-2 py-1">{{ section.status|title }}</span>
-                  {% endif %}
-                </td>
-                <td class="px-3 text-nowrap">
-                  {% if section.completed_at %}
-                    <div class="fw-semibold text-dark">{{ section.completed_at|date:"d M Y, H:i" }} WIB</div>
-                  {% else %}
-                    <span class="text-muted">—</span>
-                  {% endif %}
-                </td>
-                <td class="px-3">
-                  {% if section.comments %}
-                    <div class="p-2 bg-light border rounded small text-dark fst-italic mb-1" style="font-size: 12px; line-height: 1.4;">
-                      <i class="bi bi-chat-left-text text-muted me-1"></i>&#8220;{{ section.comments }}&#8221;
-                    </div>
-                  {% endif %}
-                  {% if section.fields %}
-                    <div class="row g-1 mt-1">
-                      {% for field in section.fields %}
-                        <div class="col-sm-6">
-                          <div class="p-1.5 bg-white border rounded small">
-                            <span class="text-muted d-block" style="font-size: 10.5px;">{{ field.label }}</span>
-                            <div class="fw-semibold text-dark" style="font-size: 11.5px;">
-                              {% if field.value.url %}
-                                <a href="{{ field.value.url }}" target="_blank" class="file-item-pill">
-                                  <i class="bi bi-file-earmark-arrow-down text-primary"></i>
-                                  <span>{{ field.value.filename }}</span>
-                                </a>
-                              {% elif field.value|is_signature %}
-                                <img src="{{ field.value }}" alt="Signature" class="img-fluid border rounded p-1" style="max-height: 50px;">
-                              {% else %}
-                                {{ field.value|default:"—"|linebreaksbr }}
-                              {% endif %}
-                            </div>
-                          </div>
-                        </div>
-                      {% endfor %}
-                    </div>
-                  {% endif %}
-                  {% if not section.comments and not section.fields %}
-                    <span class="text-muted small">—</span>
-                  {% endif %}
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  {% endif %}
 
   {# ── Public Signing Link Panel for Sales Support Monitoring (Hidden for Direksi Stage 4) ── #}
   {% if signing_token and signing_url and task.workflow_stage.order != 4 %}
@@ -766,7 +672,7 @@
                 Dokumen telah ditandatangani pada <strong>{{ signing_token.signed_at|date:"d M Y H:i" }}</strong> oleh <strong>{{ signing_token.signer_name }}</strong> ({{ signing_token.signer_title }}). Silakan periksa pratinjau dokumen di bawah, lalu klik <strong>Approve</strong> untuk meneruskan tiket ke Final Approval.
               </div>
               {% if signing_token.signature_image %}
-                <img src="{{ signing_token.signature_image }}" alt="TTD Toko" style="max-height: 44px; max-width: 120px;" class="bg-white border rounded p-1">
+                <img src="{{ signing_token.signature_image }}" alt="TTD Toko" loading="lazy" decoding="async" style="max-height: 44px; max-width: 120px;" class="bg-white border rounded p-1">
               {% endif %}
             </div>
           </div>
@@ -855,10 +761,12 @@
         <div class="d-flex align-items-center gap-2">
           <i class="bi bi-clipboard-check text-dark"></i>
           <span class="doc-card-title">
-            Reviewer Decision: {{ task.display_label|default:"Current Step" }}
+            {% if submission.form_definition.slug == 'permohonan-kontrak' %}Reviewer Decision: {{ task.display_label|default:"Current Step" }}{% else %}Keputusan Peninjau: {{ task.display_label|default:"Tahap Saat Ini" }}{% endif %}
           </span>
         </div>
+        {% if submission.form_definition.slug == 'permohonan-kontrak' %}
         <span class="badge bg-dark text-white small">Action Required</span>
+        {% endif %}
       </div>
 
       <div class="doc-card-body">
@@ -868,7 +776,7 @@
           {# Step-specific form fields if defined #}
           {% if has_approval_step_fields and approval_step_form %}
             <div class="mb-4">
-              <p class="text-secondary small mb-3">Please fill in the required stage fields below before recording your decision:</p>
+              <p class="text-secondary small mb-3">{% if submission.form_definition.slug == 'permohonan-kontrak' %}Please fill in the required stage fields below before recording your decision:{% else %}Silakan lengkapi kolom berikut sebelum menyimpan keputusan:{% endif %}</p>
               {% crispy approval_step_form %}
             </div>
             <hr class="my-3 border-slate-200">
@@ -878,15 +786,20 @@
           {% if not hide_comment_field %}
             <div class="mb-3">
               <label for="comments" class="form-label fw-semibold text-dark small mb-1">
+                {% if submission.form_definition.slug == 'permohonan-kontrak' %}
                 Reviewer Note / Decision Reason
                 <span class="text-muted fw-normal">(Optional — recorded in submission audit trail)</span>
+                {% else %}
+                Catatan Peninjau / Alasan Keputusan
+                <span class="text-muted fw-normal">(Opsional — tercatat di riwayat audit)</span>
+                {% endif %}
               </label>
               <textarea
                 class="form-control"
                 id="comments"
                 name="comments"
                 rows="3"
-                placeholder="Provide notes or feedback regarding your decision..."></textarea>
+                placeholder="{% if submission.form_definition.slug == 'permohonan-kontrak' %}Provide notes or feedback regarding your decision...{% else %}Berikan catatan atau masukan terkait keputusan Anda...{% endif %}"></textarea>
             </div>
           {% endif %}
 
@@ -968,7 +881,7 @@
               <div class="d-none d-md-block">
                 <a href="{% url 'forms_workflows:approval_inbox' %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1.5">
                   <i class="bi bi-arrow-left"></i>
-                  <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Back{% else %}Back to Inbox{% endif %}</span>
+                  <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Back{% else %}Kembali{% endif %}</span>
                 </a>
               </div>
 
@@ -984,13 +897,24 @@
                   </button>
                 {% endif %}
 
+                {% if submission.form_definition.slug == 'pengajuan-biaya' %}
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-danger btn-decision-final-reject d-inline-flex align-items-center justify-content-center gap-1.5 flex-fill flex-md-grow-0"
+                    style="padding: 0.45rem 1rem; font-weight: 600; font-size: 0.875rem; border-radius: 6px;"
+                    data-bs-toggle="modal"
+                    data-bs-target="#finalRejectModal">
+                    <i class="bi bi-x-circle me-1"></i> Tolak
+                  </button>
+                {% endif %}
+
                 <button
                   type="button"
                   class="btn btn-sm btn-outline-danger btn-decision-reject d-inline-flex align-items-center justify-content-center gap-1.5 flex-fill flex-md-grow-0"
                   style="padding: 0.45rem 1rem; font-weight: 500; font-size: 0.875rem; border-radius: 6px;"
                   data-bs-toggle="modal"
                   data-bs-target="#rejectModal">
-                  <i class="bi bi-arrow-counterclockwise me-1"></i> {% if submission.form_definition.slug == 'permohonan-kontrak' %}Reject{% else %}Tolak / Minta Revisi{% endif %}
+                  <i class="bi bi-arrow-counterclockwise me-1"></i> {% if submission.form_definition.slug == 'permohonan-kontrak' %}Reject{% else %}Kembalikan Revisi{% endif %}
                 </button>
 
                 {% if task.workflow_stage and task.workflow_stage.order == 4 and submission.form_definition.slug == 'permohonan-kontrak' %}
@@ -1010,7 +934,7 @@
                     style="padding: 0.45rem 1.25rem; font-weight: 600; font-size: 0.875rem; border-radius: 6px;"
                     data-bs-toggle="modal"
                     data-bs-target="#approveConfirmModal">
-                    <i class="bi bi-check2-circle me-1"></i> {% if submission.form_definition.slug == 'permohonan-kontrak' %}Approve{% else %}Setujui ({{ task.workflow_stage.name|default:"Approve" }}){% endif %}
+                    <i class="bi bi-check2-circle me-1"></i> {% if submission.form_definition.slug == 'permohonan-kontrak' %}Approve{% else %}Submit{% endif %}
                   </button>
                 {% endif %}
               </div>
@@ -1021,6 +945,104 @@
         </form>
       </div>
     </div>
+
+  {# ── Catatan Review Tahap Sebelumnya (Dipindahkan ke Bawah Panel Keputusan) ── #}
+  {% if approval_step_sections %}
+    <div class="doc-card mb-3 shadow-sm border">
+      <div class="doc-card-header bg-light py-2.5 px-3 d-flex align-items-center justify-content-between border-bottom">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-clock-history text-primary fs-5"></i>
+          <span class="doc-card-title fw-bold text-dark mb-0" style="font-size: 15px;">{% if submission.form_definition.slug == 'permohonan-kontrak' %}Previous Stage Review Notes{% else %}Catatan Review Tahap Sebelumnya{% endif %}</span>
+        </div>
+        <span class="badge bg-secondary-subtle text-secondary border px-2.5 py-1 font-monospace" style="font-size: 11.5px;">
+          <i class="bi bi-check2-all me-1"></i>{{ approval_step_sections|length }} {% if submission.form_definition.slug == 'permohonan-kontrak' %}Completed Stages{% else %}Tahap Selesai{% endif %}
+        </span>
+      </div>
+      <div class="doc-card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-bordered table-hover table-striped align-middle mb-0" style="font-size: 13px;">
+            <thead class="table-light text-secondary border-bottom" style="font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em;">
+              <tr>
+                <th class="text-center py-2.5 px-2" style="width: 45px;">#</th>
+                <th class="py-2.5 px-3" style="min-width: 170px;">Tahapan Persetujuan</th>
+                <th class="py-2.5 px-3" style="min-width: 180px;">Reviewer / Approver</th>
+                <th class="text-center py-2.5 px-3" style="width: 130px;">Status</th>
+                <th class="py-2.5 px-3" style="width: 160px;">Waktu Respon</th>
+                <th class="py-2.5 px-3" style="min-width: 250px;">Catatan &amp; Respon</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for section in approval_step_sections %}
+              <tr>
+                <td class="text-center text-muted fw-bold">{{ forloop.counter }}</td>
+                <td class="px-3 fw-bold text-dark">
+                  {{ section.display_label|default:section.step_name }}
+                </td>
+                <td class="px-3">
+                  <div class="fw-semibold text-dark">
+                    <i class="bi bi-person-check-fill text-success me-1"></i>{{ section.completed_by|default:"Reviewer" }}
+                  </div>
+                  {% if section.is_surrogate %}
+                    <div class="text-secondary small" style="font-size: 11px;">(on behalf of {{ section.assigned_to }})</div>
+                  {% endif %}
+                </td>
+                <td class="text-center px-3">
+                  {% if section.status == "approved" %}
+                    <span class="badge bg-success text-white px-2 py-1"><i class="bi bi-check-circle me-1"></i>Approved</span>
+                  {% elif section.status == "rejected" %}
+                    <span class="badge bg-danger text-white px-2 py-1"><i class="bi bi-x-circle me-1"></i>Rejected</span>
+                  {% else %}
+                    <span class="badge bg-secondary text-white px-2 py-1">{{ section.status|title }}</span>
+                  {% endif %}
+                </td>
+                <td class="px-3 text-nowrap">
+                  {% if section.completed_at %}
+                    <div class="fw-semibold text-dark">{{ section.completed_at|date:"d M Y, H:i" }} WIB</div>
+                  {% else %}
+                    <span class="text-muted">—</span>
+                  {% endif %}
+                </td>
+                <td class="px-3">
+                  {% if section.comments %}
+                    <div class="p-2 bg-light border rounded small text-dark fst-italic mb-1" style="font-size: 12px; line-height: 1.4;">
+                      <i class="bi bi-chat-left-text text-muted me-1"></i>&#8220;{{ section.comments }}&#8221;
+                    </div>
+                  {% endif %}
+                  {% if section.fields %}
+                    <div class="row g-1 mt-1">
+                      {% for field in section.fields %}
+                        <div class="col-sm-6">
+                          <div class="p-1.5 bg-white border rounded small">
+                            <span class="text-muted d-block" style="font-size: 10.5px;">{{ field.label }}</span>
+                            <div class="fw-semibold text-dark" style="font-size: 11.5px;">
+                              {% if field.value.url %}
+                                <a href="{{ field.value.url }}" target="_blank" class="file-item-pill">
+                                  <i class="bi bi-file-earmark-arrow-down text-primary"></i>
+                                  <span>{{ field.value.filename }}</span>
+                                </a>
+                              {% elif field.value|is_signature %}
+                                <img src="{{ field.value }}" alt="Signature" loading="lazy" decoding="async" class="img-fluid border rounded p-1" style="max-height: 50px;">
+                              {% else %}
+                                {{ field.value|default:"—"|linebreaksbr }}
+                              {% endif %}
+                            </div>
+                          </div>
+                        </div>
+                      {% endfor %}
+                    </div>
+                  {% endif %}
+                  {% if not section.comments and not section.fields %}
+                    <span class="text-muted small">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  {% endif %}
 
     {# ── Modal Tanda Tangan Direktur (Stage 4 Final SPK) ── #}
     {% if task.workflow_stage and task.workflow_stage.order == 4 and submission.form_definition.slug == 'permohonan-kontrak' %}
@@ -1069,7 +1091,7 @@
             </div>
 
             <div class="modal-footer bg-light border-top d-flex justify-content-between py-2.5">
-              <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-dismiss="modal">Cancel</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-dismiss="modal">Batal</button>
               <button type="button" id="btnConfirmDirekturSig" class="btn btn-sm btn-success fw-semibold px-3 d-inline-flex align-items-center gap-1.5 shadow-sm">
                 <i class="bi bi-check2-circle"></i>
                 <span>Approve</span>
@@ -1169,6 +1191,28 @@
               </div>
             </div>
 
+            {% if submission.form_definition.slug == 'pengajuan-biaya' and task.workflow_stage and task.workflow_stage.order == 2 %}
+            <div class="mt-3 p-3 rounded-2 border bg-light" id="picApproveModeSelector">
+              <div class="fw-bold text-dark small mb-2">
+                <i class="bi bi-signpost-split text-primary me-1"></i>Pilih Alur Setelah Persetujuan PIC Pusat:
+              </div>
+              <div class="form-check mb-2">
+                <input class="form-check-input" type="radio" name="pic_approve_mode" id="picModeNormalGm" value="approve" checked>
+                <label class="form-check-label small" for="picModeNormalGm">
+                  <strong class="text-dark">Lanjut ke Review GM Pusat</strong>
+                  <div class="text-muted" style="font-size: 11.5px;">Pengajuan diteruskan ke tahap persetujuan GM Pusat di sistem.</div>
+                </label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="pic_approve_mode" id="picModeManualGm" value="approve_skip_gm">
+                <label class="form-check-label small" for="picModeManualGm">
+                  <strong class="text-success">GM Telah Melakukan TTD Manual di Lapangan</strong>
+                  <div class="text-muted" style="font-size: 11.5px;">Persetujuan GM Pusat dilewati karena sudah ditandatangani secara manual (tetap tercatat di riwayat persetujuan), lalu pengajuan langsung diteruskan ke Finance.</div>
+                </label>
+              </div>
+            </div>
+            {% endif %}
+
             <!-- Pratinjau Catatan Reviewer (Jika Ada) -->
             <div id="approveModalNoteSection" class="rounded-2 small d-none" style="background: #eff6ff; border-left: 3px solid #3b82f6; color: #1e40af; padding: 10px 14px; margin-top: 14px;">
               <div class="fw-semibold mb-1 d-flex align-items-center gap-1.5" style="font-size: 11.5px; color: #1d4ed8;">
@@ -1186,7 +1230,7 @@
             </button>
             <button type="button" class="btn text-white d-inline-flex align-items-center gap-1.5" id="btnConfirmApproveSubmit" style="background-color: #059669; border-color: #059669; font-weight: 600; padding: 7px 20px; border-radius: 6px; font-size: 13.5px; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); transition: all 0.15s ease;">
               <i class="bi bi-check-lg" style="font-size: 1rem;"></i>
-              <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Approve{% else %}Ya, Setujui{% endif %}</span>
+              <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Approve{% else %}Submit{% endif %}</span>
             </button>
           </div>
 
@@ -1250,6 +1294,65 @@
         </div>
       </div>
     </div>
+
+    {# ── Modal Penolakan Final (Pengajuan Biaya) ── #}
+    {% if submission.form_definition.slug == 'pengajuan-biaya' %}
+    <div class="modal fade" id="finalRejectModal" tabindex="-1" aria-labelledby="finalRejectModalLabel" aria-hidden="true" data-bs-backdrop="static">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-danger shadow-lg">
+          <form method="post" id="formFinalRejectModal" data-loading-message="Memproses penolakan pengajuan…">
+            {% csrf_token %}
+            <input type="hidden" name="decision" value="reject">
+            <input type="hidden" name="final_reject" value="1">
+
+            <div class="modal-header bg-danger text-white py-3">
+              <h5 class="modal-title h6 fw-bold mb-0 d-flex align-items-center gap-2" id="finalRejectModalLabel">
+                <i class="bi bi-x-octagon-fill fs-5"></i>
+                <span>Konfirmasi Penolakan Pengajuan</span>
+              </h5>
+              <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+
+            <div class="modal-body p-3 p-md-4">
+              <div class="alert alert-danger py-2.5 px-3 small d-flex align-items-start gap-2 mb-3 rounded-2">
+                <i class="bi bi-exclamation-octagon-fill mt-0.5 flex-shrink-0 text-danger fs-6"></i>
+                <div style="font-size: 13px; line-height: 1.45;">
+                  <strong>Perhatian:</strong> Penolakan bersifat <strong>final</strong>. Status pengajuan akan berubah menjadi <strong>Ditolak</strong>, proses approval dihentikan, dan tidak dapat dilanjutkan kembali pada alur ini. Gunakan <em>Kembalikan Revisi</em> jika pengajuan masih dapat diperbaiki.
+                </div>
+              </div>
+
+              <div class="mb-2">
+                <label for="finalRejectReasonTextarea" class="form-label fw-bold text-dark small mb-1">
+                  Alasan Penolakan <span class="text-danger">*</span>
+                </label>
+                <textarea
+                  class="form-control"
+                  id="finalRejectReasonTextarea"
+                  name="comments"
+                  rows="4"
+                  placeholder="Tuliskan alasan penolakan secara jelas (minimal 10 karakter)..."
+                  required
+                  minlength="10"
+                  style="font-size: 0.925rem; line-height: 1.4;"></textarea>
+                <div class="d-flex justify-content-between align-items-center mt-1.5">
+                  <span id="finalRejectCharCounter" class="text-muted small" style="font-size: 11.5px;">Minimal 10 karakter</span>
+                  <div class="text-danger small d-none" id="finalRejectErrorMsg" style="font-size: 11.5px;">Alasan penolakan wajib diisi minimal 10 karakter.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="modal-footer bg-light border-top py-2.5 px-3 d-flex justify-content-between">
+              <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-dismiss="modal">Batal</button>
+              <button type="submit" id="btnConfirmFinalReject" class="btn btn-sm btn-danger px-3.5 fw-semibold d-inline-flex align-items-center gap-1.5" disabled>
+                <i class="bi bi-x-circle"></i>
+                <span>Ya, Tolak Pengajuan</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endif %}
 
     {# ── Modal Delegasikan ke Staf (Sub-Review HRMS) ── #}
     <div class="modal fade" id="delegateModal" tabindex="-1" aria-labelledby="delegateModalLabel" aria-hidden="true" data-bs-backdrop="static">
@@ -1828,7 +1931,6 @@
     });
 
     confirmBtn.addEventListener('click', function () {
-      // Pastikan hidden input decision bernilai 'approve'
       let decInput = approvalForm.querySelector('input[name="decision"][type="hidden"]');
       if (!decInput) {
         decInput = document.createElement('input');
@@ -1836,7 +1938,8 @@
         decInput.name = 'decision';
         approvalForm.appendChild(decInput);
       }
-      decInput.value = 'approve';
+      const selectedMode = modalEl.querySelector('input[name="pic_approve_mode"]:checked');
+      decInput.value = selectedMode ? selectedMode.value : 'approve';
 
       // Anti double-click & loading state
       confirmBtn.disabled = true;
@@ -1848,6 +1951,43 @@
 
       // Submit form
       approvalForm.submit();
+    });
+  })();
+
+  // ── Handler Modal Penolakan Final (Pengajuan Biaya) ──
+  (function () {
+    const finalModal = document.getElementById('finalRejectModal');
+    const finalForm = document.getElementById('formFinalRejectModal');
+    const finalTextarea = document.getElementById('finalRejectReasonTextarea');
+    const finalBtn = document.getElementById('btnConfirmFinalReject');
+    const finalCounter = document.getElementById('finalRejectCharCounter');
+    const finalError = document.getElementById('finalRejectErrorMsg');
+    if (!finalModal || !finalForm || !finalTextarea || !finalBtn) return;
+
+    function validateFinalReject() {
+      const len = (finalTextarea.value || '').trim().length;
+      const valid = len >= 10;
+      finalBtn.disabled = !valid;
+      if (finalCounter) {
+        finalCounter.textContent = len > 0 ? len + ' / min. 10 karakter' : 'Minimal 10 karakter';
+      }
+      if (finalError) {
+        finalError.classList.toggle('d-none', len === 0 || valid);
+      }
+      return valid;
+    }
+
+    finalTextarea.addEventListener('input', validateFinalReject);
+    finalModal.addEventListener('shown.bs.modal', function () {
+      validateFinalReject();
+      finalTextarea.focus();
+    });
+    finalForm.addEventListener('submit', function (e) {
+      if (!validateFinalReject()) {
+        e.preventDefault();
+        if (finalError) finalError.classList.remove('d-none');
+        finalTextarea.focus();
+      }
     });
   })();
 

@@ -549,7 +549,8 @@
 <div class="hub-container">
 
   {# ── Header Halaman (Directly on canvas, no floating white box) ── #}
-  <div class="hub-page-header d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
+  <div class="hub-page-header d-flex flex-column flex-md-row align-items-start align-items-md-center {% if form_def.slug == 'pengajuan-biaya' %}justify-content-end{% else %}justify-content-between{% endif %} gap-3">
+    {% if form_def.slug != 'pengajuan-biaya' %}
     <div>
       <div class="hub-category-meta">
         {% if form_def.slug == 'pengajuan-biaya' %}
@@ -570,7 +571,9 @@
         <span>{% if form_def.category %}{{ form_def.category.name }}{% else %}Sales &amp; Marketing{% endif %}</span>
         {% endif %}
       </div>
+      {% if form_def.slug != 'pengajuan-biaya' %}
       <h1 class="hub-page-title">{{ form_def.name }}</h1>
+      {% endif %}
       <p class="hub-page-subtitle">
         {% if form_def.slug == 'pengajuan-biaya' %}
         Kelola dan pantau riwayat serta status pengajuan biaya dan anggaran operasional cabang.
@@ -581,6 +584,7 @@
         {% endif %}
       </p>
     </div>
+    {% endif %}
     {% if can_submit %}
     <div class="align-self-stretch align-self-md-auto">
       <a href="{{ submit_url }}" class="btn-create-submission w-100 justify-content-center" id="btnCreateNewSubmission">
@@ -691,6 +695,9 @@
                   <span class="badge-status-dot"></span>
                   <span>{{ r.status_label }}</span>
                 </span>
+                {% if r.status_subtext %}
+                <div class="text-muted small mt-1" style="font-size: 11px; line-height: 1.3;">{{ r.status_subtext }}</div>
+                {% endif %}
               </td>
               <td style="text-align: right;">
                 <div class="d-inline-flex align-items-center justify-content-end gap-1">

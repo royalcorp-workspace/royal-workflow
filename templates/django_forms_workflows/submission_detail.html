@@ -359,8 +359,6 @@
             </div>
           {% else %}
             <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-              <h1 class="h4 fw-bold text-dark mb-0">{{ submission.form_definition.name }}</h1>
-              <span class="font-monospace fw-semibold text-secondary small">#{{ submission.id }}</span>
               {% if submission.status == 'draft' %}
                   <span class="badge-status-pill badge-status-draft">Draft</span>
               {% elif submission.status == 'submitted' %}
@@ -643,7 +641,6 @@
           <div>
             <h5 class="fw-bold text-dark mb-1 d-flex align-items-center gap-2 flex-wrap">
               <span>Pengajuan Memerlukan Revisi</span>
-              <span class="badge bg-warning text-dark font-monospace" style="font-size: 11px;">needs_revision</span>
             </h5>
             <p class="text-secondary small mb-2">
               Peninjau meminta Anda untuk memperbaiki data pada pengajuan ini sebelum dapat diproses kembali ke Tahap 1 (ASM).
@@ -941,6 +938,29 @@
   {% endif %}
 
   {# ── Submitted Form Data (Key-Value Grid via Partial) ── #}
+  {% if submission.form_definition.slug == 'pengajuan-biaya' and submission.status == 'rejected' %}
+    <div class="alert alert-danger border-danger shadow-sm p-3 mb-3 rounded-3" role="alert">
+      <div class="d-flex align-items-start gap-2.5">
+        <i class="bi bi-x-octagon-fill fs-4 text-danger flex-shrink-0 mt-0.5"></i>
+        <div class="w-100">
+          <div class="fw-bold text-danger-emphasis mb-1">Pengajuan Biaya Ditolak (Final)</div>
+          <div class="small text-dark mb-1">
+            {% if form_data.rejected_info %}
+              Ditolak oleh <strong>{{ form_data.rejected_info.rejected_by }}</strong> pada tahap <strong>{{ form_data.rejected_info.rejected_stage }}</strong> ({{ form_data.rejected_info.rejected_at }}).
+            {% else %}
+              Pengajuan ini telah ditolak dan tidak dapat dilanjutkan kembali pada alur persetujuan ini.
+            {% endif %}
+          </div>
+          {% if form_data.rejected_info.rejection_reason %}
+            <div class="p-2 bg-white border border-danger-subtle rounded small text-dark mt-1.5">
+              <strong>Alasan Penolakan:</strong> {{ form_data.rejected_info.rejection_reason }}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
   {% if submission.form_definition.slug == 'release-credit-limit' %}
     <div class="mb-3" id="submittedFormDataCard">
       {% include 'django_forms_workflows/partials/_release_credit_limit_review.html' %}
@@ -949,7 +969,7 @@
     <div class="doc-card mb-3" id="submittedFormDataCard">
       <div class="doc-card-header d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3">
         <div class="d-flex align-items-center gap-2">
-          <span class="text-uppercase tracking-wider text-muted fw-bold" style="font-size: 11px; letter-spacing: 0.05em;">Rincian Data Pengajuan (Submission Data)</span>
+          <span class="text-uppercase tracking-wider text-muted fw-bold" style="font-size: 11px; letter-spacing: 0.05em;">Rincian Data Pengajuan</span>
         </div>
         {% if submission.form_definition.slug == 'permohonan-kontrak' %}
         <div class="d-flex align-items-center gap-1">
@@ -968,23 +988,6 @@
         {% endif %}
       </div>
       <div class="doc-card-body p-3">
-        {% if submission.form_definition.slug == 'pengajuan-biaya' and submission.current_stage_order == 5 and submission.submitter == user or submission.form_definition.slug == 'pengajuan-biaya' and submission.current_stage_order == 5 and user.is_superuser %}
-          <div class="alert alert-warning border-warning-subtle d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 p-3 mb-3 shadow-xs rounded-3" style="background-color: #fffbeb;">
-            <div class="d-flex align-items-start gap-2.5">
-              <div class="text-warning-emphasis fs-4"><i class="bi bi-exclamation-circle-fill"></i></div>
-              <div>
-                <h6 class="fw-bold text-dark mb-1">Tahap 5: Input Nomor Dokumen PWVM (JDE) &amp; Laporan Realisasi</h6>
-                <p class="text-secondary small mb-0">Dana pengajuan telah dicairkan oleh Finance. Silakan masukkan <strong>Nomor Dokumen PWVM</strong> yang Anda peroleh dari sistem JDE serta nota realisasi sebelum melanjutkan ke verifikasi akhir Finance Pusat.</p>
-              </div>
-            </div>
-            <div>
-              <button type="button" class="btn btn-primary btn-sm fw-semibold px-3 py-2 text-nowrap d-inline-flex align-items-center gap-1.5 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalInputRealisasiBiaya">
-                <i class="bi bi-receipt"></i>
-                <span>Input Realisasi &amp; No. PWVM</span>
-              </button>
-            </div>
-          </div>
-        {% endif %}
         {% include 'django_forms_workflows/partials/_form_data_grid.html' %}
       </div>
     </div>
@@ -1316,20 +1319,14 @@
     </div>
 
     <div class="d-flex align-items-center gap-2 flex-wrap">
-      {% if submission.form_definition.slug == 'pengajuan-biaya' and submission.current_stage_order == 5 and submission.submitter == user or submission.form_definition.slug == 'pengajuan-biaya' and submission.current_stage_order == 5 and user.is_superuser %}
-        <button type="button" class="btn btn-sm btn-primary fw-semibold d-inline-flex align-items-center gap-1.5 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalInputRealisasiBiaya">
-          <i class="bi bi-receipt"></i>
-          <span>Input Realisasi &amp; No. PWVM</span>
-        </button>
-      {% endif %}
       {% if submission.status == 'draft' and submission.submitter == user %}
         <a href="{% url 'forms_workflows:form_submit' submission.form_definition.slug %}?draft_id={{ submission.id }}" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1">
           <i class="bi bi-pencil"></i>
-          <span>Continue Editing</span>
+          <span>{% if submission.form_definition.slug == 'pengajuan-biaya' %}Lanjutkan Edit{% else %}Continue Editing{% endif %}</span>
         </a>
         <a href="{% url 'forms_workflows:discard_draft' submission.id %}" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
           <i class="bi bi-trash3"></i>
-          <span>Discard Draft</span>
+          <span>{% if submission.form_definition.slug == 'pengajuan-biaya' %}Hapus Draft{% else %}Discard Draft{% endif %}</span>
         </a>
       {% endif %}
 
@@ -1337,7 +1334,7 @@
         {% if submission.form_definition.allow_withdrawal and submission.submitter == user %}
           <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#withdrawModal">
             <i class="bi bi-x-circle"></i>
-            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Withdraw{% else %}Withdraw Submission{% endif %}</span>
+            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Withdraw{% elif submission.form_definition.slug == 'pengajuan-biaya' %}Batalkan Pengajuan{% else %}Withdraw Submission{% endif %}</span>
           </button>
         {% endif %}
       {% endif %}
@@ -1349,7 +1346,7 @@
         </a>
       {% endif %}
 
-      {% if submission.status == 'rejected' or submission.status == 'withdrawn' %}
+      {% if submission.status == 'rejected' and submission.form_definition.slug != 'pengajuan-biaya' or submission.status == 'withdrawn' %}
         {% if submission.form_definition.allow_resubmit and submission.submitter == user %}
           <a href="{% url 'forms_workflows:resubmit_submission' submission.id %}" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1">
             <i class="bi bi-arrow-repeat"></i>
@@ -1408,61 +1405,6 @@
     </div>
   {% endif %}
 
-  {# ── Modal Input Realisasi & Nomor PWVM (Pengajuan Biaya Stage 5) ── #}
-  {% if submission.form_definition.slug == 'pengajuan-biaya' and submission.current_stage_order == 5 and submission.submitter == user or submission.form_definition.slug == 'pengajuan-biaya' and submission.current_stage_order == 5 and user.is_superuser %}
-    <div class="modal fade" id="modalInputRealisasiBiaya" tabindex="-1" aria-labelledby="modalInputRealisasiBiayaLabel" aria-hidden="true" data-bs-backdrop="static">
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-          <div class="modal-header bg-primary text-white py-3">
-            <h5 class="modal-title h6 fw-bold mb-0 d-flex align-items-center gap-2" id="modalInputRealisasiBiayaLabel">
-              <i class="bi bi-receipt"></i>
-              <span>Input Laporan Realisasi &amp; No. Dokumen PWVM (JDE)</span>
-            </h5>
-            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <form method="post" action="{% url 'forms_workflows:submit_realisasi_biaya' submission.id %}" enctype="multipart/form-data">
-            {% csrf_token %}
-            <div class="modal-body p-3 p-md-4">
-              <div class="alert alert-info border-info-subtle bg-info-subtle text-dark p-2.5 small mb-3 rounded-2">
-                <i class="bi bi-info-circle-fill text-primary me-1"></i>
-                Setelah dana dicairkan oleh Finance, masukkan <strong>Nomor Dokumen PWVM</strong> yang Anda dapatkan dari transaksi JDE beserta bukti nota pengeluaran riil.
-              </div>
-              <div class="mb-3">
-                <label for="id_nomor_ppvm" class="form-label text-dark fw-bold small">
-                  Nomor Dokumen PWVM (JDE) <span class="text-danger">*</span>
-                </label>
-                <input type="text" name="nomor_ppvm" id="id_nomor_ppvm" class="form-control font-monospace fw-semibold" placeholder="Contoh: PWVM-2026-00123" value="{{ form_data.nomor_ppvm|default:'' }}" required>
-                <div class="form-text text-muted small" style="font-size: 11px;">Nomor Payment Without Voucher Match dari JDE. Wajib diisi sebelum submit realisasi.</div>
-              </div>
-              <div class="mb-3">
-                <label for="id_realisasi_nominal" class="form-label text-dark fw-bold small">
-                  Total Realisasi Biaya (Rp)
-                </label>
-                <input type="number" name="realisasi_nominal" id="id_realisasi_nominal" class="form-control font-monospace" placeholder="Nominal riil" value="{{ form_data.realisasi_nominal|default:form_data.total_nominal|default:'' }}">
-                <div class="form-text text-muted small" style="font-size: 11px;">Total biaya riil yang dikeluarkan sesuai bukti/nota fisik.</div>
-              </div>
-              <div class="mb-3">
-                <label for="id_catatan_realisasi" class="form-label text-dark fw-bold small">Catatan Realisasi (Opsional)</label>
-                <textarea name="catatan_realisasi" id="id_catatan_realisasi" rows="2" class="form-control small" placeholder="Penjelasan rincian penggunaan riil dan deviasi/selisih budget jika ada...">{{ form_data.catatan_realisasi|default:'' }}</textarea>
-              </div>
-              <div class="mb-2">
-                <label for="id_lampiran_realisasi" class="form-label text-dark fw-bold small">Bukti Nota / Dokumen Closing (Opsional)</label>
-                <input type="file" name="lampiran_realisasi" id="id_lampiran_realisasi" class="form-control form-control-sm">
-                <div class="form-text text-muted small" style="font-size: 11px;">Unggah foto struk, nota riil, atau bukti transaksi JDE (PDF/JPG/PNG).</div>
-              </div>
-            </div>
-            <div class="modal-footer bg-light border-top py-2.5 px-3 d-flex justify-content-between">
-              <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-dismiss="modal">Batal</button>
-              <button type="submit" class="btn btn-sm btn-primary fw-semibold px-4 d-inline-flex align-items-center gap-1.5 shadow-sm">
-                <i class="bi bi-send-check"></i>
-                <span>Submit Laporan Realisasi</span>
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-  {% endif %}
   {% if can_push_notification %}
     <div class="modal fade" id="pushNotificationModal" tabindex="-1" aria-labelledby="pushNotificationModalLabel" aria-hidden="true">
       <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">

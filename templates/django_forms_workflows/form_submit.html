@@ -18,7 +18,16 @@
 <link rel="stylesheet" href="{% static 'django_forms_workflows/css/kontrak-form.css' %}?v=20261123_footer_fix">
 {% endif %}
 {% if form_def.slug == 'pengajuan-biaya' or form_def.slug == 'release-credit-limit' %}
-<link rel="stylesheet" href="{% static 'django_forms_workflows/css/pengajuan-biaya-form.css' %}?v=20261202_v4">
+<link rel="stylesheet" href="{% static 'django_forms_workflows/css/pengajuan-biaya-form.css' %}?v=20261208_v14">
+{% endif %}
+{% if form_def.slug == 'pengajuan-biaya' %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css">
+<style>
+  .select2-container--bootstrap-5 { width: 100% !important; }
+  .select2-container--bootstrap-5 .select2-selection--single { min-height: 38px; display: flex; align-items: center; }
+  #tbody_item_pengajuan .select2-container--bootstrap-5 .select2-selection--single { min-height: 31px; padding-top: 0.25rem; padding-bottom: 0.25rem; font-size: 0.875rem; }
+</style>
 {% endif %}
 <style>
     /* ── Enterprise Document UI Styling ── */
@@ -277,19 +286,33 @@
             <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center pb-3 {% if form_def.slug == 'release-credit-limit' %}mb-3{% else %}mb-4{% endif %} border-bottom gap-2">
                 <div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
+                        {% if form_def.slug != 'pengajuan-biaya' %}
                         <h1 class="form-doc-title mb-0">{% if form_def.slug == 'release-credit-limit' %}Form Pengajuan Release Credit Limit{% else %}{{ form_def.name }}{% endif %}</h1>
+                        {% endif %}
                         {% if is_revision %}
                             <span class="badge bg-warning text-dark border border-warning fw-semibold px-2 py-1"><i class="bi bi-pencil-square me-1"></i>Mode Revisi SPK #{{ revision_id }}</span>
                         {% elif is_draft %}
                             <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Draft</span>
                         {% endif %}
                     </div>
-                    <p class="form-doc-subtitle mt-1">{% if is_revision %}{% if form_def.slug == 'permohonan-kontrak' %}Revise the requested fields, then click Submit.{% else %}Perbaiki kolom formulir yang diminta, lalu klik Kirim Ulang Revisi.{% endif %}{% elif form_def.slug == 'release-credit-limit' %}Lengkapi informasi pengajuan sebelum mengirim ke Accounting Cabang.{% else %}Complete all required fields below before submitting for approval.{% endif %}</p>
+                    <p class="form-doc-subtitle mt-1">{% if is_revision %}{% if form_def.slug == 'permohonan-kontrak' %}Revise the requested fields, then click Submit.{% else %}Perbaiki kolom formulir yang diminta, lalu klik Kirim Ulang Revisi.{% endif %}{% elif form_def.slug == 'release-credit-limit' %}Lengkapi informasi pengajuan sebelum mengirim ke Accounting Cabang.{% elif form_def.slug == 'pengajuan-biaya' %}Lengkapi seluruh kolom wajib di bawah ini sebelum mengirim pengajuan.{% else %}Complete all required fields below before submitting for approval.{% endif %}</p>
                 </div>
-                <div id="autoSaveSlot">
+                <div id="autoSaveSlot" class="d-flex align-items-center gap-2">
+                    {% if form_def.instructions and form_def.slug == 'pengajuan-biaya' %}
+                    <button type="button"
+                            id="btnToggleBiayaInstructions"
+                            class="btn btn-sm btn-outline-info rounded-circle d-inline-flex align-items-center justify-content-center"
+                            style="width: 30px; height: 30px; padding: 0;"
+                            title="Petunjuk Pengisian Formulir"
+                            aria-expanded="false"
+                            aria-controls="biayaInstructionsBox"
+                            onclick="(function(btn){var box=document.getElementById('biayaInstructionsBox');if(!box)return;var hidden=box.classList.toggle('d-none');btn.setAttribute('aria-expanded', String(!hidden));})(this)">
+                        <i class="bi bi-info-circle-fill"></i>
+                    </button>
+                    {% endif %}
                     {% if form_def.enable_auto_save and user.is_authenticated and not is_revision %}
                     <div id="autoSaveIndicator" class="auto-save-indicator">
-                        <span id="autoSaveStatus"><i class="bi bi-cloud-check text-success me-1"></i> Auto-save enabled</span>
+                        <span id="autoSaveStatus"><i class="bi bi-cloud-check text-success me-1"></i> {% if form_def.slug == 'permohonan-kontrak' %}Auto-save enabled{% else %}Simpan otomatis aktif{% endif %}</span>
                     </div>
                     {% endif %}
                 </div>
@@ -324,12 +347,21 @@
 
             {# ── Instructions Banner ── #}
             {% if form_def.instructions %}
+                {% if form_def.slug == 'pengajuan-biaya' %}
+                <div id="biayaInstructionsBox" class="alert alert-info border-info-subtle mb-3 d-none">
+                    <div class="d-flex align-items-start gap-2">
+                        <i class="bi bi-info-circle-fill text-info mt-1"></i>
+                        <div class="small">{{ form_def.instructions|safe }}</div>
+                    </div>
+                </div>
+                {% else %}
                 <div class="alert alert-info border-info-subtle mb-4">
                     <div class="d-flex align-items-start gap-2">
                         <i class="bi bi-info-circle-fill text-info mt-1"></i>
                         <div>{{ form_def.instructions|safe }}</div>
                     </div>
                 </div>
+                {% endif %}
             {% endif %}
 
             {# ── Validation Error Banner ── #}
@@ -395,7 +427,7 @@
                             {% if form_def.slug == 'permohonan-kontrak' or form_def.slug == 'release-credit-limit' %}
                                 <i class="bi bi-arrow-left me-1"></i> Back
                             {% else %}
-                                <i class="bi bi-arrow-left me-1"></i> <span class="d-none d-xl-inline">Kembali ke Riwayat Pengajuan</span><span class="d-none d-md-inline d-xl-none">Riwayat Pengajuan</span><span class="d-inline d-md-none">Riwayat</span>
+                                <i class="bi bi-arrow-left me-1"></i> Kembali
                             {% endif %}
                         </a>
                         {% if form_def.enable_multi_step %}
@@ -411,7 +443,7 @@
                     <div class="footer-right-actions d-flex gap-2 align-items-center {% if form_def.slug == 'release-credit-limit' %}flex-wrap{% else %}flex-nowrap{% endif %}">
                         {% if not is_anonymous and is_draft and draft_id %}
                         <a href="{% url 'forms_workflows:discard_draft' draft_id %}" class="btn btn-outline-danger btn-discard-draft" id="btnDiscardDraft">
-                            <i class="bi bi-trash3 me-1"></i> Discard Draft
+                            <i class="bi bi-trash3 me-1"></i> {% if form_def.slug == 'pengajuan-biaya' %}Hapus Draft{% else %}Discard Draft{% endif %}
                         </a>
                         {% endif %}
                         {% if form_def.allow_save_draft and user.is_authenticated and not is_revision %}
@@ -536,7 +568,7 @@
                     indicator = document.createElement('div');
                     indicator.id = 'autoSaveIndicator';
                     indicator.className = 'auto-save-indicator';
-                    indicator.innerHTML = '<span id="autoSaveStatus"><i class="bi bi-cloud-check text-success me-1"></i> Auto-save enabled</span>';
+                    indicator.innerHTML = '<span id="autoSaveStatus"><i class="bi bi-cloud-check text-success me-1"></i> {% if form_def.slug == "permohonan-kontrak" %}Auto-save enabled{% else %}Simpan otomatis aktif{% endif %}</span>';
                     if (slot) {
                         slot.appendChild(indicator);
                     } else {
@@ -818,7 +850,9 @@
     })();
 </script>
 {% if form_def.slug == 'pengajuan-biaya' %}
-<script src="{% static 'django_forms_workflows/js/pengajuan-biaya-widget.js' %}?v=20261202_v4"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="{% static 'django_forms_workflows/js/pengajuan-biaya-widget.js' %}?v=20261208_v14"></script>
 {% elif form_def.slug == 'release-credit-limit' %}
 <script src="{% static 'django_forms_workflows/js/release-credit-limit-widget.js' %}?v=20261207_rcl_v20"></script>
 {% endif %}

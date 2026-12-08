@@ -26,6 +26,12 @@ urlpatterns = [
         signing_views.public_spk_reject_view,
         name="public_spk_reject",
     ),
+    # Pengajuan Biaya dynamic configuration & budget endpoint
+    path(
+        "pengajuan-biaya/config/",
+        views.pengajuan_biaya_config,
+        name="pengajuan_biaya_config",
+    ),
     # Release Credit Limit dynamic workflow & review endpoints
     path(
         "release-credit-limit/evaluate-matrix/",

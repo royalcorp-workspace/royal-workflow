@@ -474,6 +474,137 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
     return form_data
 
 
+def _get_pengajuan_biaya_master_config(cabang=None, exclude_submission_id=None):
+    """Load dynamic Kategori-PIC mapping, Satuan options, and real-time Branch Budget Limits from DB."""
+    from .models import SharedOptionList
+
+    default_kategori_map = {
+        "ATK": {"pic": "Rina Kartika"},
+        "Perlengkapan Kantor & RT": {"pic": "Rina Kartika"},
+        "IT & Komunikasi": {"pic": "Andi Wijaya"},
+        "Pemeliharaan & Gedung (Maintenance)": {"pic": "Budi Santoso"},
+        "Operasional Kendaraan & Transportasi": {"pic": "Hendra Gunawan"},
+        "Sales, Marketing & Promosi": {"pic": "Sari Wulandari"},
+    }
+    kategori_map = {}
+    sol_kat = SharedOptionList.objects.filter(slug="kategori-barang-pic", is_active=True).first()
+    if sol_kat and isinstance(sol_kat.items, list):
+        for item in sol_kat.items:
+            if isinstance(item, dict):
+                val = str(item.get("value") or item.get("label") or "").strip()
+                pic_val = str(item.get("pic") or "").strip()
+                if val:
+                    kategori_map[val] = {
+                        "pic": pic_val or default_kategori_map.get(val, {}).get("pic", "Rina Kartika"),
+                    }
+            elif isinstance(item, str) and item.strip():
+                val = item.strip()
+                kategori_map[val] = {"pic": default_kategori_map.get(val, {}).get("pic", "Rina Kartika")}
+    if not kategori_map:
+        kategori_map = default_kategori_map
+
+    default_satuan = [
+        "Pcs", "Rim", "Box", "Pack", "Unit", "Set", "Roll",
+        "Galon", "Botol", "Liter", "Bulan", "Kegiatan", "Lusin", "Meter",
+    ]
+    satuan_options = []
+    sol_sat = SharedOptionList.objects.filter(slug="satuan-biaya", is_active=True).first()
+    if sol_sat and isinstance(sol_sat.items, list):
+        for item in sol_sat.items:
+            if isinstance(item, dict):
+                v = str(item.get("value") or item.get("label") or "").strip()
+                if v:
+                    satuan_options.append(v)
+            elif isinstance(item, str) and item.strip():
+                satuan_options.append(item.strip())
+    if not satuan_options:
+        satuan_options = default_satuan
+
+    limit_anggaran = 10000000
+    cabang_str = str(cabang or "").strip()
+    sol_lim = SharedOptionList.objects.filter(slug="plafon-limit-cabang", is_active=True).first()
+    if sol_lim and isinstance(sol_lim.items, list) and cabang_str:
+        for item in sol_lim.items:
+            if isinstance(item, dict):
+                c_name = str(item.get("value") or item.get("label") or "").strip()
+                if c_name.lower() == cabang_str.lower():
+                    try:
+                        raw_lim = item.get("limit")
+                        if raw_lim is None:
+                            raw_lim = item.get("limit_anggaran", 10000000)
+                        limit_anggaran = int(float(raw_lim))
+                    except (ValueError, TypeError):
+                        pass
+                    break
+
+    # Real-time limit_terpakai from submitted/pending/approved Pengajuan Biaya in current month
+    limit_terpakai = 0
+    now = timezone.now()
+    qs = FormSubmission.objects.filter(
+        form_definition__slug="pengajuan-biaya",
+        status__in=["submitted", "pending_approval", "approved"],
+        created_at__year=now.year,
+        created_at__month=now.month,
+    )
+    if exclude_submission_id:
+        qs = qs.exclude(pk=exclude_submission_id)
+    if cabang_str:
+        qs = qs.filter(form_data__cabang__iexact=cabang_str)
+    for fd in qs.values_list("form_data", flat=True):
+        if isinstance(fd, dict):
+            try:
+                nom = float(str(fd.get("realisasi_nominal") or fd.get("total_nominal") or 0).replace(",", ""))
+                if nom > 0:
+                    limit_terpakai += int(nom)
+            except (ValueError, TypeError):
+                pass
+
+    default_va = [
+        {"provider": "BCA Virtual Account", "nomor_va": ""},
+        {"provider": "Mandiri Virtual Account", "nomor_va": ""},
+        {"provider": "BRI Virtual Account (BRIVA)", "nomor_va": ""},
+    ]
+    va_options = []
+    sol_va = SharedOptionList.objects.filter(slug="provider-va", is_active=True).first()
+    if sol_va and isinstance(sol_va.items, list):
+        for item in sol_va.items:
+            if isinstance(item, dict):
+                item_cab = str(item.get("cabang") or "").strip()
+                prov = str(item.get("value") or item.get("label") or "").strip()
+                no_va = str(item.get("nomor_va") or "").strip()
+                if not prov:
+                    continue
+                if not cabang_str or not item_cab or item_cab.upper() == "ALL" or item_cab.lower() == cabang_str.lower():
+                    va_options.append({"provider": prov, "nomor_va": no_va})
+            elif isinstance(item, str) and item.strip():
+                va_options.append({"provider": item.strip(), "nomor_va": ""})
+    if not va_options:
+        va_options = default_va
+
+    sisa_limit = max(0, limit_anggaran - limit_terpakai)
+    return {
+        "kategori_mapping": kategori_map,
+        "satuan_options": satuan_options,
+        "va_options": va_options,
+        "limit_anggaran": limit_anggaran,
+        "limit_terpakai": limit_terpakai,
+        "sisa_limit": sisa_limit,
+    }
+
+
+@login_required
+def pengajuan_biaya_config(request):
+    """Return dynamic Kategori-PIC, Satuan, and real-time Branch Budget config as JSON."""
+    cabang = request.GET.get("cabang", "").strip()
+    exclude_id = request.GET.get("exclude_id", "").strip()
+    try:
+        exclude_pk = int(exclude_id) if exclude_id else None
+    except ValueError:
+        exclude_pk = None
+    cfg = _get_pengajuan_biaya_master_config(cabang=cabang, exclude_submission_id=exclude_pk)
+    return JsonResponse(cfg)
+
+
 def _generate_fpb_number(user=None, cabang=None, tanggal_str=None, submission_pk=None):
     """Generate official FPB number: FPB-[CABANG/UNIT KERJA]-[MMYY]-[NOMOR URUT]."""
     now = timezone.now()
@@ -542,15 +673,12 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
         form_data["inisiator_username"] = request.user.username
         form_data["inisiator_nama"] = request.user.get_full_name() or request.user.username
 
-    # Mapping Kategori Barang -> PIC (Nama Person Penanggung Jawab)
-    pic_map = {
-        "ATK": "Rina Kartika",
-        "Perlengkapan Kantor & RT": "Rina Kartika",
-        "IT & Komunikasi": "Andi Wijaya",
-        "Pemeliharaan & Gedung (Maintenance)": "Budi Santoso",
-        "Operasional Kendaraan & Transportasi": "Hendra Gunawan",
-        "Sales, Marketing & Promosi": "Sari Wulandari",
-    }
+    # Mapping Kategori Barang -> PIC (Dinamis dari DB SharedOptionList 'kategori-barang-pic')
+    cabang = form_data.get("cabang") or "Cabang"
+    master_cfg = _get_pengajuan_biaya_master_config(
+        cabang=cabang, exclude_submission_id=submission_pk
+    )
+    kat_map = master_cfg["kategori_mapping"]
     legacy_div_names = {
         "General Affair (GA)",
         "IT Support / Infrastructure",
@@ -559,9 +687,10 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
         "Marketing & Promo Support",
     }
     kategori = form_data.get("kategori_barang") or form_data.get("kategori_biaya") or "ATK"
+    mapped_pic = (kat_map.get(kategori) or {}).get("pic") or "Rina Kartika"
     raw_pic = str(form_data.get("pic") or "").strip()
-    if not raw_pic or raw_pic in legacy_div_names:
-        pic = pic_map.get(kategori, "Rina Kartika")
+    if not raw_pic or raw_pic in legacy_div_names or kategori in kat_map:
+        pic = mapped_pic
     else:
         pic = raw_pic
     form_data["kategori_barang"] = kategori
@@ -569,14 +698,44 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
     form_data["pic"] = pic
     form_data["nama_pic"] = pic
 
-    cabang = form_data.get("cabang") or "Cabang"
+    # Sync real-time Limit Anggaran Cabang dari DB
+    form_data["limit_anggaran"] = master_cfg["limit_anggaran"]
+    form_data["limit_terpakai"] = master_cfg["limit_terpakai"]
+    form_data["sisa_limit"] = master_cfg["sisa_limit"]
+
     if not form_data.get("nama_kegiatan"):
         form_data["nama_kegiatan"] = f"Pengajuan Biaya {kategori} - {cabang}"
 
-    # Sync metode pembayaran & catatan
+    # Sync metode pembayaran & bersihkan field yang tidak relevan untuk Tunai/Kas Kecil
     metode = form_data.get("metode_pembayaran") or form_data.get("metode_pencairan") or "Transfer Rekening Bank"
     form_data["metode_pembayaran"] = metode
     form_data["metode_pencairan"] = metode
+    metode_lower = str(metode).lower()
+    if "kas kecil" in metode_lower or "tunai" in metode_lower or "petty cash" in metode_lower or "cash" in metode_lower:
+        form_data["nama_bank"] = ""
+        form_data["nomor_rekening"] = ""
+    elif "virtual account" in metode_lower or "va" in metode_lower:
+        va_name = str(form_data.get("nama_bank") or "").strip()
+        va_num = str(form_data.get("nomor_rekening") or "").strip()
+        cab_val = str(form_data.get("cabang") or "").strip() or "ALL"
+        if va_name:
+            from .models import SharedOptionList
+            sol_va = SharedOptionList.objects.filter(slug="provider-va").first()
+            if sol_va and isinstance(sol_va.items, list):
+                exists_for_cabang = any(
+                    isinstance(it, dict)
+                    and str(it.get("value") or it.get("label") or "").strip().lower() == va_name.lower()
+                    and str(it.get("cabang") or "ALL").strip().lower() in (cab_val.lower(), "all")
+                    for it in sol_va.items
+                )
+                if not exists_for_cabang:
+                    sol_va.items = list(sol_va.items) + [{
+                        "cabang": cab_val,
+                        "value": va_name,
+                        "label": va_name,
+                        "nomor_va": va_num,
+                    }]
+                    sol_va.save(update_fields=["items", "updated_at"])
 
     catatan = form_data.get("catatan_pengajuan") or form_data.get("catatan_justifikasi") or ""
     form_data["catatan_pengajuan"] = catatan
@@ -647,27 +806,37 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
 
     all_uploaded_files = []
     if single_dok:
-        all_uploaded_files.append((single_dok, "dokumen_pendukung"))
-    for idx_f, f_obj in enumerate(lampiran_files):
-        all_uploaded_files.append((f_obj, f"lampiran_{idx_f}"))
+        all_uploaded_files.append((single_dok, "dokumen_pendukung", single_dok.name))
 
-    lampiran_list = []
-    for idx, (f_obj, f_prefix) in enumerate(all_uploaded_files):
-        doc_label = lampiran_names[idx] if idx < len(lampiran_names) and lampiran_names[idx] else f_obj.name
+    # Align lampiran_names with rows that actually selected a file when metadata is provided
+    selected_names = []
+    if existing_lampiran and all(isinstance(m, dict) and "file_selected" in m for m in existing_lampiran):
+        selected_names = [
+            str(m.get("nama") or "").strip()
+            for m in existing_lampiran
+            if m.get("file_selected")
+        ]
+    for idx_f, f_obj in enumerate(lampiran_files):
+        label = (
+            selected_names[idx_f]
+            if idx_f < len(selected_names) and selected_names[idx_f]
+            else (lampiran_names[idx_f] if idx_f < len(lampiran_names) and lampiran_names[idx_f] else f_obj.name)
+        )
+        all_uploaded_files.append((f_obj, f"lampiran_{idx_f}", label))
+
+    lampiran_list = [
+        it for it in existing_lampiran
+        if isinstance(it, dict) and (it.get("path") or it.get("url") or it.get("filename"))
+    ]
+    for f_obj, f_prefix, doc_label in all_uploaded_files:
         ser = _serialize_single_file(f_obj, f_prefix, submission_pk)
         lampiran_list.append({
-            "nama": doc_label,
+            "nama": doc_label or f_obj.name,
             "filename": ser.get("filename"),
             "path": ser.get("path"),
             "size": ser.get("size"),
             "content_type": ser.get("content_type"),
         })
-
-    if not lampiran_list and existing_lampiran:
-        lampiran_list = [
-            it for it in existing_lampiran
-            if isinstance(it, dict) and (it.get("path") or it.get("url") or it.get("filename"))
-        ]
 
     if lampiran_list:
         form_data["lampiran_list"] = lampiran_list
@@ -841,6 +1010,11 @@ def form_submit(request, slug):
                     from .company_profiles import resolve_company_profile
                     comp_prof = resolve_company_profile(form_data=raw_data, user=request.user)
                     raw_data["perusahaan"] = comp_prof.get("display_name", "PT Anugrah Cemerlang Abadi")
+            elif form_def.slug == "pengajuan-biaya":
+                m_val = str(raw_data.get("metode_pembayaran") or "").lower()
+                if "kas kecil" in m_val or "tunai" in m_val or "petty cash" in m_val or "cash" in m_val:
+                    raw_data["nama_bank"] = ""
+                    raw_data["nomor_rekening"] = ""
             elif form_def.slug == "release-credit-limit":
                 import re as _re_rcl
                 for numeric_key in ("nomor_so", "total_so"):
@@ -916,6 +1090,12 @@ def form_submit(request, slug):
             is_revision=revision_submission is not None,
             revision_id=revision_submission.id if revision_submission else None,
         )
+
+        if form.is_valid() and form_def.slug == "pengajuan-biaya":
+            m_val = str(form.cleaned_data.get("metode_pembayaran") or "").strip().lower()
+            is_tunai_m = ("kas kecil" in m_val or "tunai" in m_val or "petty cash" in m_val or "cash" in m_val)
+            if not is_tunai_m and not str(form.cleaned_data.get("nama_bank") or "").strip():
+                form.add_error("nama_bank", "Nama Bank / Provider wajib diisi untuk metode pembayaran ini.")
 
         if form.is_valid():
             if revision_submission:
@@ -1201,8 +1381,14 @@ def form_submit(request, slug):
                             cabang=initial_data.get("cabang"),
                             tanggal_str=initial_data.get("tanggal_pengajuan"),
                         )
+                    dyn_cfg = _get_pengajuan_biaya_master_config(cabang=initial_data.get("cabang"))
+                    init_kat = initial_data.get("kategori_barang") or "ATK"
+                    init_pic = (dyn_cfg["kategori_mapping"].get(init_kat) or {}).get("pic") or "Rina Kartika"
                     if not initial_data.get("pic") or initial_data.get("pic") == "General Affair (GA)":
-                        initial_data["pic"] = "Rina Kartika"
+                        initial_data["pic"] = init_pic
+                    initial_data.setdefault("limit_anggaran", dyn_cfg["limit_anggaran"])
+                    initial_data.setdefault("limit_terpakai", dyn_cfg["limit_terpakai"])
+                    initial_data.setdefault("sisa_limit", dyn_cfg["sisa_limit"])
                 if form_def.slug == "permohonan-kontrak":
                     initial_data["kota_penandatanganan"] = "Bandung"
                     from .company_profiles import (
@@ -1362,6 +1548,12 @@ def form_embed(request, slug):
             files=request.FILES,
             stashed_files=stashed_files or None,
         )
+
+        if form.is_valid() and form_def.slug == "pengajuan-biaya":
+            m_val = str(form.cleaned_data.get("metode_pembayaran") or "").strip().lower()
+            is_tunai_m = ("kas kecil" in m_val or "tunai" in m_val or "petty cash" in m_val or "cash" in m_val)
+            if not is_tunai_m and not str(form.cleaned_data.get("nama_bank") or "").strip():
+                form.add_error("nama_bank", "Nama Bank / Provider wajib diisi untuk metode pembayaran ini.")
 
         if form.is_valid():
             submission = FormSubmission(
@@ -2152,6 +2344,12 @@ def form_submission_hub(request, slug):
                         status_subtext = f"PIC: {pic_user_name}" if pic_user_name else ""
                         status_label = f"Menunggu Approval Direksi — {pic_user_name}" if pic_user_name else "Menunggu Approval Direksi"
                         badge_class = "badge-status-direksi"
+                elif bool(sub.form_definition and sub.form_definition.slug == "pengajuan-biaya"):
+                    stage_desc = active_task.workflow_stage.name or "Menunggu Review"
+                    pic_name = pic_user_name or "-"
+                    status_label = "Pending Approval"
+                    status_subtext = stage_desc
+                    badge_class = "badge-status-menunggu"
                 else:
                     stage_desc = active_task.workflow_stage.name or "Menunggu Review"
                     pic_name = pic_user_name or "-"
@@ -2172,7 +2370,11 @@ def form_submission_hub(request, slug):
             stage_desc = "Perlu Revisi"
             pic_name = rev_by_name or "-"
             status_subtext = f"Oleh: {rev_by_name}" if rev_by_name else ""
-            status_label = f"Perlu Revisi (oleh {rev_by_name})" if rev_by_name else "Perlu Revisi"
+            status_label = (
+                "Perlu Revisi"
+                if bool(sub.form_definition and sub.form_definition.slug == "pengajuan-biaya")
+                else (f"Perlu Revisi (oleh {rev_by_name})" if rev_by_name else "Perlu Revisi")
+            )
             badge_class = "badge-status-revisi"
 
         elif status_raw == "approved":
@@ -3769,6 +3971,7 @@ def approve_submission(request, task_id):
 
         if decision not in [
             "approve",
+            "approve_skip_gm",
             "reject",
             "send_back",
             "request_revision",
@@ -3778,6 +3981,15 @@ def approve_submission(request, task_id):
         ]:
             messages.error(request, "Invalid decision.")
             return redirect("forms_workflows:approve_submission", task_id=task_id)
+
+        is_skip_gm_manual = (
+            decision == "approve_skip_gm"
+            and getattr(form_def, "slug", "") == "pengajuan-biaya"
+            and task.workflow_stage
+            and task.workflow_stage.order == 2
+        )
+        if is_skip_gm_manual:
+            decision = "approve"
 
         # ── Action: Delegate to Staff ──
         if decision == "delegate":
@@ -3956,6 +4168,63 @@ def approve_submission(request, task_id):
                         "Persetujuan Direksi hanya dapat dilakukan setelah mitra toko menyelesaikan tanda tangan digital."
                     )
                     return redirect("forms_workflows:approve_submission", task_id=task_id)
+
+        # Final Reject path (Pengajuan Biaya or explicit final_reject=1)
+        if decision == "reject" and (
+            getattr(form_def, "slug", "") == "pengajuan-biaya"
+            or request.POST.get("final_reject") == "1"
+        ):
+            rejection_reason = (request.POST.get("comments", "") or request.POST.get("rejection_reason", "")).strip()
+            if len(rejection_reason) < 10:
+                messages.error(
+                    request, "Alasan penolakan wajib diisi minimal 10 karakter."
+                )
+                return redirect("forms_workflows:approve_submission", task_id=task_id)
+
+            rejector_name = request.user.get_full_name() or request.user.username
+            stage_name = task.workflow_stage.name if task.workflow_stage else f"Stage {task.stage_number}"
+            now_str = timezone.now().strftime("%d %b %Y, %H:%M WIB")
+
+            submission.form_data = submission.form_data or {}
+            submission.form_data["rejected_info"] = {
+                "rejected_by": rejector_name,
+                "rejected_username": request.user.username,
+                "rejected_stage": stage_name,
+                "rejected_stage_order": task.workflow_stage.order if task.workflow_stage else task.stage_number,
+                "rejected_at": now_str,
+                "rejection_reason": rejection_reason,
+            }
+            submission.save(update_fields=["form_data"])
+
+            task.status = "rejected"
+            task.completed_by = request.user
+            task.completed_at = timezone.now()
+            task.comments = rejection_reason
+            task.decision = "reject"
+            task.save()
+
+            from .workflow_engine import handle_rejection
+            handle_rejection(submission, task, form_def.workflow)
+
+            AuditLog.objects.create(
+                action="reject",
+                object_type="ApprovalTask",
+                object_id=task.id,
+                user=request.user,
+                user_ip=get_client_ip(request),
+                comments=rejection_reason,
+                changes={
+                    "submission_id": submission.id,
+                    "stage": stage_name,
+                    "rejection_reason": rejection_reason,
+                },
+            )
+
+            messages.warning(
+                request,
+                f"Pengajuan #{submission.id} telah ditolak oleh {rejector_name} pada tahap {stage_name}. Proses workflow dihentikan.",
+            )
+            return redirect("forms_workflows:approval_inbox")
 
         # Reject / Revision request path — approver requests changes from the original submitter (Admin Sales Cabang)
         if decision in ["request_revision", "reject"]:
@@ -4259,6 +4528,62 @@ def approve_submission(request, task_id):
                 submission._skip_async_ematerai = True
 
             handle_approval(submission, task, workflow)
+
+        # Auto-skip Stage 3 (GM Pusat) with full audit & task log when PIC Pusat confirms manual GM signature
+        if is_skip_gm_manual and not task.sub_workflow_instance_id:
+            from .workflow_engine import handle_approval as _handle_approval_skip
+
+            gm_task = submission.approval_tasks.filter(
+                status="pending", workflow_stage__order=3
+            ).order_by("-id").first()
+            signer_display = request.user.get_full_name() or request.user.username
+            now_ts = timezone.now()
+            now_str = now_ts.strftime("%d %b %Y, %H:%M WIB")
+            skip_comment = f"Di-skip otomatis: GM sudah tanda tangan manual di lapangan (dicatat oleh {signer_display})."
+            if comments:
+                skip_comment += f" Catatan: {comments}"
+
+            if gm_task:
+                gm_task.status = "approved"
+                gm_task.decision = "approve"
+                gm_task.completed_by = request.user
+                gm_task.completed_at = now_ts
+                gm_task.comments = skip_comment
+                gm_task.save()
+
+                submission.form_data = submission.form_data or {}
+                stamps = dict(submission.form_data.get("e_signatures") or {})
+                stamps["stage_3"] = {
+                    "approver_name": "General Manager (TTD Manual)",
+                    "approver_username": request.user.username,
+                    "stage_name": gm_task.workflow_stage.name if gm_task.workflow_stage else "Review Pengajuan oleh GM Pusat",
+                    "stage_order": 3,
+                    "stamped_at": now_str,
+                    "stamp_type": "manual_field_signature",
+                    "recorded_by": signer_display,
+                    "is_stamped": True,
+                }
+                submission.form_data["e_signatures"] = stamps
+                submission.form_data["gm_manual_approved"] = True
+                submission.form_data["gm_manual_recorded_by"] = signer_display
+                submission.save(update_fields=["form_data"])
+
+                _handle_approval_skip(submission, gm_task, workflow)
+
+                AuditLog.objects.create(
+                    action="approve_skip_gm",
+                    object_type="FormSubmission",
+                    object_id=submission.id,
+                    user=request.user,
+                    user_ip=get_client_ip(request),
+                    changes={
+                        "task_id": task.id,
+                        "skipped_gm_task_id": gm_task.id,
+                        "gm_manual_approval": True,
+                        "recorded_by": signer_display,
+                        "comments": comments,
+                    },
+                )
 
         # Log audit
         audit_changes = {"task_id": task.id, "comments": comments}
@@ -5162,7 +5487,7 @@ def submit_realisasi_biaya(request, submission_id):
     if realisasi_nominal:
         try:
             cleaned_nominal = str(realisasi_nominal).replace("Rp", "").replace(".", "").replace(",", ".").strip()
-            submission.form_data["realisasi_nominal"] = float(cleaned_nominal)
+            submission.form_data["realisasi_nominal"] = int(round(float(cleaned_nominal)))
         except (ValueError, TypeError):
             submission.form_data["realisasi_nominal"] = realisasi_nominal
 
@@ -5194,6 +5519,62 @@ def submit_realisasi_biaya(request, submission_id):
         workflow = task.workflow_stage.workflow if (task.workflow_stage and task.workflow_stage.workflow) else getattr(submission.form_definition, "workflow", None)
         if workflow:
             handle_approval(submission, task, workflow)
+
+        # Auto-skip Stage 3 (GM Pusat) with full audit & task log when PIC Pusat confirms manual GM signature
+        if is_skip_gm_manual and not task.sub_workflow_instance_id:
+            from .workflow_engine import handle_approval as _handle_approval_skip
+
+            gm_task = submission.approval_tasks.filter(
+                status="pending", workflow_stage__order=3
+            ).order_by("-id").first()
+            signer_display = request.user.get_full_name() or request.user.username
+            now_ts = timezone.now()
+            now_str = now_ts.strftime("%d %b %Y, %H:%M WIB")
+            skip_comment = f"Di-skip otomatis: GM sudah tanda tangan manual di lapangan (dicatat oleh {signer_display})."
+            if comments:
+                skip_comment += f" Catatan: {comments}"
+
+            if gm_task:
+                gm_task.status = "approved"
+                gm_task.decision = "approve"
+                gm_task.completed_by = request.user
+                gm_task.completed_at = now_ts
+                gm_task.comments = skip_comment
+                gm_task.save()
+
+                submission.form_data = submission.form_data or {}
+                stamps = dict(submission.form_data.get("e_signatures") or {})
+                stamps["stage_3"] = {
+                    "approver_name": "General Manager (TTD Manual)",
+                    "approver_username": request.user.username,
+                    "stage_name": gm_task.workflow_stage.name if gm_task.workflow_stage else "Review Pengajuan oleh GM Pusat",
+                    "stage_order": 3,
+                    "stamped_at": now_str,
+                    "stamp_type": "manual_field_signature",
+                    "recorded_by": signer_display,
+                    "is_stamped": True,
+                }
+                submission.form_data["e_signatures"] = stamps
+                submission.form_data["gm_manual_approved"] = True
+                submission.form_data["gm_manual_recorded_by"] = signer_display
+                submission.save(update_fields=["form_data"])
+
+                _handle_approval_skip(submission, gm_task, workflow)
+
+                AuditLog.objects.create(
+                    action="approve_skip_gm",
+                    object_type="FormSubmission",
+                    object_id=submission.id,
+                    user=request.user,
+                    user_ip=get_client_ip(request),
+                    changes={
+                        "task_id": task.id,
+                        "skipped_gm_task_id": gm_task.id,
+                        "gm_manual_approval": True,
+                        "recorded_by": signer_display,
+                        "comments": comments,
+                    },
+                )
 
     AuditLog.objects.create(
         action="realisasi_submitted",
@@ -8678,6 +9059,12 @@ def batch_import_upload(request, slug):
             data=post_data,
             files=None,
         )
+
+        if form.is_valid() and form_def.slug == "pengajuan-biaya":
+            m_val = str(form.cleaned_data.get("metode_pembayaran") or "").strip().lower()
+            is_tunai_m = ("kas kecil" in m_val or "tunai" in m_val or "petty cash" in m_val or "cash" in m_val)
+            if not is_tunai_m and not str(form.cleaned_data.get("nama_bank") or "").strip():
+                form.add_error("nama_bank", "Nama Bank / Provider wajib diisi untuk metode pembayaran ini.")
 
         if form.is_valid():
             # Create and save the submission

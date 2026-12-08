@@ -233,6 +233,34 @@
     }
   </style>
 
+  <!-- ==================== TOP HERO: RINGKASAN NOMINAL & URGENSI (SELALU TERLIHAT) ==================== -->
+  <div class="biaya-review-card border-primary-subtle mb-3">
+    <div class="card-body p-3 p-md-4">
+      <div class="row align-items-center g-3">
+        <div class="col-12 col-md-7">
+          <span class="text-uppercase tracking-wider text-muted fw-bold" style="font-size: 11px;">
+            <i class="bi bi-wallet2 text-primary me-1"></i>Total Anggaran / Biaya yang Diajukan
+          </span>
+          <div class="biaya-nominal-text mt-1">
+            {{ form_data.total_nominal|default:0|rupiah_format }}
+          </div>
+          <div class="text-secondary small mt-1">
+            Kegiatan: <strong class="text-dark">{{ form_data.nama_kegiatan|default:"Pengajuan Biaya Operasional" }}</strong>
+          </div>
+        </div>
+        <div class="col-12 col-md-5 text-md-end">
+          <div class="d-flex flex-wrap gap-1.5 justify-content-md-end">
+            {% if form_data.nomor_ppvm %}
+              <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 fw-bold font-monospace" style="font-size: 12px;">
+                <i class="bi bi-receipt me-1"></i>PWVM: {{ form_data.nomor_ppvm }}
+              </span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== ALUR PERSETUJUAN & STATUS PENGAJUAN BIAYA (ACCORDION / VERTICAL DROPDOWN) ==================== -->
   <div class="accordion mb-3" id="biayaWorkflowAccordion">
     <div class="accordion-item biaya-accordion-item">
@@ -241,7 +269,7 @@
           <div class="d-flex align-items-center justify-content-between w-100 pe-3 flex-wrap gap-2">
             <div class="d-flex align-items-center gap-2">
               <i class="bi bi-diagram-3-fill text-primary" style="font-size: 15px;"></i>
-              <span>Alur Persetujuan &amp; Status Pengajuan Biaya (Digital Workflow)</span>
+              <span>Alur Persetujuan &amp; Status Pengajuan Biaya</span>
             </div>
             <div class="d-flex align-items-center gap-2">
               <span class="badge bg-light text-secondary border px-2 py-1 font-monospace" style="font-size: 11px;">
@@ -696,51 +724,6 @@
     </div>
   </div>
 
-  <!-- ==================== TOP HERO: RINGKASAN NOMINAL & URGENSI (SELALU TERLIHAT) ==================== -->
-  <div class="biaya-review-card border-primary-subtle mb-3">
-    <div class="card-body p-3 p-md-4">
-      <div class="row align-items-center g-3">
-        <div class="col-12 col-md-7">
-          <span class="text-uppercase tracking-wider text-muted fw-bold" style="font-size: 11px;">
-            <i class="bi bi-wallet2 text-primary me-1"></i>Total Anggaran / Biaya yang Diajukan
-          </span>
-          <div class="biaya-nominal-text mt-1">
-            {{ form_data.total_nominal|default:0|rupiah_format }}
-          </div>
-          <div class="text-secondary small mt-1">
-            Kegiatan: <strong class="text-dark">{{ form_data.nama_kegiatan|default:"Pengajuan Biaya Operasional" }}</strong>
-          </div>
-        </div>
-        <div class="col-12 col-md-5 text-md-end">
-          <div class="d-flex flex-wrap gap-1.5 justify-content-md-end">
-            {% if form_data.urgensi_pengajuan == 'Mendesak / Urgent' %}
-              <span class="badge bg-danger text-white px-2.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1 font-monospace" style="font-size: 12px;">
-                <i class="bi bi-exclamation-triangle-fill"></i>
-                <span>Mendesak / Urgent</span>
-              </span>
-            {% elif form_data.urgensi_pengajuan == 'Prioritas Tinggi' %}
-              <span class="badge bg-warning text-dark px-2.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1 font-monospace" style="font-size: 12px;">
-                <i class="bi bi-lightning-charge-fill"></i>
-                <span>Prioritas Tinggi</span>
-              </span>
-            {% else %}
-              <span class="badge bg-secondary-subtle text-secondary border px-2.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1 font-monospace" style="font-size: 12px;">
-                <i class="bi bi-clock-history"></i>
-                <span>{{ form_data.urgensi_pengajuan|default:"Normal (SLA Standar)" }}</span>
-              </span>
-            {% endif %}
-
-            {% if form_data.nomor_ppvm %}
-              <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 fw-bold font-monospace" style="font-size: 12px;">
-                <i class="bi bi-receipt me-1"></i>PWVM: {{ form_data.nomor_ppvm }}
-              </span>
-            {% endif %}
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- ==================== ACCORDION SECTIONS (COLLAPSIBLE / EXPANDABLE) ==================== -->
   <div class="accordion" id="pengajuanBiayaAccordion">
 
@@ -877,7 +860,7 @@
     <!-- ── 3. DETAIL ITEM PENGAJUAN (TABEL RINCIAN) ── -->
     <div class="accordion-item biaya-accordion-item">
       <h2 class="accordion-header" id="headingBiayaItems">
-        <button class="accordion-button collapsed biaya-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBiayaItems" aria-expanded="false" aria-controls="collapseBiayaItems">
+        <button class="accordion-button biaya-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBiayaItems" aria-expanded="true" aria-controls="collapseBiayaItems">
           <div class="d-flex align-items-center justify-content-between w-100 pe-3 flex-wrap gap-2">
             <div class="d-flex align-items-center gap-2">
               <i class="bi bi-table text-primary" style="font-size: 15px;"></i>
@@ -889,7 +872,7 @@
           </div>
         </button>
       </h2>
-      <div id="collapseBiayaItems" class="accordion-collapse collapse" aria-labelledby="headingBiayaItems">
+      <div id="collapseBiayaItems" class="accordion-collapse collapse show" aria-labelledby="headingBiayaItems">
         <div class="accordion-body biaya-card-body bg-white border-top">
           {% if form_data.items_data and form_data.items_data != '[]' %}
             <div class="table-responsive">
@@ -1001,53 +984,90 @@
       <div id="collapseBiayaLampiran" class="accordion-collapse collapse" aria-labelledby="headingBiayaLampiran">
         <div class="accordion-body biaya-card-body bg-white border-top">
           {% if form_data.lampiran_list and form_data.lampiran_list|length > 0 %}
-            <div class="row g-2">
+            <div class="row g-3">
               {% for lamp in form_data.lampiran_list %}
-                <div class="col-12 col-md-6">
-                  <div class="p-2.5 rounded border bg-light d-flex align-items-center justify-content-between gap-2">
-                    <div class="d-flex align-items-center gap-2 text-truncate">
-                      <i class="bi bi-file-earmark-pdf-fill text-danger fs-4"></i>
-                      <div class="text-truncate">
-                        <div class="fw-bold text-dark text-truncate" style="font-size: 12.5px;">{{ lamp.nama|default:"Dokumen Lampiran" }}</div>
-                        <div class="text-muted text-truncate" style="font-size: 11px;">
-                          {% if lamp.filename %}
-                            {{ lamp.filename }}
-                          {% elif lamp.path %}
-                            {{ lamp.path }}
+                {% with file_url=lamp.url|default:'' file_path=lamp.path|default:'' fname=lamp.filename|default:lamp.path|default:''|lower ctype=lamp.content_type|default:''|lower %}
+                  <div class="{% if form_data.lampiran_list|length == 1 %}col-12{% else %}col-12 col-md-6{% endif %}">
+                    <div class="rounded border bg-light overflow-hidden h-100 d-flex flex-column">
+                      <div class="p-2.5 border-bottom bg-white d-flex align-items-center justify-content-between gap-2">
+                        <div class="d-flex align-items-center gap-2 text-truncate">
+                          {% if '.jpg' in fname or '.jpeg' in fname or '.png' in fname or '.webp' in fname or '.gif' in fname or '.svg' in fname or 'image/' in ctype %}
+                            <i class="bi bi-file-earmark-image-fill text-primary fs-5"></i>
+                          {% elif '.pdf' in fname or 'pdf' in ctype %}
+                            <i class="bi bi-file-earmark-pdf-fill text-danger fs-5"></i>
                           {% else %}
-                            <span class="text-secondary fst-italic">Tidak ada berkas file</span>
+                            <i class="bi bi-file-earmark-text-fill text-secondary fs-5"></i>
                           {% endif %}
+                          <div class="text-truncate">
+                            <div class="fw-bold text-dark text-truncate" style="font-size: 12.5px;">{{ forloop.counter }}. {{ lamp.nama|default:"Dokumen Lampiran" }}</div>
+                            <div class="text-muted text-truncate" style="font-size: 11px;">
+                              {{ lamp.filename|default:lamp.path|default:"Tidak ada berkas file" }}
+                            </div>
+                          </div>
                         </div>
+                        {% if file_url or file_path %}
+                          <button type="button"
+                                  class="btn btn-sm btn-outline-primary text-nowrap px-2.5 py-1 flex-shrink-0"
+                                  style="font-size: 11px;"
+                                  onclick="openBiayaFullPagePreview('{% if file_url %}{{ file_url }}{% else %}/media/{{ file_path }}{% endif %}', '{{ lamp.nama|default:"Dokumen Lampiran"|escapejs }}', '{{ fname|escapejs }}', '{{ ctype|escapejs }}')">
+                            <i class="bi bi-arrows-fullscreen me-1"></i>Perbesar
+                          </button>
+                        {% else %}
+                          <span class="badge bg-secondary-subtle text-secondary px-2 py-1" style="font-size: 10.5px;">Tanpa Berkas</span>
+                        {% endif %}
+                      </div>
+
+                      <div class="p-2 flex-grow-1 d-flex align-items-center justify-content-center" style="min-height: 220px;">
+                        {% if file_url or file_path %}
+                          {% if '.jpg' in fname or '.jpeg' in fname or '.png' in fname or '.webp' in fname or '.gif' in fname or '.svg' in fname or 'image/' in ctype %}
+                            <div class="d-block w-100 text-center" style="cursor: zoom-in;"
+                                 onclick="openBiayaFullPagePreview('{% if file_url %}{{ file_url }}{% else %}/media/{{ file_path }}{% endif %}', '{{ lamp.nama|default:"Dokumen Lampiran"|escapejs }}', '{{ fname|escapejs }}', '{{ ctype|escapejs }}')">
+                              <img src="{% if file_url %}{{ file_url }}{% else %}/media/{{ file_path }}{% endif %}" alt="{{ lamp.nama|default:'Lampiran' }}" class="img-fluid rounded border bg-white" style="max-height: {% if form_data.lampiran_list|length == 1 %}440px{% else %}320px{% endif %}; object-fit: contain;">
+                            </div>
+                          {% elif '.pdf' in fname or 'pdf' in ctype %}
+                            <iframe src="{% if file_url %}{{ file_url }}{% else %}/media/{{ file_path }}{% endif %}#toolbar=1&navpanes=0" class="w-100 rounded border bg-white" style="height: {% if form_data.lampiran_list|length == 1 %}460px{% else %}340px{% endif %}; border: 0;" title="Preview {{ lamp.nama|default:'PDF' }}"></iframe>
+                          {% else %}
+                            <div class="text-center text-muted py-4 px-2">
+                              <i class="bi bi-file-earmark-arrow-down fs-2 d-block mb-1 text-secondary"></i>
+                              <div class="small fw-semibold text-dark">{{ lamp.filename|default:lamp.path }}</div>
+                              <div class="small" style="font-size: 11px;">Preview inline tidak tersedia untuk format ini. Klik <strong>Buka</strong> untuk melihat atau mengunduh file.</div>
+                            </div>
+                          {% endif %}
+                        {% else %}
+                          <span class="text-muted small fst-italic">Berkas tidak tersedia.</span>
+                        {% endif %}
                       </div>
                     </div>
-                    {% if lamp.url %}
-                      <a href="{{ lamp.url }}" target="_blank" class="btn btn-sm btn-outline-primary text-nowrap px-2.5 py-1" style="font-size: 11.5px;">
-                        <i class="bi bi-box-arrow-up-right me-1"></i>Buka
-                      </a>
-                    {% elif lamp.path %}
-                      <a href="/media/{{ lamp.path }}" target="_blank" class="btn btn-sm btn-outline-primary text-nowrap px-2.5 py-1" style="font-size: 11.5px;">
-                        <i class="bi bi-box-arrow-up-right me-1"></i>Buka
-                      </a>
-                    {% else %}
-                      <span class="badge bg-secondary-subtle text-secondary px-2 py-1" style="font-size: 10.5px;">Tanpa Berkas</span>
-                    {% endif %}
                   </div>
-                </div>
+                {% endwith %}
               {% endfor %}
             </div>
           {% elif form_data.dokumen_pendukung %}
-            <div class="p-3 bg-light rounded border d-flex align-items-center justify-content-between gap-2">
-              <div class="d-flex align-items-center gap-2 text-truncate">
-                <i class="bi bi-file-earmark-pdf-fill fs-3 text-danger"></i>
-                <div class="text-truncate">
-                  <div class="fw-semibold text-dark text-truncate" style="font-size: 12.5px;">{{ form_data.dokumen_pendukung }}</div>
-                  <span class="text-muted" style="font-size: 11px;">Berkas Terlampir</span>
+            {% with dok_low=form_data.dokumen_pendukung|lower %}
+              <div class="rounded border bg-light overflow-hidden">
+                <div class="p-2.5 border-bottom bg-white d-flex align-items-center justify-content-between gap-2">
+                  <div class="d-flex align-items-center gap-2 text-truncate">
+                    <i class="bi bi-file-earmark-pdf-fill fs-5 text-danger"></i>
+                    <div class="text-truncate">
+                      <div class="fw-semibold text-dark text-truncate" style="font-size: 12.5px;">{{ form_data.dokumen_pendukung }}</div>
+                      <span class="text-muted" style="font-size: 11px;">Berkas Terlampir</span>
+                    </div>
+                  </div>
+                  <a href="/media/{{ form_data.dokumen_pendukung }}" download class="btn btn-sm btn-outline-secondary px-2.5 py-1 text-nowrap" style="font-size: 11px;">
+                    <i class="bi bi-download me-1"></i>Unduh
+                  </a>
+                </div>
+                <div class="p-2 text-center">
+                  {% if '.jpg' in dok_low or '.jpeg' in dok_low or '.png' in dok_low or '.webp' in dok_low or '.gif' in dok_low or '.svg' in dok_low %}
+                    <img src="/media/{{ form_data.dokumen_pendukung }}" alt="Lampiran" class="img-fluid rounded border bg-white" style="max-height: 440px; object-fit: contain;">
+                  {% elif '.pdf' in dok_low %}
+                    <iframe src="/media/{{ form_data.dokumen_pendukung }}#toolbar=1&navpanes=0" class="w-100 rounded border bg-white" style="height: 460px; border: 0;" title="Preview Lampiran PDF"></iframe>
+                  {% else %}
+                    <div class="text-muted small py-3">Klik <strong>Buka</strong> untuk melihat atau mengunduh berkas.</div>
+                  {% endif %}
                 </div>
               </div>
-              <a href="/media/{{ form_data.dokumen_pendukung }}" target="_blank" class="btn btn-sm btn-outline-primary px-2.5 py-1 text-nowrap" style="font-size: 11.5px;">
-                <i class="bi bi-box-arrow-up-right me-1"></i>Buka
-              </a>
-            </div>
+            {% endwith %}
           {% else %}
             <div class="text-secondary small d-flex align-items-center gap-2 p-2 bg-light rounded">
               <i class="bi bi-info-circle text-muted fs-5"></i>
@@ -1062,7 +1082,7 @@
     {% if submission.current_stage_order >= 4 or submission.status == 'approved' or form_data.nomor_ppvm or form_data.status_transfer_dana %}
     <div class="accordion-item biaya-accordion-item">
       <h2 class="accordion-header" id="headingBiayaRealisasi">
-        <button class="accordion-button collapsed biaya-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBiayaRealisasi" aria-expanded="false" aria-controls="collapseBiayaRealisasi">
+        <button class="accordion-button {% if submission.current_stage_order != 5 %}collapsed {% endif %}biaya-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBiayaRealisasi" aria-expanded="{% if submission.current_stage_order == 5 %}true{% else %}false{% endif %}" aria-controls="collapseBiayaRealisasi">
           <div class="d-flex align-items-center justify-content-between w-100 pe-3 flex-wrap gap-2">
             <div class="d-flex align-items-center gap-2">
               <i class="bi bi-receipt text-primary" style="font-size: 15px;"></i>
@@ -1080,27 +1100,39 @@
           </div>
         </button>
       </h2>
-      <div id="collapseBiayaRealisasi" class="accordion-collapse collapse" aria-labelledby="headingBiayaRealisasi">
+      <div id="collapseBiayaRealisasi" class="accordion-collapse collapse {% if submission.current_stage_order == 5 %}show{% endif %}" aria-labelledby="headingBiayaRealisasi">
         <div class="accordion-body biaya-card-body bg-white border-top">
           <div class="row g-3">
-            {# Detail Eksekusi Transfer Finance #}
+            {# Detail Eksekusi Pencairan Dana Finance #}
             <div class="col-12 col-md-6">
               <div class="p-3 rounded border bg-light h-100">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                  <span class="biaya-kv-label"><i class="bi bi-send-check text-success me-1"></i>Status Transfer Dana (Finance)</span>
-                  {% if form_data.status_transfer_dana == 'Berhasil' or submission.current_stage_order > 4 or submission.status == 'approved' %}
+                  <span class="biaya-kv-label"><i class="bi bi-send-check text-success me-1"></i>Status Pencairan Dana (Finance)</span>
+                  {% if form_data.status_transfer_dana == 'Berhasil' or form_data.status_transfer_dana == 'Sudah Ditransfer' or submission.current_stage_order > 4 or submission.status == 'approved' %}
                     <span class="badge bg-success text-white font-monospace" style="font-size: 10px;">BERHASIL / CAIR</span>
                   {% elif form_data.status_transfer_dana == 'Gagal' %}
-                    <span class="badge bg-danger text-white font-monospace" style="font-size: 10px;">TRANSFER GAGAL / ULANG</span>
+                    <span class="badge bg-danger text-white font-monospace" style="font-size: 10px;">PENCAIRAN GAGAL / ULANG</span>
                   {% else %}
-                    <span class="badge bg-secondary font-monospace" style="font-size: 10px;">PENDING TRANSFER</span>
+                    <span class="badge bg-secondary font-monospace" style="font-size: 10px;">PENDING PENCAIRAN</span>
                   {% endif %}
                 </div>
                 <div class="small text-dark mt-1">
+                  Metode Pencairan: <strong>{{ form_data.metode_pembayaran|default:"-" }}</strong>
+                </div>
+                <div class="small text-dark mt-0.5">
                   Tanggal Pencairan: <strong>{{ form_data.tanggal_transfer_dana|default:"-" }}</strong>
                 </div>
                 <div class="small text-dark mt-0.5">
-                  No. Referensi Bank: <span class="biaya-code-badge font-monospace">{{ form_data.nomor_referensi_transfer|default:"-" }}</span>
+                  {% with metode_low=form_data.metode_pembayaran|default:""|lower %}
+                    {% if 'kas kecil' in metode_low or 'petty cash' in metode_low or 'tunai' in metode_low or 'cash' in metode_low %}
+                      No. Bukti Kas / Cash:
+                    {% elif 'virtual account' in metode_low or 'va' in metode_low %}
+                      No. Referensi Virtual Account:
+                    {% else %}
+                      No. Referensi Transfer / Bank:
+                    {% endif %}
+                  {% endwith %}
+                  <span class="biaya-code-badge font-monospace">{{ form_data.nomor_referensi_transfer|default:"-" }}</span>
                 </div>
               </div>
             </div>
@@ -1118,28 +1150,79 @@
                     <span class="badge bg-light text-muted border font-monospace" style="font-size: 10px;">MENUNGGU PENCAIRAN</span>
                   {% endif %}
                 </div>
-                <div class="small text-dark mt-1">
-                  No. Dokumen PWVM (JDE): 
-                  {% if form_data.nomor_ppvm %}
-                    <span class="biaya-code-badge fw-bold text-primary font-monospace fs-6">{{ form_data.nomor_ppvm }}</span>
-                  {% else %}
-                    <span class="text-danger fw-semibold fst-italic">(Wajib diisi oleh Pemohon pada Tahap Realisasi)</span>
-                  {% endif %}
-                </div>
-                <div class="small text-dark mt-1">
-                  Total Realisasi Biaya: <strong>{{ form_data.realisasi_nominal|default:form_data.total_nominal|rupiah_format }}</strong>
-                </div>
+                {% if not form_data.nomor_ppvm and submission.current_stage_order == 5 and submission.submitter == user or not form_data.nomor_ppvm and submission.current_stage_order == 5 and user.is_superuser %}
+                  <form method="post" action="{% url 'forms_workflows:submit_realisasi_biaya' submission.id %}" class="mt-2">
+                    {% csrf_token %}
+                    <div class="mb-2">
+                      <label for="id_nomor_ppvm" class="form-label text-dark fw-semibold small mb-1">
+                        No. Dokumen PWVM (JDE) <span class="text-danger">*</span>
+                      </label>
+                      <input type="text" name="nomor_ppvm" id="id_nomor_ppvm" class="form-control form-control-sm font-monospace fw-semibold" placeholder="Contoh: PWVM-2026-00123" value="{{ form_data.nomor_ppvm|default:'' }}" required>
+                    </div>
+                    <div class="mb-2">
+                      <label for="id_realisasi_nominal_display" class="form-label text-dark fw-semibold small mb-1">
+                        Nominal Realisasi (Rp) <span class="text-danger">*</span>
+                      </label>
+                      <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-light fw-semibold">Rp</span>
+                        <input type="text" inputmode="numeric" id="id_realisasi_nominal_display" class="form-control font-monospace text-end" placeholder="0" required>
+                      </div>
+                      <input type="hidden" name="realisasi_nominal" id="id_realisasi_nominal" value="{{ form_data.realisasi_nominal|default:form_data.total_nominal|default:'' }}">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm fw-semibold w-100 d-inline-flex align-items-center justify-content-center gap-1.5 shadow-sm">
+                      <i class="bi bi-send-check"></i>
+                      <span>Submit</span>
+                    </button>
+                    <div class="form-text text-muted mt-1" style="font-size: 11px;">Masukkan Nomor Dokumen PWVM dari JDE dan nominal realisasi riil untuk lanjut ke verifikasi akhir Finance Pusat.</div>
+                  </form>
+                  <script>
+                    (function () {
+                      var disp = document.getElementById('id_realisasi_nominal_display');
+                      var hidden = document.getElementById('id_realisasi_nominal');
+                      if (!disp || !hidden) return;
+                      function fmtRpDigits(val) {
+                        var digits = String(val || '').replace(/[^0-9]/g, '');
+                        if (!digits) return { raw: '', fmt: '' };
+                        var n = parseInt(digits, 10);
+                        if (isNaN(n) || n <= 0) return { raw: '', fmt: '' };
+                        return { raw: String(n), fmt: n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') };
+                      }
+                      var initRes = fmtRpDigits(hidden.value);
+                      hidden.value = initRes.raw;
+                      disp.value = initRes.fmt;
+                      disp.addEventListener('input', function () {
+                        var res = fmtRpDigits(disp.value);
+                        hidden.value = res.raw;
+                        disp.value = res.fmt;
+                      });
+                    })();
+                  </script>
+                {% else %}
+                  <div class="small text-dark mt-1">
+                    No. Dokumen PWVM (JDE): 
+                    {% if form_data.nomor_ppvm %}
+                      <span class="biaya-code-badge fw-bold text-primary font-monospace fs-6">{{ form_data.nomor_ppvm }}</span>
+                    {% else %}
+                      <span class="text-danger fw-semibold fst-italic">(Wajib diisi oleh Pemohon pada Tahap Realisasi)</span>
+                    {% endif %}
+                  </div>
+                  <div class="small text-dark mt-1">
+                    Total Realisasi Biaya: <strong>{{ form_data.realisasi_nominal|default:form_data.total_nominal|rupiah_format }}</strong>
+                  </div>
+                {% endif %}
                 {% if form_data.catatan_realisasi %}
                   <div class="small text-muted mt-1 p-2 bg-light rounded">
                     Catatan: {{ form_data.catatan_realisasi }}
                   </div>
                 {% endif %}
                 {% if form_data.lampiran_realisasi %}
-                  <div class="mt-2 pt-2 border-top d-flex align-items-center justify-content-between">
-                    <span class="text-muted small"><i class="bi bi-paperclip me-1"></i>Bukti Nota Closing:</span>
-                    <a href="/media/{{ form_data.lampiran_realisasi }}" target="_blank" class="btn btn-xs btn-outline-primary py-0.5 px-2" style="font-size: 11px;">
-                      Lihat Nota
-                    </a>
+                  <div class="mt-2 pt-2 border-top">
+                    <div class="d-flex align-items-center justify-content-between mb-1.5">
+                      <span class="text-muted small"><i class="bi bi-paperclip me-1"></i>Bukti Nota Closing:</span>
+                      <a href="/media/{{ form_data.lampiran_realisasi }}" download class="btn btn-xs btn-outline-secondary py-0.5 px-2" style="font-size: 11px;">
+                        <i class="bi bi-download me-1"></i>Unduh Nota
+                      </a>
+                    </div>
                   </div>
                 {% endif %}
               </div>
@@ -1151,4 +1234,88 @@
     {% endif %}
 
   </div>
+
+  <!-- ── Full-Page In-App Document Viewer (Tanpa Tab Baru & Tanpa Konflik Scroll) ── -->
+  <div id="biayaFullPageViewer" style="display: none; position: fixed; inset: 0; z-index: 2050; background: #111827; flex-direction: column;">
+    <div style="height: 52px; background: #1f2937; border-bottom: 1px solid #374151; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0;">
+      <div class="d-flex align-items-center gap-2 text-white text-truncate">
+        <i class="bi bi-file-earmark-text"></i>
+        <span id="biayaFullPageTitle" class="fw-semibold text-truncate" style="font-size: 14px;">Preview Dokumen</span>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-shrink-0">
+        <a href="#" id="biayaFullPageDownload" download class="btn btn-sm btn-outline-light d-inline-flex align-items-center gap-1" style="font-size: 12px;">
+          <i class="bi bi-download"></i>
+          <span>Unduh</span>
+        </a>
+        <button type="button" class="btn btn-sm btn-light fw-semibold d-inline-flex align-items-center gap-1" style="font-size: 12px;" onclick="closeBiayaFullPagePreview()">
+          <i class="bi bi-x-lg"></i>
+          <span>Tutup</span>
+        </button>
+      </div>
+    </div>
+    <div id="biayaFullPageBody" style="flex: 1 1 auto; width: 100%; height: calc(100vh - 52px); overflow: auto; display: flex; align-items: center; justify-content: center; padding: 12px; background: #111827;"></div>
+  </div>
+  <script>
+    window.openBiayaFullPagePreview = function (url, title, fname, ctype) {
+      var viewer = document.getElementById('biayaFullPageViewer');
+      var titleEl = document.getElementById('biayaFullPageTitle');
+      var bodyEl = document.getElementById('biayaFullPageBody');
+      var dlEl = document.getElementById('biayaFullPageDownload');
+      if (!viewer || !bodyEl) return;
+
+      if (titleEl) titleEl.textContent = title || 'Preview Dokumen';
+      if (dlEl) dlEl.href = url || '#';
+
+      var fLow = String(fname || url || '').toLowerCase();
+      var cLow = String(ctype || '').toLowerCase();
+      var isImg = /\.(jpg|jpeg|png|webp|gif|svg)(\?|#|$)/.test(fLow) || cLow.indexOf('image/') !== -1;
+      var isPdf = /\.pdf(\?|#|$)/.test(fLow) || cLow.indexOf('pdf') !== -1;
+
+      bodyEl.innerHTML = '';
+      if (isImg) {
+        bodyEl.style.padding = '16px';
+        var img = document.createElement('img');
+        img.src = url;
+        img.alt = title || 'Preview';
+        img.style.maxWidth = '100%';
+        img.style.maxHeight = 'calc(100vh - 84px)';
+        img.style.objectFit = 'contain';
+        img.style.background = '#ffffff';
+        img.style.borderRadius = '6px';
+        bodyEl.appendChild(img);
+      } else if (isPdf) {
+        bodyEl.style.padding = '0';
+        var ifr = document.createElement('iframe');
+        ifr.src = url + '#toolbar=1&navpanes=0';
+        ifr.style.width = '100%';
+        ifr.style.height = '100%';
+        ifr.style.border = '0';
+        ifr.style.background = '#ffffff';
+        bodyEl.appendChild(ifr);
+      } else {
+        bodyEl.innerHTML = '<div class="text-white-50 small text-center">Preview langsung tidak tersedia untuk format file ini. Klik <strong>Unduh</strong> di kanan atas.</div>';
+      }
+
+      document.body.dataset.prevOverflow = document.body.style.overflow || '';
+      document.body.style.overflow = 'hidden';
+      viewer.style.display = 'flex';
+    };
+
+    window.closeBiayaFullPagePreview = function () {
+      var viewer = document.getElementById('biayaFullPageViewer');
+      var bodyEl = document.getElementById('biayaFullPageBody');
+      if (viewer) viewer.style.display = 'none';
+      if (bodyEl) bodyEl.innerHTML = '';
+      document.body.style.overflow = document.body.dataset.prevOverflow || '';
+    };
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        var viewer = document.getElementById('biayaFullPageViewer');
+        if (viewer && viewer.style.display === 'flex') {
+          window.closeBiayaFullPagePreview();
+        }
+      }
+    });
+  </script>
 </div>
