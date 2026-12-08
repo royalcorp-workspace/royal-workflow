@@ -2542,10 +2542,289 @@ class DocumentTemplateAdmin(admin.ModelAdmin):
 # --- Shared Option List Admin ---
 
 
+class SharedOptionListItemsWidget(forms.Widget):
+    """Render SharedOptionList.items as an interactive table instead of raw JSON."""
+
+    def __init__(self, list_slug="", attrs=None):
+        super().__init__(attrs)
+        self.list_slug = list_slug or ""
+
+    def render(self, name, value, attrs=None, renderer=None):
+        if isinstance(value, str):
+            try:
+                parsed = json.loads(value) if value.strip() else []
+            except (ValueError, TypeError):
+                parsed = []
+        elif isinstance(value, list):
+            parsed = value
+        else:
+            parsed = []
+
+        slug_low = self.list_slug.lower()
+        if slug_low == "kategori-barang-pic" or any(isinstance(x, dict) and "pic" in x for x in parsed):
+            mode = "kategori_pic"
+        elif slug_low == "plafon-limit-cabang" or any(
+            isinstance(x, dict) and ("limit_anggaran" in x or "limit" in x) for x in parsed
+        ):
+            mode = "plafon_limit"
+        elif slug_low == "provider-va":
+            mode = "provider_va"
+        elif slug_low == "satuan-biaya" or all(isinstance(x, str) for x in parsed):
+            mode = "string_list"
+        else:
+            mode = "value_label"
+
+        items_json = json.dumps(parsed, ensure_ascii=False)
+        branch_choices = []
+        if mode in ("provider_va", "plafon_limit"):
+            sol_cab = SharedOptionList.objects.filter(slug="daftar-cabang-perusahaan").first()
+            if sol_cab and isinstance(sol_cab.items, list):
+                for cb in sol_cab.items:
+                    cb_val = str(cb.get("value") or cb.get("label") or "" if isinstance(cb, dict) else cb).strip()
+                    if cb_val and cb_val not in branch_choices:
+                        branch_choices.append(cb_val)
+            if not branch_choices:
+                branch_choices = [
+                    "Cabang Jakarta Pusat",
+                    "Cabang Jakarta Barat",
+                    "Cabang Bandung",
+                    "Cabang Surabaya",
+                    "Cabang Denpasar",
+                    "Cabang Medan",
+                    "Kantor Pusat (HO)",
+                ]
+            extra_opt = "ALL" if mode == "provider_va" else "DEFAULT"
+            if extra_opt not in branch_choices:
+                branch_choices.append(extra_opt)
+        branches_json = json.dumps(branch_choices, ensure_ascii=False)
+        widget_id = f"sol_editor_{name}"
+        hidden_id = (attrs or {}).get("id", f"id_{name}")
+
+        html = f"""
+        <div id="{widget_id}" class="sol-table-editor" data-mode="{mode}" data-branches='{branches_json.replace("'", "&#39;")}' style="max-width: 960px;">
+          <input type="hidden" name="{name}" id="{hidden_id}" value='{items_json.replace("'", "&#39;")}'>
+          <table style="width:100%; border-collapse:collapse; margin-bottom:10px; background:#fff; border:1px solid #d1d5db;">
+            <thead>
+              <tr style="background:#f3f4f6; text-align:left;">
+                <th style="padding:8px 10px; border-bottom:1px solid #d1d5db; width:40px; text-align:center;">No</th>
+                <th style="padding:8px 10px; border-bottom:1px solid #d1d5db;" class="sol-col-1"></th>
+                <th style="padding:8px 10px; border-bottom:1px solid #d1d5db;" class="sol-col-2"></th>
+                <th style="padding:8px 10px; border-bottom:1px solid #d1d5db; display:none;" class="sol-col-3"></th>
+                <th style="padding:8px 10px; border-bottom:1px solid #d1d5db; width:90px; text-align:center;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody class="sol-tbody"></tbody>
+          </table>
+          <button type="button" class="button sol-add-btn" style="padding:6px 12px;">+ Tambah Baris</button>
+        </div>
+        <script>
+        (function() {{
+          var root = document.getElementById("{widget_id}");
+          if (!root) return;
+          var mode = root.dataset.mode;
+          var branchList = [];
+          try {{ branchList = JSON.parse(root.dataset.branches || "[]"); }} catch (e) {{ branchList = []; }}
+          var hidden = document.getElementById("{hidden_id}");
+          var tbody = root.querySelector(".sol-tbody");
+          var col1 = root.querySelector(".sol-col-1");
+          var col2 = root.querySelector(".sol-col-2");
+          var col3 = root.querySelector(".sol-col-3");
+          var addBtn = root.querySelector(".sol-add-btn");
+
+          if (mode === "kategori_pic") {{
+            col1.textContent = "Kategori Barang";
+            col2.textContent = "Nama PIC";
+            addBtn.textContent = "+ Tambah Kategori & PIC";
+          }} else if (mode === "plafon_limit") {{
+            col1.textContent = "Cabang / Unit Kerja";
+            col2.textContent = "Limit Anggaran (Rp)";
+            addBtn.textContent = "+ Tambah Cabang & Limit";
+          }} else if (mode === "provider_va") {{
+            col1.textContent = "Cabang / Unit Kerja";
+            col2.textContent = "Nama Bank / Provider VA";
+            col3.style.display = "";
+            col3.textContent = "Nomor Virtual Account";
+            addBtn.textContent = "+ Tambah VA Cabang";
+          }} else if (mode === "string_list") {{
+            col1.textContent = "Nama Satuan / Opsi";
+            col2.style.display = "none";
+            addBtn.textContent = "+ Tambah Satuan";
+          }} else {{
+            col1.textContent = "Nilai (Value)";
+            col2.textContent = "Label Tampilan";
+            addBtn.textContent = "+ Tambah Opsi";
+          }}
+
+          var data = [];
+          try {{
+            data = JSON.parse(hidden.value || "[]");
+            if (!Array.isArray(data)) data = [];
+          }} catch (e) {{
+            data = [];
+          }}
+
+          function fmtDots(v) {{
+            var d = String(v || "").replace(/[^0-9]/g, "");
+            if (!d) return "";
+            var n = parseInt(d, 10);
+            return isNaN(n) ? "" : n.toString().replace(/\\B(?=(\\d{{3}})+(?!\\d))/g, ".");
+          }}
+
+          function parseNum(v) {{
+            var d = String(v || "").replace(/[^0-9]/g, "");
+            var n = parseInt(d, 10);
+            return isNaN(n) ? 0 : n;
+          }}
+
+          function syncHidden() {{
+            var out = [];
+            tbody.querySelectorAll("tr").forEach(function(tr) {{
+              var i1 = tr.querySelector(".sol-in-1");
+              var i2 = tr.querySelector(".sol-in-2");
+              var i3 = tr.querySelector(".sol-in-3");
+              var v1 = i1 ? i1.value.trim() : "";
+              if (!v1) return;
+              if (mode === "kategori_pic") {{
+                var pic = i2 ? i2.value.trim() : "";
+                out.push({{ value: v1, label: v1, pic: pic }});
+              }} else if (mode === "plafon_limit") {{
+                var lim = parseNum(i2 ? i2.value : "0");
+                out.push({{ value: v1, label: v1, limit_anggaran: lim }});
+              }} else if (mode === "provider_va") {{
+                var prov = i2 ? i2.value.trim() : "";
+                var noVa = i3 ? i3.value.trim() : "";
+                if (prov) {{
+                  out.push({{ cabang: v1, value: prov, label: prov, nomor_va: noVa }});
+                }}
+              }} else if (mode === "string_list") {{
+                out.push(v1);
+              }} else {{
+                var lbl = i2 ? i2.value.trim() : "";
+                out.push({{ value: v1, label: lbl || v1 }});
+              }}
+            }});
+            hidden.value = JSON.stringify(out);
+          }}
+
+          function renumber() {{
+            tbody.querySelectorAll("tr").forEach(function(tr, idx) {{
+              var noCell = tr.querySelector(".sol-no");
+              if (noCell) noCell.textContent = idx + 1;
+            }});
+          }}
+
+          function addRow(item) {{
+            var tr = document.createElement("tr");
+            var v1 = "", v2 = "", v3 = "";
+            if (typeof item === "string") {{
+              v1 = (mode === "provider_va") ? "ALL" : item;
+              if (mode === "provider_va") v2 = item;
+            }} else if (item && typeof item === "object") {{
+              if (mode === "provider_va") {{
+                v1 = item.cabang || "ALL";
+                v2 = item.value || item.label || "";
+                v3 = item.nomor_va || "";
+              }} else {{
+                v1 = item.value || item.label || "";
+                if (mode === "kategori_pic") v2 = item.pic || "";
+                else if (mode === "plafon_limit") v2 = fmtDots(item.limit_anggaran !== undefined ? item.limit_anggaran : (item.limit || 0));
+                else v2 = item.label || v1;
+              }}
+            }}
+
+            var td2Html = (mode === "string_list")
+              ? ""
+              : '<td style="padding:6px 8px; border-bottom:1px solid #e5e7eb;"><input type="text" class="vTextField sol-in-2" style="width:100%; box-sizing:border-box;" value="' + String(v2).replace(/"/g, "&quot;") + '" placeholder="' + (mode === "plafon_limit" ? "Contoh: 15.000.000" : (mode === "provider_va" ? "Contoh: Mandiri VA" : "Isi nilai...")) + '"></td>';
+
+            var td3Html = (mode === "provider_va")
+              ? '<td style="padding:6px 8px; border-bottom:1px solid #e5e7eb;"><input type="text" class="vTextField sol-in-3" style="width:100%; box-sizing:border-box;" value="' + String(v3).replace(/"/g, "&quot;") + '" placeholder="Contoh: 889081234567890"></td>'
+              : "";
+
+            var td1Html = '';
+            if (mode === "provider_va" || mode === "plafon_limit") {{
+              var optsHtml = '<option value="">-- Pilih Cabang --</option>';
+              var matchedBranch = false;
+              branchList.forEach(function(b) {{
+                var isSel = (v1 && b.toLowerCase() === String(v1).toLowerCase());
+                if (isSel) matchedBranch = true;
+                var bLbl = (b === "ALL") ? "Semua Cabang (ALL)" : (b === "DEFAULT" ? "Default Plafon Cabang (DEFAULT)" : b);
+                optsHtml += '<option value="' + b.replace(/"/g, "&quot;") + '"' + (isSel ? ' selected' : '') + '>' + bLbl + '</option>';
+              }});
+              if (v1 && !matchedBranch) {{
+                optsHtml += '<option value="' + String(v1).replace(/"/g, "&quot;") + '" selected>' + String(v1) + '</option>';
+              }}
+              td1Html = '<td style="padding:6px 8px; border-bottom:1px solid #e5e7eb;"><select class="sol-in-1" style="width:100%; box-sizing:border-box; padding:5px 8px;">' + optsHtml + '</select></td>';
+            }} else {{
+              td1Html = '<td style="padding:6px 8px; border-bottom:1px solid #e5e7eb;"><input type="text" class="vTextField sol-in-1" style="width:100%; box-sizing:border-box;" value="' + String(v1).replace(/"/g, "&quot;") + '" placeholder="Isi nilai..."></td>';
+            }}
+
+            tr.innerHTML =
+              '<td class="sol-no" style="padding:6px 8px; border-bottom:1px solid #e5e7eb; text-align:center; font-weight:600;"></td>' +
+              td1Html +
+              td2Html +
+              td3Html +
+              '<td style="padding:6px 8px; border-bottom:1px solid #e5e7eb; text-align:center;"><button type="button" class="button sol-del-btn" style="background:#dc2626; color:#fff; border-color:#dc2626; padding:4px 8px;">Hapus</button></td>';
+
+            var in1 = tr.querySelector(".sol-in-1");
+            var in2 = tr.querySelector(".sol-in-2");
+            var in3 = tr.querySelector(".sol-in-3");
+            var delBtn = tr.querySelector(".sol-del-btn");
+
+            in1.addEventListener(in1.tagName === "SELECT" ? "change" : "input", syncHidden);
+            if (in2) {{
+              in2.addEventListener("input", function() {{
+                if (mode === "plafon_limit") {{
+                  in2.value = fmtDots(in2.value);
+                }}
+                syncHidden();
+              }});
+            }}
+            if (in3) {{
+              in3.addEventListener("input", syncHidden);
+            }}
+            delBtn.addEventListener("click", function() {{
+              tr.remove();
+              renumber();
+              syncHidden();
+            }});
+
+            tbody.appendChild(tr);
+            renumber();
+          }}
+
+          if (data.length === 0) {{
+            addRow("");
+          }} else {{
+            data.forEach(addRow);
+          }}
+          syncHidden();
+
+          addBtn.addEventListener("click", function() {{
+            addRow("");
+            syncHidden();
+          }});
+        }})();
+        </script>
+        """
+        return mark_safe(html)
+
+
+class SharedOptionListAdminForm(forms.ModelForm):
+    class Meta:
+        model = SharedOptionList
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        slug = getattr(self.instance, "slug", "") or ""
+        self.fields["items"].widget = SharedOptionListItemsWidget(list_slug=slug)
+
+
 @admin.register(SharedOptionList)
 class SharedOptionListAdmin(admin.ModelAdmin):
     """Admin for centrally managed reusable option lists."""
 
+    form = SharedOptionListAdminForm
     list_display = ("name", "slug", "item_count", "is_active", "updated_at")
     list_filter = ("is_active",)
     search_fields = ("name", "slug")
@@ -2555,14 +2834,9 @@ class SharedOptionListAdmin(admin.ModelAdmin):
     fieldsets = (
         (None, {"fields": ("name", "slug", "is_active")}),
         (
-            "Options",
+            "Daftar Master Data",
             {
                 "fields": ("items",),
-                "description": (
-                    "JSON array of options. Each item is either a string "
-                    '(e.g. "Engineering") or an object (e.g. '
-                    '{"value": "eng", "label": "Engineering"}).'
-                ),
             },
         ),
         (

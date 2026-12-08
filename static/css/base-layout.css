@@ -52,6 +52,19 @@ body {
     flex-shrink: 0;
 }
 
+@media (min-width: 992px) {
+    body.modal-open .sidebar-wrapper {
+        position: fixed !important;
+        top: 0;
+        left: 0;
+        z-index: 1020;
+    }
+    body.modal-open .main-wrapper,
+    body.modal-open .main-content {
+        margin-left: 280px;
+    }
+}
+
 .sidebar-header {
     height: 64px;
     padding: 0 20px;

@@ -252,6 +252,11 @@ table.dataTable.no-footer,
   -webkit-overflow-scrolling: touch;
 }
 
+.approvals-container .dataTables_wrapper {
+  width: 100%;
+  max-width: 100%;
+}
+
 @media (min-width: 992px) {
   .approvals-container .table-responsive {
     overflow-x: auto !important;
@@ -272,17 +277,19 @@ table.dataTable.no-footer,
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  padding: 0.7rem 0.75rem;
+  padding: 0.65rem 0.65rem;
   border-bottom: 1px solid #e2e8f0 !important;
   border-top: none !important;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.25;
+  vertical-align: middle;
 }
 
 #approvalsTable tbody td,
 #submissionsTable tbody td,
 #completedTable tbody td,
 .approvals-table tbody td {
-  padding: 0.75rem 0.75rem;
+  padding: 0.7rem 0.65rem;
   border-bottom: 1px solid #f1f5f9 !important;
   font-size: 13px;
   color: #334155;
@@ -296,7 +303,8 @@ table.dataTable.no-footer,
 #completedTable th:last-child,
 #completedTable td:last-child {
   white-space: nowrap;
-  min-width: 110px;
+  min-width: 165px;
+  text-align: right;
 }
 
 #approvalsTable tbody tr:hover td,
