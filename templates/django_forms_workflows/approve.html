@@ -773,6 +773,43 @@
         <form method="post" enctype="multipart/form-data" id="approval-decision-form" data-approval-form-enhancements="true">
           {% csrf_token %}
 
+          {% if submission.form_definition.slug == 'pengajuan-biaya' and task.workflow_stage and task.workflow_stage.order == 6 %}
+            <div class="p-3 mb-4 rounded border border-primary-subtle bg-primary bg-opacity-10">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <h6 class="fw-bold text-primary mb-0 d-flex align-items-center gap-1.5 small text-uppercase">
+                  <i class="bi bi-file-earmark-check-fill"></i>
+                  <span>Data Penyandingan Dokumen PWVM (JDE)</span>
+                </h6>
+                <span class="badge bg-primary text-white font-monospace" style="font-size: 10.5px;">Verifikasi Finance Pusat</span>
+              </div>
+              <div class="row g-2 small">
+                <div class="col-12 col-md-6">
+                  <div class="p-2 rounded bg-white border h-100">
+                    <div class="text-muted" style="font-size: 11px;">No. Dokumen PWVM (JDE) dari Kasir Cabang</div>
+                    <div class="fw-bold text-primary font-monospace fs-6 mt-0.5">
+                      {{ submission.form_data.nomor_pwvm|default:submission.form_data.nomor_ppvm|default:"-" }}
+                    </div>
+                    {% if submission.form_data.realisasi_submitted_at %}
+                      <div class="text-muted mt-0.5" style="font-size: 11px;">Diserahkan: {{ submission.form_data.realisasi_submitted_at }}</div>
+                    {% endif %}
+                  </div>
+                </div>
+                <div class="col-12 col-md-6">
+                  <div class="p-2 rounded bg-white border h-100">
+                    <div class="text-muted" style="font-size: 11px;">Nominal Transfer &amp; Referensi Pencairan (Finance)</div>
+                    <div class="fw-bold text-success font-monospace fs-6 mt-0.5">
+                      {% if submission.form_data.nominal_transfer %}{{ submission.form_data.nominal_transfer|rupiah_format }}{% else %}{{ submission.form_data.total_nominal|default:0|rupiah_format }}{% endif %}
+                    </div>
+                    <div class="text-muted mt-0.5" style="font-size: 11px;">
+                      Tgl Transfer: <strong>{{ submission.form_data.tanggal_transfer_dana|default:"-" }}</strong>
+                      {% if submission.form_data.nomor_referensi_transfer %} &bull; Ref: <span class="font-monospace">{{ submission.form_data.nomor_referensi_transfer }}</span>{% endif %}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          {% endif %}
+
           {# Step-specific form fields if defined #}
           {% if has_approval_step_fields and approval_step_form %}
             <div class="mb-4">

@@ -23,7 +23,7 @@
     {% if any_exportable or any_pdf_exportable or can_push_notifications %}
     <div class="d-flex align-items-center gap-2">
       {% if can_push_notifications %}
-      <button type="button" class="btn btn-sm btn-warning text-dark fw-semibold d-inline-flex align-items-center gap-1.5" id="headerPushNotifBtn" disabled>
+      <button type="button" class="btn btn-sm btn-warning text-dark fw-semibold d-inline-flex align-items-center gap-1.5 d-none" id="headerPushNotifBtn">
         <i class="bi bi-bell-fill"></i>
         <span>Push Notifikasi</span>
       </button>

@@ -3861,8 +3861,25 @@ def approval_inbox(request):
         submission__form_definition__workflows__allow_bulk_pdf_export=True
     ).exists()
 
+    can_push_notifications = (
+        _user_can_push_notifications(request.user)
+        and base_tasks.filter(
+            submission__form_definition__slug__in=(
+                "permohonan-kontrak",
+                "pengajuan-biaya",
+                "release-credit-limit",
+            ),
+            submission__status__in=("pending_approval", "submitted"),
+        )
+        .filter(
+            models.Q(workflow_stage__isnull=True)
+            | models.Q(workflow_stage__allow_push_notification=True)
+        )
+        .exists()
+    )
+
     # Compute default sort column index for DataTables (submitted_at)
-    _exp_off = 1 if (any_exportable or any_pdf_exportable) else 0
+    _exp_off = 1 if (any_exportable or any_pdf_exportable or can_push_notifications) else 0
     _cat_off = 0 if category_slug else 1
     # columns: [checkbox?] [category?] actions form submitter step_num assigned submitted_at
     default_sort_col = _exp_off + _cat_off + 1 + 4  # index of submitted_at
@@ -3882,7 +3899,7 @@ def approval_inbox(request):
             "form_fields": form_fields,
             "any_exportable": any_exportable,
             "any_pdf_exportable": any_pdf_exportable,
-            "can_push_notifications": _user_can_push_notifications(request.user),
+            "can_push_notifications": can_push_notifications,
             "default_sort_col": default_sort_col,
             # Role-scope filter (None or "reviewing" or "overseeing");
             # available_role_filters is the set the user has access to so
@@ -5331,7 +5348,7 @@ def completed_approvals(request):
             "status_filter": status_filter,
             "any_exportable": any_exportable,
             "any_pdf_exportable": any_pdf_exportable,
-            "can_push_notifications": _user_can_push_notifications(request.user),
+            "can_push_notifications": False,
             "form_fields": form_fields,
             "default_sort_col": default_sort_col,
         },
@@ -5570,29 +5587,9 @@ def submit_realisasi_biaya(request, submission_id):
         messages.error(request, "Nomor Dokumen PWVM (JDE) wajib diisi sebelum submit laporan realisasi.")
         return redirect("forms_workflows:submission_detail", submission_id=submission_id)
 
-    realisasi_nominal = request.POST.get("realisasi_nominal")
-    catatan_realisasi = (request.POST.get("catatan_realisasi") or "").strip()
-
     submission.form_data = submission.form_data or {}
     submission.form_data["nomor_ppvm"] = nomor_pwvm
     submission.form_data["nomor_pwvm"] = nomor_pwvm
-
-    if realisasi_nominal:
-        try:
-            cleaned_nominal = str(realisasi_nominal).replace("Rp", "").replace(".", "").replace(",", ".").strip()
-            submission.form_data["realisasi_nominal"] = int(round(float(cleaned_nominal)))
-        except (ValueError, TypeError):
-            submission.form_data["realisasi_nominal"] = realisasi_nominal
-
-    if catatan_realisasi:
-        submission.form_data["catatan_realisasi"] = catatan_realisasi
-
-    if "lampiran_realisasi" in request.FILES:
-        from django.core.files.storage import default_storage
-        up_file = request.FILES["lampiran_realisasi"]
-        saved_path = default_storage.save(f"realisasi_biaya/{submission.id}_{up_file.name}", up_file)
-        submission.form_data["lampiran_realisasi"] = saved_path
-
     submission.form_data["realisasi_submitted_at"] = timezone.now().strftime("%d %b %Y, %H:%M WIB")
     submission.save(update_fields=["form_data"])
 
@@ -5603,9 +5600,10 @@ def submit_realisasi_biaya(request, submission_id):
 
     if task:
         task.status = "approved"
+        task.decision = "approve"
         task.completed_by = request.user
         task.completed_at = timezone.now()
-        task.comment = f"Laporan Realisasi & No. PWVM '{nomor_pwvm}' diserahkan oleh Pemohon."
+        task.comments = f"No. PWVM '{nomor_pwvm}' diserahkan oleh Pemohon."
         task.save()
 
         from .workflow_engine import handle_approval
@@ -5613,61 +5611,24 @@ def submit_realisasi_biaya(request, submission_id):
         if workflow:
             handle_approval(submission, task, workflow)
 
-        # Auto-skip Stage 3 (GM Pusat) with full audit & task log when PIC Pusat confirms manual GM signature
-        if is_skip_gm_manual and not task.sub_workflow_instance_id:
-            from .workflow_engine import handle_approval as _handle_approval_skip
-
-            gm_task = submission.approval_tasks.filter(
-                status="pending", workflow_stage__order=3
-            ).order_by("-id").first()
-            signer_display = request.user.get_full_name() or request.user.username
-            now_ts = timezone.now()
-            now_str = now_ts.strftime("%d %b %Y, %H:%M WIB")
-            skip_comment = f"Di-skip otomatis: GM sudah tanda tangan manual di lapangan (dicatat oleh {signer_display})."
-            if comments:
-                skip_comment += f" Catatan: {comments}"
-
-            if gm_task:
-                gm_task.status = "approved"
-                gm_task.decision = "approve"
-                gm_task.completed_by = request.user
-                gm_task.completed_at = now_ts
-                gm_task.comments = skip_comment
-                gm_task.save()
-
-                submission.form_data = submission.form_data or {}
-                stamps = dict(submission.form_data.get("e_signatures") or {})
-                stamps["stage_3"] = {
-                    "approver_name": "General Manager (TTD Manual)",
-                    "approver_username": request.user.username,
-                    "stage_name": gm_task.workflow_stage.name if gm_task.workflow_stage else "Review Pengajuan oleh GM Pusat",
-                    "stage_order": 3,
-                    "stamped_at": now_str,
-                    "stamp_type": "manual_field_signature",
-                    "recorded_by": signer_display,
-                    "is_stamped": True,
-                }
-                submission.form_data["e_signatures"] = stamps
-                submission.form_data["gm_manual_approved"] = True
-                submission.form_data["gm_manual_recorded_by"] = signer_display
-                submission.save(update_fields=["form_data"])
-
-                _handle_approval_skip(submission, gm_task, workflow)
-
-                AuditLog.objects.create(
-                    action="approve_skip_gm",
-                    object_type="FormSubmission",
-                    object_id=submission.id,
-                    user=request.user,
-                    user_ip=get_client_ip(request),
-                    changes={
-                        "task_id": task.id,
-                        "skipped_gm_task_id": gm_task.id,
-                        "gm_manual_approval": True,
-                        "recorded_by": signer_display,
-                        "comments": comments,
-                    },
+        # Ensure Stage 6 (Finance) task exists and is assigned properly
+        from .models import WorkflowStage
+        stage6 = WorkflowStage.objects.filter(workflow=workflow, order=6).first() if workflow else None
+        if stage6:
+            if not submission.approval_tasks.filter(status="pending", workflow_stage=stage6).exists():
+                grp6 = stage6.approval_groups.first()
+                ApprovalTask.objects.create(
+                    submission=submission,
+                    workflow_stage=stage6,
+                    assigned_group=grp6,
+                    stage_number=6,
+                    step_number=6,
+                    step_name=stage6.name,
+                    status="pending",
                 )
+            submission.status = "pending_approval"
+            submission.current_step = 6
+            submission.save(update_fields=["status", "current_step"])
 
     AuditLog.objects.create(
         action="realisasi_submitted",
@@ -5677,7 +5638,7 @@ def submit_realisasi_biaya(request, submission_id):
         user_ip=get_client_ip(request),
         changes={
             "nomor_pwvm": nomor_pwvm,
-            "realisasi_nominal": submission.form_data.get("realisasi_nominal"),
+            "nominal_transfer": submission.form_data.get("nominal_transfer"),
         },
     )
 
@@ -8436,8 +8397,22 @@ def approval_inbox_ajax(request):
         sub = task.submission
         wf = getattr(sub.form_definition, "workflow", None)
         can_exp = wf and (wf.allow_bulk_export or wf.allow_bulk_pdf_export)
-        is_kontrak_toko = bool(sub.form_definition and sub.form_definition.slug == "permohonan-kontrak")
-        can_push_row = can_push_user and is_kontrak_toko and sub.status in ("pending_approval", "submitted")
+        is_push_eligible_form = bool(
+            sub.form_definition
+            and sub.form_definition.slug
+            in ("permohonan-kontrak", "pengajuan-biaya", "release-credit-limit")
+        )
+        stage_allows_push = (
+            task.workflow_stage.allow_push_notification
+            if task.workflow_stage
+            else True
+        )
+        can_push_row = (
+            can_push_user
+            and is_push_eligible_form
+            and stage_allows_push
+            and sub.status in ("pending_approval", "submitted")
+        )
         approve_url = reverse("forms_workflows:approve_submission", args=[task.id])
         det_url = reverse("forms_workflows:submission_detail", args=[sub.id])
 
@@ -8593,7 +8568,7 @@ def approval_inbox_ajax(request):
         row = {
             "DT_RowId": f"row_{task.id}",
             "checkbox": (
-                f'<input type="checkbox" name="submission_ids" value="{sub.id}" class="export-check">'
+                f'<input type="checkbox" name="submission_ids" value="{sub.id}" class="export-check" data-can-push="{"1" if can_push_row else "0"}">'
                 if (can_exp or can_push_row)
                 else ""
             ),

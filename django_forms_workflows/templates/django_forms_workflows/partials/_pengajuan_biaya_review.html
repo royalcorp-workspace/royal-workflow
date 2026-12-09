@@ -651,7 +651,7 @@
           </div>
         </button>
       </h2>
-      <div id="collapseBiayaRealisasi" class="accordion-collapse collapse {% if submission.current_stage_order == 5 %}show{% endif %}" aria-labelledby="headingBiayaRealisasi">
+      <div id="collapseBiayaRealisasi" class="accordion-collapse collapse {% if submission.current_stage_order == 5 or submission.current_stage_order == 6 %}show{% endif %}" aria-labelledby="headingBiayaRealisasi">
         <div class="accordion-body biaya-card-body bg-white border-top">
           <div class="row g-3">
             {# Detail Eksekusi Pencairan Dana Finance #}
@@ -705,6 +705,9 @@
                   {% endif %}
                 </div>
                 {% if not form_data.nomor_ppvm and submission.current_stage_order == 5 and submission.submitter == user or not form_data.nomor_ppvm and submission.current_stage_order == 5 and user.is_superuser %}
+                  <div class="small text-dark mt-1 mb-2">
+                    Nominal Transfer (Finance): <strong class="font-monospace text-success">{% if form_data.nominal_transfer %}{{ form_data.nominal_transfer|rupiah_format }}{% else %}{{ form_data.total_nominal|default:0|rupiah_format }}{% endif %}</strong>
+                  </div>
                   <form method="post" action="{% url 'forms_workflows:submit_realisasi_biaya' submission.id %}" class="mt-2">
                     {% csrf_token %}
                     <div class="mb-2">
@@ -713,55 +716,23 @@
                       </label>
                       <input type="text" name="nomor_ppvm" id="id_nomor_ppvm" class="form-control form-control-sm font-monospace fw-semibold" placeholder="Contoh: PWVM-2026-00123" value="{{ form_data.nomor_ppvm|default:'' }}" required>
                     </div>
-                    <div class="mb-2">
-                      <label for="id_realisasi_nominal_display" class="form-label text-dark fw-semibold small mb-1">
-                        Nominal Realisasi (Rp) <span class="text-danger">*</span>
-                      </label>
-                      <div class="input-group input-group-sm">
-                        <span class="input-group-text bg-light fw-semibold">Rp</span>
-                        <input type="text" inputmode="numeric" id="id_realisasi_nominal_display" class="form-control font-monospace text-end" placeholder="0" required>
-                      </div>
-                      <input type="hidden" name="realisasi_nominal" id="id_realisasi_nominal" value="{{ form_data.realisasi_nominal|default:form_data.total_nominal|default:'' }}">
-                    </div>
                     <button type="submit" class="btn btn-primary btn-sm fw-semibold w-100 d-inline-flex align-items-center justify-content-center gap-1.5 shadow-sm">
                       <i class="bi bi-send-check"></i>
                       <span>Submit</span>
                     </button>
-                    <div class="form-text text-muted mt-1" style="font-size: 11px;">Masukkan Nomor Dokumen PWVM dari JDE dan nominal realisasi riil untuk lanjut ke verifikasi akhir Finance Pusat.</div>
+                    <div class="form-text text-muted mt-1" style="font-size: 11px;">Masukkan Nomor Dokumen PWVM dari JDE untuk melanjutkan ke tahap verifikasi Finance.</div>
                   </form>
-                  <script>
-                    (function () {
-                      var disp = document.getElementById('id_realisasi_nominal_display');
-                      var hidden = document.getElementById('id_realisasi_nominal');
-                      if (!disp || !hidden) return;
-                      function fmtRpDigits(val) {
-                        var digits = String(val || '').replace(/[^0-9]/g, '');
-                        if (!digits) return { raw: '', fmt: '' };
-                        var n = parseInt(digits, 10);
-                        if (isNaN(n) || n <= 0) return { raw: '', fmt: '' };
-                        return { raw: String(n), fmt: n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') };
-                      }
-                      var initRes = fmtRpDigits(hidden.value);
-                      hidden.value = initRes.raw;
-                      disp.value = initRes.fmt;
-                      disp.addEventListener('input', function () {
-                        var res = fmtRpDigits(disp.value);
-                        hidden.value = res.raw;
-                        disp.value = res.fmt;
-                      });
-                    })();
-                  </script>
                 {% else %}
                   <div class="small text-dark mt-1">
                     No. Dokumen PWVM (JDE): 
-                    {% if form_data.nomor_ppvm %}
-                      <span class="biaya-code-badge fw-bold text-primary font-monospace fs-6">{{ form_data.nomor_ppvm }}</span>
+                    {% if form_data.nomor_pwvm or form_data.nomor_ppvm %}
+                      <span class="biaya-code-badge fw-bold text-primary font-monospace fs-6">{{ form_data.nomor_pwvm|default:form_data.nomor_ppvm }}</span>
                     {% else %}
                       <span class="text-danger fw-semibold fst-italic">(Wajib diisi oleh Pemohon pada Tahap Realisasi)</span>
                     {% endif %}
                   </div>
                   <div class="small text-dark mt-1">
-                    Total Realisasi Biaya: <strong>{{ form_data.realisasi_nominal|default:form_data.total_nominal|rupiah_format }}</strong>
+                    Nominal Transfer (Finance): <strong class="font-monospace">{% if form_data.nominal_transfer %}{{ form_data.nominal_transfer|rupiah_format }}{% else %}{{ form_data.total_nominal|default:0|rupiah_format }}{% endif %}</strong>
                   </div>
                 {% endif %}
                 {% if form_data.catatan_realisasi %}
