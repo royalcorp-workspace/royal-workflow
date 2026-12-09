@@ -172,9 +172,9 @@ def forms_workflows(request):
                         }
 
                     try:
-                        hub_url = reverse("forms_workflows:form_submission_hub", kwargs={"slug": form.slug})
+                        hub_url = reverse("forms_workflows:form_submit", kwargs={"slug": form.slug})
                     except Exception:
-                        hub_url = f"/forms/{form.slug}/"
+                        hub_url = f"/forms/{form.slug}/submit/"
 
                     cat_map[cat_key]["forms"].append({
                         "slug": form.slug,
@@ -187,8 +187,10 @@ def forms_workflows(request):
             except Exception:
                 sidebar_categories = []
 
+    fw_site_name = fw_settings.get("SITE_NAME", "Django Forms Workflows")
     return {
-        "site_name": fw_settings.get("SITE_NAME", "Django Forms Workflows"),
+        "site_name": fw_site_name,
+        "fw_site_name": fw_site_name,
         "user_is_approver": user_is_approver,
         "sidebar_categories": sidebar_categories,
     }

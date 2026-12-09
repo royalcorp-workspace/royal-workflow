@@ -23,234 +23,21 @@ body {
     color: #ffffff;
 }
 
-/* ── App Layout ── */
-.app-layout {
-    display: flex;
-    min-height: 100vh;
-    width: 100%;
-    align-items: stretch;
-    position: relative;
+/* ── Top Navbar Contrast Overrides ── */
+.navbar {
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
 }
 
-/* ── Sidebar Component (Persistent & Sticky) ── */
-.sidebar-wrapper {
-    width: 280px;
-    min-width: 280px;
-    max-width: 300px;
-    background-color: #0f172a; /* Slate 900 */
-    display: flex;
-    flex-direction: column;
-    position: sticky;
-    top: 0;
-    height: 100vh;
-    min-height: 100vh;
-    max-height: 100vh;
-    align-self: flex-start;
-    overflow-y: auto;
-    z-index: 1020;
-    border-right: 1px solid #1e293b;
-    flex-shrink: 0;
+.navbar-dark #notificationBellDropdown {
+    color: rgba(255, 255, 255, 0.85);
 }
 
-.sidebar-header {
-    height: 64px;
-    padding: 0 20px;
-    display: flex;
-    align-items: center;
-    border-bottom: 1px solid #1e293b;
+.navbar-dark #notificationBellDropdown .bi-bell {
+    color: rgba(255, 255, 255, 0.85) !important;
 }
 
-.sidebar-brand-icon {
-    width: 32px;
-    height: 32px;
-    background-color: #2563eb;
-    color: #ffffff;
-    border-radius: 6px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 16px;
-    margin-right: 12px;
-}
-
-.sidebar-brand-text {
-    font-size: 16px;
-    font-weight: 700;
-    color: #ffffff;
-    letter-spacing: -0.01em;
-}
-
-.sidebar-nav {
-    padding: 20px 12px;
-    flex-grow: 1;
-}
-
-.nav-section-title {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: #64748b;
-    padding: 0 12px;
-    margin-bottom: 8px;
-}
-
-.sidebar-link {
-    display: flex;
-    align-items: center;
-    padding: 9px 12px;
-    margin-bottom: 2px;
-    color: #94a3b8;
-    text-decoration: none;
-    font-size: 13.5px;
-    font-weight: 500;
-    border-radius: 6px;
-    border-left: 3px solid transparent;
-    transition: background-color 0.12s ease, color 0.12s ease;
-}
-
-.sidebar-link:hover {
-    background-color: #1e293b;
-    color: #f1f5f9;
-}
-
-.sidebar-link.active {
-    background-color: #1e293b;
-    color: #ffffff;
-    font-weight: 600;
-    border-left: 3px solid #3b82f6;
-}
-
-.sidebar-link i {
-    font-size: 16px;
-    width: 22px;
-    margin-right: 10px;
-    color: inherit;
-}
-
-/* ── Sidebar Department Navigation & Collapsible Items ── */
-.sidebar-dept-group {
-    margin-top: 1.25rem;
-}
-
-.sidebar-category-header {
-    color: #cbd5e1;
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    cursor: pointer;
-    padding: 8px 12px;
-    border-radius: 6px;
-    transition: background-color 0.15s ease, color 0.15s ease;
-    user-select: none;
-}
-
-.sidebar-category-header:hover {
-    background-color: #1e293b;
-    color: #f8fafc;
-}
-
-.sidebar-category-header .toggle-arrow {
-    font-size: 0.75rem;
-    transition: transform 0.2s ease;
-    color: #94a3b8;
-}
-
-.sidebar-category-header:hover .toggle-arrow {
-    color: #ffffff;
-}
-
-.sidebar-category-header.collapsed .toggle-arrow {
-    transform: rotate(-90deg);
-}
-
-.sidebar-link.sidebar-nested-link {
-    font-size: 13px;
-    padding: 8px 10px;
-    color: #94a3b8;
-    border-radius: 6px;
-    margin-bottom: 2px;
-    border-left: 3px solid transparent;
-    transition: all 0.15s ease;
-    line-height: 1.4;
-    white-space: normal;
-}
-
-.sidebar-link.sidebar-nested-link i {
-    font-size: 14px;
-    width: 18px;
-    margin-right: 8px;
-    color: #64748b;
-    flex-shrink: 0;
-}
-
-.sidebar-link.sidebar-nested-link:hover {
-    background-color: #1e293b;
-    color: #f1f5f9;
-}
-
-.sidebar-link.sidebar-nested-link:hover i {
-    color: #93c5fd;
-}
-
-.sidebar-link.sidebar-nested-link.active {
-    background-color: rgba(59, 130, 246, 0.16);
-    color: #ffffff;
-    font-weight: 600;
-    border-left: 3px solid #3b82f6;
-}
-
-.sidebar-link.sidebar-nested-link.active i {
-    color: #60a5fa;
-}
-
-.sidebar-link.disabled-link {
-    opacity: 0.45;
-    cursor: default;
-    user-select: none;
-    padding: 7px 10px;
-}
-
-.sidebar-link.disabled-link:hover {
-    background-color: transparent;
-    color: #94a3b8;
-}
-
-.badge-dept-mock {
-    font-size: 9.5px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 2px 6px;
-    border-radius: 4px;
-    background-color: #1e293b;
-    color: #64748b;
-    border: 1px solid #334155;
-}
-
-/* ── Main Content Wrapper ── */
-.main-wrapper,
-.main-content {
-    flex-grow: 1;
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 100vh;
-    background-color: #f8fafc;
-}
-
-/* ── Topbar Component ── */
-.topbar-wrapper {
-    height: 64px;
-    background-color: #ffffff;
-    border-bottom: 1px solid #e2e8f0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 28px;
-    position: sticky;
-    top: 0;
-    z-index: 1000;
+.navbar-dark #notificationBellDropdown:hover .bi-bell {
+    color: #ffffff !important;
 }
 
 .topbar-breadcrumb {
@@ -534,45 +321,7 @@ body {
     max-width: 520px !important;
 }
 
-/* ── Mobile Sidebar Drawer & Responsive Breakpoints ── */
-.sidebar-backdrop {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background-color: rgba(15, 23, 42, 0.55);
-    backdrop-filter: blur(2px);
-    z-index: 1040;
-}
-.sidebar-backdrop.show {
-    display: block;
-}
-
-@media (max-width: 991.98px) {
-    .sidebar-wrapper {
-        position: fixed;
-        top: 0;
-        left: 0;
-        bottom: 0;
-        height: 100vh;
-        width: 260px;
-        min-width: 260px;
-        transform: translateX(-100%);
-        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-        z-index: 1050;
-        box-shadow: 0 0 25px rgba(0, 0, 0, 0.35);
-    }
-    .sidebar-wrapper.show {
-        transform: translateX(0);
-    }
-    .topbar-wrapper {
-        padding: 0 16px;
-        height: 60px;
-    }
-    .content-body {
-        padding: 16px;
-    }
-}
-
+/* ── Responsive Breadcrumb Breakpoints ── */
 @media (max-width: 575.98px) {
     .topbar-breadcrumb .crumb-root,
     .topbar-breadcrumb .crumb-sep {
@@ -580,12 +329,6 @@ body {
     }
     .topbar-breadcrumb {
         font-size: 13px;
-    }
-    .user-meta {
-        display: none;
-    }
-    .content-body {
-        padding: 12px;
     }
     .app-footer {
         padding: 12px 16px;

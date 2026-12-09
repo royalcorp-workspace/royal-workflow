@@ -764,7 +764,7 @@ def form_submit(request, slug):
             )
             if existing:
                 messages.error(request, "You have already submitted this form.")
-                return redirect("forms_workflows:form_submission_hub", slug=form_def.slug)
+                return redirect("forms_workflows:my_submissions")
 
     # Drafts are only loaded when explicitly requested via draft_id / draft parameter
     draft = None
@@ -883,7 +883,7 @@ def form_submit(request, slug):
                 comments="Saved as draft",
             )
             messages.success(request, "Draf pengajuan berhasil disimpan.")
-            return redirect("forms_workflows:form_submission_hub", slug=form_def.slug)
+            return redirect("forms_workflows:my_submissions")
 
         # ------------------------------------------------------------------ #
         # Full submission: validate then save.                                #
@@ -907,10 +907,69 @@ def form_submit(request, slug):
                 # Ignore malformed client metadata and keep newly stashed uploads.
                 pass
 
+        post_data = request.POST
+        if form_def.slug == "permohonan-kontrak" and not is_anonymous:
+            post_data = request.POST.copy()
+            ep = getattr(request.user, "employee_profile", None)
+            if ep:
+                if not post_data.get("cabang") and ep.branch:
+                    post_data["cabang"] = ep.branch
+                if not post_data.get("perusahaan") and ep.company:
+                    post_data["perusahaan"] = ep.company
+            if not post_data.get("kota_penandatanganan"):
+                post_data["kota_penandatanganan"] = resolve_default_signing_city(
+                    user=request.user,
+                    branch=post_data.get("cabang"),
+                    company=post_data.get("perusahaan"),
+                ) or "Bandung"
+            current_spk = str(post_data.get("nomor_spk") or "").strip()
+            if (
+                not current_spk
+                or "OTOMATIS" in current_spk.upper()
+                or current_spk.startswith("AUTO-")
+                or "{" in current_spk
+                or current_spk.startswith("SPK-")
+                or "No." in current_spk
+                or "/SK-" not in current_spk
+            ):
+                from .company_profiles import (
+                    format_official_spk_number,
+                    get_next_spk_sequence,
+                    resolve_company_profile,
+                )
+                today = timezone.now().date()
+                cabang_val = post_data.get("cabang") or (ep.branch if ep and ep.branch else "PUSAT")
+                brand_val = post_data.get("brand") or "Lady Americana"
+                comp_prof = resolve_company_profile(
+                    form_data={
+                        "cabang": cabang_val,
+                        "brand": brand_val,
+                        "perusahaan": post_data.get("perusahaan"),
+                    },
+                    user=request.user,
+                )
+                perusahaan_val = post_data.get("perusahaan") or comp_prof.get("display_name", "PT Anugrah Cemerlang Abadi")
+                seq = get_next_spk_sequence(
+                    cabang=cabang_val,
+                    brand=brand_val,
+                    perusahaan=perusahaan_val,
+                    year=today.year,
+                    form_slug="permohonan-kontrak",
+                    company_profile=comp_prof,
+                )
+                post_data["nomor_spk"] = format_official_spk_number(
+                    nomor=seq,
+                    brand=brand_val,
+                    cabang=cabang_val,
+                    date_val=today,
+                    company_profile=comp_prof,
+                    perusahaan=perusahaan_val,
+                )
+
         form = DynamicForm(
             form_definition=form_def,
             user=user_or_none,
-            data=request.POST,
+            data=post_data,
             files=request.FILES,
             stashed_files=stashed_files or None,
             is_revision=revision_submission is not None,
@@ -1165,7 +1224,9 @@ def form_submit(request, slug):
                 )
 
             messages.success(request, "Form submitted successfully.")
-            return redirect("forms_workflows:form_submission_hub", slug=form_def.slug)
+            return redirect(
+                "forms_workflows:submission_detail", submission_id=submission.id
+            )
     else:
         if revision_submission:
             initial_data = revision_submission.form_data or {}
@@ -1884,400 +1945,159 @@ def _filter_hub_submissions_for_user_scope(form_def, user):
 
 @login_required
 def form_submission_hub(request, slug):
-    """
-    Direct Form Submission Hub view.
-    Renders a unified submissions table for a specific form definition,
-    with header CTA to create a new submission, search bar, and status filtering.
-    """
-    form_def = get_object_or_404(FormDefinition, slug=slug, is_active=True)
-    user = request.user
-    user_groups = user.groups.all()
-
-    submissions_qs = _filter_hub_submissions_for_user_scope(form_def, user)
-
-    # Filter Bar: Input pencarian: placeholder "Cari no. SPK / toko..."
-    search_query = request.GET.get("q", "").strip()
-    if search_query:
-        submissions_qs = submissions_qs.filter(
-            _build_submission_search_q(search_query, form_def.slug, active_pic_only=True)
-        ).distinct()
-
-    # Filter Bar: Dropdown filter stage alur statis lurus (SPK Kontrak Toko)
-    stage_filter = request.GET.get("stage_filter", "").strip().lower()
-    status_filter = request.GET.get("status", "all").strip().lower()
-
-    has_joined_filter = False
-    if stage_filter == "stage_1_asm":
-        submissions_qs = submissions_qs.filter(
-            status__in=["pending_approval", "submitted"],
-            approval_tasks__status="pending",
-            approval_tasks__workflow_stage__order=1,
-        )
-        has_joined_filter = True
-    elif stage_filter == "stage_2_support":
-        submissions_qs = submissions_qs.filter(
-            status__in=["pending_approval", "submitted"],
-            approval_tasks__status="pending",
-            approval_tasks__workflow_stage__order=2,
-        )
-        has_joined_filter = True
-    elif stage_filter == "stage_3_rsom":
-        submissions_qs = submissions_qs.filter(
-            status__in=["pending_approval", "submitted"],
-            approval_tasks__status="pending",
-            approval_tasks__workflow_stage__order=3,
-        )
-        has_joined_filter = True
-    elif stage_filter == "waiting_toko":
-        submissions_qs = submissions_qs.filter(
-            status__in=["pending_approval", "submitted"],
-            approval_tasks__status="pending",
-            approval_tasks__workflow_stage__order=4,
-        ).exclude(signing_tokens__status="signed").exclude(form_data__ttd_toko_image__isnull=False)
-        has_joined_filter = True
-    elif stage_filter == "stage_4_direksi":
-        submissions_qs = submissions_qs.filter(
-            status__in=["pending_approval", "submitted"],
-            approval_tasks__status="pending",
-            approval_tasks__workflow_stage__order=4,
-        ).filter(
-            models.Q(signing_tokens__status="signed") | models.Q(form_data__ttd_toko_image__isnull=False)
-        )
-        has_joined_filter = True
-    elif stage_filter == "approved":
-        submissions_qs = submissions_qs.filter(status="approved")
-    elif stage_filter == "rejected":
-        submissions_qs = submissions_qs.filter(status="rejected")
-    elif stage_filter == "needs_revision":
-        submissions_qs = submissions_qs.filter(status="needs_revision")
-    elif stage_filter == "draft":
-        submissions_qs = submissions_qs.filter(status="draft")
-    elif status_filter and status_filter != "all":
-        # Fallback to status_filter if stage_filter is not explicitly set
-        if status_filter in ["menunggu", "pending", "pending_approval"]:
-            submissions_qs = submissions_qs.filter(status__in=["pending_approval", "submitted"])
-        elif status_filter in ["needs_revision", "revisi"]:
-            submissions_qs = submissions_qs.filter(status="needs_revision")
-        elif status_filter in ["disetujui", "approved"]:
-            submissions_qs = submissions_qs.filter(status="approved")
-        elif status_filter in ["ditolak", "rejected"]:
-            submissions_qs = submissions_qs.filter(status="rejected")
-        elif status_filter in ["draft"]:
-            submissions_qs = submissions_qs.filter(status="draft")
-
-    if has_joined_filter:
-        submissions_qs = submissions_qs.distinct()
-
-    # Eager loading anti N+1: Prefetch tasks with stage and assignees, and signing tokens
-    from django.db.models import Prefetch
-
-    tasks_prefetch = Prefetch(
-        "approval_tasks",
-        queryset=ApprovalTask.objects.select_related(
-            "workflow_stage", "assigned_to", "assigned_group", "completed_by"
-        ).order_by("-id"),
-    )
-    tokens_prefetch = Prefetch(
-        "signing_tokens",
-        queryset=ContractSigningToken.objects.order_by("-id"),
-    )
-
-    # Order newest first
-    submissions_qs = (
-        submissions_qs.select_related(
-            "submitter", "form_definition", "form_definition__category"
-        )
-        .prefetch_related(tasks_prefetch, tokens_prefetch)
-        .order_by("-created_at")
-    )
-
-    # Whitelist & parse per_page (default 25, options [10, 25, 50, 100])
-    PER_PAGE_CHOICES = [10, 25, 50, 100]
-    DEFAULT_PER_PAGE = 25
-    try:
-        per_page = int(request.GET.get("per_page", DEFAULT_PER_PAGE))
-        if per_page not in PER_PAGE_CHOICES:
-            per_page = DEFAULT_PER_PAGE
-    except (ValueError, TypeError):
-        per_page = DEFAULT_PER_PAGE
-
-    paginator = Paginator(submissions_qs, per_page)
-    page_number = request.GET.get("page", 1)
-    try:
-        page_obj = paginator.page(page_number)
-    except PageNotAnInteger:
-        page_obj = paginator.page(1)
-    except EmptyPage:
-        page_obj = paginator.page(paginator.num_pages)
-
-    elided_page_range = paginator.get_elided_page_range(
-        number=page_obj.number,
-        on_each_side=1,
-        on_ends=1,
-    )
-
-    # Query string preservation for pagination links (strip 'page')
-    query_params = request.GET.copy()
-    if "page" in query_params:
-        del query_params["page"]
-    query_params_no_page = query_params.urlencode()
-
-    user_id = user.id
-    user_group_ids = set(user.groups.values_list("id", flat=True))
-
-    # Transform to unified table rows (active page only)
-    rows = []
-    for sub in page_obj.object_list:
-        fd = sub.form_data or {}
-        all_tasks = list(sub.approval_tasks.all())
-        pending_tasks = [t for t in all_tasks if t.status == "pending"]
-        active_task = pending_tasks[0] if pending_tasks else None
-
-        tokens = list(sub.signing_tokens.all())
-        latest_token = tokens[0] if tokens else None
-        is_token_signed = (latest_token and latest_token.status == "signed") or bool(fd.get("ttd_toko_image"))
-
-        # 1. No. SPK / No. Pengajuan (semi-bold)
-        cabang = fd.get("cabang") or ""
-        if sub.form_definition and sub.form_definition.slug == "release-credit-limit":
-            spk_no = fd.get("no_pengajuan") or fd.get("nomor_pengajuan")
-            if not spk_no:
-                spk_no = "Draf Otomatis" if sub.status == "draft" else f"RCL-{sub.id:04d}"
-            toko = fd.get("nama_toko") or fd.get("nama_customer") or fd.get("kode_customer_jde") or "—"
-            jenis = fd.get("jenis_hold") or "—"
-        elif sub.form_definition and sub.form_definition.slug == "pengajuan-biaya":
-            spk_no = fd.get("nomor_pengajuan") or f"PB-{sub.id:04d}"
-            toko = ""
-            jenis = fd.get("kategori_barang") or "Operasional"
-        else:
-            spk_no = fd.get("nomor_spk") or f"SPK-{sub.id:04d}"
-            if sub.form_definition and sub.form_definition.slug == "permohonan-kontrak":
-                spk_str = str(spk_no).strip()
-                if not spk_str or "No." in spk_str or "/SK-" not in spk_str or spk_str.startswith("SPK-"):
-                    try:
-                        from .company_profiles import format_official_spk_number, resolve_company_profile
-                        import re
-                        m_spk = re.search(r"(\d+)", spk_str)
-                        seq_val = int(m_spk.group(1)) if m_spk else sub.id
-                        c_prof = resolve_company_profile(form_data=fd, user=sub.user)
-                        spk_no = format_official_spk_number(
-                            nomor=seq_val,
-                            brand=fd.get("brand") or "LADY",
-                            cabang=fd.get("cabang") or "PUSAT",
-                            date_val=sub.submitted_at or sub.created_at,
-                            company_profile=c_prof,
-                            perusahaan=fd.get("perusahaan"),
-                        )
-                    except Exception:
-                        pass
-
-            # 2. Toko / Dealer
-            toko = fd.get("nama_toko") or fd.get("kode_customer_jde") or "—"
-
-            # 3. Jenis (Baru / Perpanjangan)
-            jenis = fd.get("jenis_kontrak")
-            if not jenis:
-                if fd.get("chk_lampiran_spk_lalu") or "perpanjangan" in str(fd.get("info_kontrak_lama", "")).lower():
-                    jenis = "Perpanjangan"
-                else:
-                    jenis = "Baru"
-
-        # 4. Tanggal Diajukan
-        tanggal = sub.submitted_at or sub.created_at
-
-        # 5. Status & PIC Aktif (Dinamis per Stage Tanpa Data Dummy)
-        status_raw = sub.status
-        status_subtext = ""
-        if status_raw in ["pending_approval", "submitted"]:
-            if active_task and active_task.workflow_stage:
-                s_order = active_task.workflow_stage.order
-                pic_user = active_task.assigned_to
-                pic_user_name = (pic_user.get_full_name() or pic_user.username) if pic_user else ""
-                is_spk_form = bool(sub.form_definition and sub.form_definition.slug == "permohonan-kontrak")
-                is_rcl_form = bool(sub.form_definition and sub.form_definition.slug == "release-credit-limit")
-
-                if is_rcl_form:
-                    cab_label = fd.get("cabang") or ""
-                    if s_order == 1:
-                        stage_desc = "Review Accounting Cabang"
-                        pic_name = pic_user_name or (f"Accounting ({cab_label})" if cab_label else "Accounting Cabang")
-                        status_label = f"Menunggu Review Accounting — {cab_label}" if cab_label else "Menunggu Review Accounting"
-                    elif s_order == 2:
-                        stage_desc = "Approval ASM / BM"
-                        pic_name = pic_user_name or (f"ASM/BM ({cab_label})" if cab_label else "ASM / BM")
-                        status_label = f"Menunggu ASM / BM — {cab_label}" if cab_label else "Menunggu ASM / BM"
-                    elif s_order == 3:
-                        stage_desc = "Approval NSM"
-                        pic_name = pic_user_name or "NSM"
-                        status_label = "Menunggu NSM"
-                    elif s_order == 4:
-                        stage_desc = "Approval GM"
-                        pic_name = pic_user_name or "GM Sales"
-                        status_label = "Menunggu GM"
-                    else:
-                        stage_desc = active_task.workflow_stage.name or "Menunggu Review"
-                        pic_name = pic_user_name or "-"
-                        status_label = stage_desc
-                    status_subtext = f"Cabang: {cab_label}" if cab_label else ""
-                    badge_class = "badge-status-menunggu"
-                elif is_spk_form and s_order == 1:
-                    stage_desc = "Review ASM"
-                    pic_name = pic_user_name or "-"
-                    status_subtext = f"PIC: {pic_user_name}" if pic_user_name else ""
-                    status_label = f"Menunggu Review ASM — {pic_user_name}" if pic_user_name else "Menunggu Review ASM"
-                    badge_class = "badge-status-menunggu"
-                elif is_spk_form and s_order == 2:
-                    stage_desc = "Review Sales Support"
-                    pic_name = pic_user_name or "-"
-                    status_subtext = f"PIC: {pic_user_name}" if pic_user_name else ""
-                    status_label = f"Menunggu Review Sales Support — {pic_user_name}" if pic_user_name else "Menunggu Review Sales Support"
-                    badge_class = "badge-status-menunggu"
-                elif is_spk_form and s_order == 3:
-                    stage_desc = "Review RSOM"
-                    pic_name = pic_user_name or "-"
-                    status_subtext = f"PIC: {pic_user_name}" if pic_user_name else ""
-                    status_label = f"Menunggu Review RSOM — {pic_user_name}" if pic_user_name else "Menunggu Review RSOM"
-                    badge_class = "badge-status-menunggu"
-                elif is_spk_form and s_order == 4:
-                    if not is_token_signed:
-                        toko_name = fd.get("nama_toko") or fd.get("nama_pemilik") or ""
-                        stage_desc = "Menunggu TTD Toko"
-                        pic_name = toko_name or "-"
-                        status_subtext = f"Mitra: {toko_name}" if toko_name else ""
-                        status_label = f"Menunggu TTD Mitra Toko — {toko_name}" if toko_name else "Menunggu TTD Mitra Toko"
-                        badge_class = "badge-status-waiting-toko"
-                    else:
-                        stage_desc = "Approval Direksi"
-                        pic_name = pic_user_name or "-"
-                        status_subtext = f"PIC: {pic_user_name}" if pic_user_name else ""
-                        status_label = f"Menunggu Approval Direksi — {pic_user_name}" if pic_user_name else "Menunggu Approval Direksi"
-                        badge_class = "badge-status-direksi"
-                else:
-                    stage_desc = active_task.workflow_stage.name or "Menunggu Review"
-                    pic_name = pic_user_name or "-"
-                    status_subtext = f"PIC: {pic_user_name}" if pic_user_name else ""
-                    status_label = f"{stage_desc} — {pic_user_name}" if pic_user_name else stage_desc
-                    badge_class = "badge-status-menunggu"
-            else:
-                stage_desc = "Menunggu Review"
-                pic_name = "-"
-                status_subtext = ""
-                status_label = "Menunggu Review"
-                badge_class = "badge-status-menunggu"
-
-        elif status_raw == "needs_revision":
-            rev_tasks = [t for t in all_tasks if t.status in ("needs_revision", "rejected") and t.comments]
-            rev_by = rev_tasks[0].completed_by if rev_tasks and rev_tasks[0].completed_by else None
-            rev_by_name = (rev_by.get_full_name() or rev_by.username) if rev_by else ""
-            stage_desc = "Perlu Revisi"
-            pic_name = rev_by_name or "-"
-            status_subtext = f"Oleh: {rev_by_name}" if rev_by_name else ""
-            status_label = f"Perlu Revisi (oleh {rev_by_name})" if rev_by_name else "Perlu Revisi"
-            badge_class = "badge-status-revisi"
-
-        elif status_raw == "approved":
-            stage_desc = "Disetujui"
-            pic_name = "-"
-            status_subtext = ""
-            status_label = "Disetujui"
-            badge_class = "badge-status-disetujui"
-
-        elif status_raw == "rejected":
-            stage_desc = "Ditolak"
-            pic_name = "-"
-            status_subtext = ""
-            status_label = "Ditolak"
-            badge_class = "badge-status-ditolak"
-
-        elif status_raw == "draft":
-            stage_desc = "Draft"
-            sub_user = sub.submitter
-            pic_name = (sub_user.get_full_name() or sub_user.username) if sub_user else "-"
-            status_subtext = ""
-            status_label = "Draft"
-            badge_class = "badge-status-draft"
-
-        elif status_raw == "withdrawn":
-            stage_desc = "Ditarik"
-            pic_name = "-"
-            status_subtext = ""
-            status_label = "Ditarik"
-            badge_class = "badge-status-draft"
-
-        else:
-            stage_desc = sub.get_status_display()
-            pic_name = "-"
-            status_subtext = ""
-            status_label = sub.get_status_display()
-            badge_class = "badge-status-draft"
-
-        # 6. Aksi (Link "Detail" / "Review" / "Perbaiki")
-        if status_raw == "draft" and sub.submitter_id == user.id:
-            action_url = reverse("forms_workflows:form_submit", kwargs={"slug": form_def.slug}) + f"?draft={sub.id}"
-            action_label = "Lanjutkan Draft"
-            action_is_review = False
-        elif status_raw == "needs_revision" and sub.submitter_id == user.id:
-            action_url = reverse("forms_workflows:form_submit", kwargs={"slug": form_def.slug}) + f"?revision={sub.id}"
-            action_label = "Perbaiki"
-            action_is_review = False
-        else:
-            action_url = reverse("forms_workflows:submission_detail", kwargs={"submission_id": sub.id})
-            action_is_review = False
-            if active_task:
-                if sub.form_definition and sub.form_definition.slug == "release-credit-limit":
-                    from .services.release_credit_limit_workflow import user_can_act_on_rcl_task
-
-                    action_is_review = user_can_act_on_rcl_task(user, sub, active_task)
-                elif active_task.assigned_to_id == user_id or (active_task.assigned_group_id and active_task.assigned_group_id in user_group_ids):
-                    action_is_review = True
-            action_label = "Review" if action_is_review else "Detail"
-
-        rows.append({
-            "submission": sub,
-            "status_raw": status_raw,
-            "spk_no": spk_no,
-            "toko": toko,
-            "jenis": jenis,
-            "cabang": cabang,
-            "tanggal": tanggal,
-            "stage_desc": stage_desc,
-            "status_label": status_label,
-            "status_subtext": status_subtext,
-            "pic_name": pic_name,
-            "badge_class": badge_class,
-            "action_url": action_url,
-            "action_label": action_label,
-            "action_is_review": action_is_review,
-        })
-
-    return render(
-        request,
-        "django_forms_workflows/form_submission_hub.html",
-        {
-            "form_def": form_def,
-            "can_submit": user_can_submit_form(user, form_def),
-            "rows": rows,
-            "total_count": paginator.count,
-            "page_obj": page_obj,
-            "paginator": paginator,
-            "elided_page_range": elided_page_range,
-            "per_page": per_page,
-            "query_params_no_page": query_params_no_page,
-            "search_query": search_query,
-            "status_filter": status_filter,
-            "stage_filter": stage_filter,
-            "submit_url": reverse("forms_workflows:form_submit", kwargs={"slug": form_def.slug}),
-        },
-    )
+    """Redirect legacy /forms/<slug>/ URL directly to form_submit."""
+    target = reverse("forms_workflows:form_submit", kwargs={"slug": slug})
+    qs = request.META.get("QUERY_STRING", "")
+    if qs:
+        target = f"{target}?{qs}"
+    return redirect(target)
 
 
 @login_required
 def my_submissions(request):
-    """
-    Decommissioned My Submissions view.
-    Redirects directly to the centralized Kontrak Toko submission hub.
-    """
-    return redirect("/forms/permohonan-kontrak/")
+    """View user's submissions, optionally filtered by form category and form."""
+    user_groups = request.user.groups.all()
+    privileged_form_ids = (
+        FormDefinition.objects.filter(
+            models.Q(reviewer_groups__in=user_groups)
+            | models.Q(admin_groups__in=user_groups)
+        )
+        .values_list("id", flat=True)
+        .distinct()
+    )
+    base_submissions = FormSubmission.objects.filter(
+        models.Q(submitter=request.user)
+        | models.Q(
+            form_definition__in=privileged_form_ids,
+            status__in=[
+                "submitted",
+                "pending_approval",
+                "needs_revision",
+                "approved",
+                "rejected",
+                "withdrawn",
+            ],
+        )
+    ).distinct()
+
+    # --- Category counts (for the filter bar) ---
+    raw_counts = (
+        base_submissions.values(
+            "form_definition__category__pk",
+            "form_definition__category__name",
+            "form_definition__category__slug",
+            "form_definition__category__icon",
+            "form_definition__category__order",
+        )
+        .annotate(count=models.Count("id"))
+        .order_by(
+            "form_definition__category__order",
+            "form_definition__category__name",
+        )
+    )
+
+    category_counts = []
+    for row in raw_counts:
+        slug = row["form_definition__category__slug"]
+        if slug:
+            category_counts.append(
+                {
+                    "name": row["form_definition__category__name"],
+                    "slug": slug,
+                    "icon": row["form_definition__category__icon"] or "",
+                    "count": row["count"],
+                }
+            )
+
+    total_submissions_count = base_submissions.count()
+
+    # --- Apply optional category filter ---
+    category_slug = request.GET.get("category", "").strip()
+    active_category = None
+
+    if category_slug:
+        submissions = base_submissions.filter(
+            form_definition__category__slug=category_slug
+        )
+        active_category = next(
+            (c for c in category_counts if c["slug"] == category_slug), None
+        )
+
+    # --- Form counts within the active category ---
+    form_slug = request.GET.get("form", "").strip()
+    form_counts = []
+    active_form = None
+
+    if category_slug:
+        raw_form_counts = (
+            submissions.values(
+                "form_definition__pk",
+                "form_definition__name",
+                "form_definition__slug",
+            )
+            .annotate(count=models.Count("id"))
+            .order_by("form_definition__name")
+        )
+        form_counts = [
+            {
+                "name": r["form_definition__name"],
+                "slug": r["form_definition__slug"],
+                "count": r["count"],
+            }
+            for r in raw_form_counts
+            if r["form_definition__slug"]
+        ]
+        if form_slug:
+            active_form = next((f for f in form_counts if f["slug"] == form_slug), None)
+
+    any_exportable = base_submissions.filter(
+        form_definition__workflows__allow_bulk_export=True
+    ).exists()
+
+    form_fields = []
+    if form_slug:
+        try:
+            fd = FormDefinition.objects.get(slug=form_slug)
+            form_fields = list(
+                FormField.objects.filter(form_definition=fd)
+                .exclude(
+                    field_type__in=[
+                        "section",
+                        "display_text",
+                        "file",
+                        "multifile",
+                        "signature",
+                    ]
+                )
+                .order_by("order")
+                .values("field_name", "field_label")
+            )
+        except FormDefinition.DoesNotExist:
+            logger.debug(
+                "FormDefinition not found when loading export fields for submission list"
+            )
+
+    _exp_off = 1 if any_exportable else 0
+    _cat_off = 0 if category_slug else 1
+    # columns: [checkbox?] id actions [category?] form status submitted_at [extra…]
+    default_sort_col = _exp_off + 2 + _cat_off + 2
+
+    return render(
+        request,
+        "django_forms_workflows/my_submissions.html",
+        {
+            "category_counts": category_counts,
+            "active_category": active_category,
+            "category_slug": category_slug,
+            "total_submissions_count": total_submissions_count,
+            "form_counts": form_counts,
+            "form_slug": form_slug,
+            "active_form": active_form,
+            "any_exportable": any_exportable,
+            "form_fields": form_fields,
+            "default_sort_col": default_sort_col,
+        },
+    )
 
 
 def user_can_manage_ematerai(user, submission=None) -> bool:
@@ -3378,7 +3198,7 @@ def approval_inbox(request):
             "Finance (Verifikasi Realisasi Closing)", "Regional Sales Operation Manager (L2)", "Direksi"
         }):
             messages.warning(request, "Role Kasir Cabang tidak memiliki akses ke menu Approvals.")
-            return redirect("forms_workflows:form_submission_hub", slug="pengajuan-biaya")
+            return redirect("forms_workflows:my_submissions")
 
     reviewer_form_ids = list(
         FormDefinition.objects.filter(reviewer_groups__in=user_groups)
@@ -4746,7 +4566,7 @@ def sub_workflow_detail(request, instance_id):
     )
     if not can_view:
         messages.error(request, "You don't have permission to view this.")
-        return redirect("forms_workflows:form_submission_hub", slug=submission.form_definition.slug)
+        return redirect("forms_workflows:my_submissions")
 
     tasks = instance.approval_tasks.select_related(
         "assigned_to", "assigned_group", "completed_by", "workflow_stage"
@@ -4967,7 +4787,7 @@ def withdraw_submission(request, submission_id):
         _dispatch_notification_rules(submission, "form_withdrawn")
 
         messages.success(request, "Submission withdrawn successfully.")
-        return redirect("forms_workflows:form_submission_hub", slug=submission.form_definition.slug)
+        return redirect("forms_workflows:my_submissions")
 
     return render(
         request,
@@ -5014,9 +4834,7 @@ def discard_draft(request, submission_id):
             return JsonResponse({"success": True, "message": "Draft discarded successfully."})
 
         messages.success(request, "Draft discarded.")
-        if submission.form_definition:
-            return redirect("forms_workflows:form_submission_hub", slug=submission.form_definition.slug)
-        return redirect("forms_workflows:form_submission_hub", slug="permohonan-kontrak")
+        return redirect("forms_workflows:my_submissions")
 
     return render(
         request,
@@ -7988,7 +7806,7 @@ def approval_inbox_ajax(request):
         if is_monitoring_scope and not can_act_as_assignee:
             step_badge = ""
             action_btn = (
-                f'<a href="{det_url}" class="btn-action-view">'
+                f'<a href="{det_url}" class="btn btn-sm btn-outline-secondary">'
                 f'<i class="bi bi-eye"></i> Detail</a>'
             )
         elif active_del and active_del.delegated_to_id == request.user.id:
@@ -8008,7 +7826,7 @@ def approval_inbox_ajax(request):
                 f'<i class="bi bi-hourglass-split"></i> Didelegasikan ke: {escape(del_to_name)}</span><br>'
             )
             action_btn = (
-                f'<a href="{approve_url}" class="btn-action-view">'
+                f'<a href="{approve_url}" class="btn btn-sm btn-outline-secondary">'
                 f'<i class="bi bi-eye"></i> Pantau / Aksi</a>'
             )
         elif completed_del:
@@ -8018,13 +7836,13 @@ def approval_inbox_ajax(request):
                 f'<i class="bi bi-check2-all"></i> Telaah Staf Selesai</span><br>'
             )
             action_btn = (
-                f'<a href="{approve_url}" class="btn-action-review fw-semibold">'
+                f'<a href="{approve_url}" class="btn btn-sm btn-primary fw-semibold">'
                 f'<i class="bi bi-check2-circle"></i> Eksekusi Approval</a>'
             )
         else:
             step_badge = ""
             action_btn = (
-                f'<a href="{approve_url}" class="btn-action-review">'
+                f'<a href="{approve_url}" class="btn btn-sm btn-primary">'
                 f'<i class="bi bi-check-circle"></i> Review</a>'
             )
 
@@ -8039,7 +7857,7 @@ def approval_inbox_ajax(request):
 
             if s_order == 1:
                 step_val = (
-                    '<span class="badge badge-status-menunggu"><span class="badge-status-dot"></span>Menunggu Review ASM</span>'
+                    '<span class="badge bg-warning text-dark">Menunggu Review ASM</span>'
                     '<div class="text-muted" style="font-size: 11.5px; margin-top: 3px;">Step 1: Review SPK oleh ASM</div>'
                 )
                 assigned_val = escape(
@@ -8049,7 +7867,7 @@ def approval_inbox_ajax(request):
                 )
             elif s_order == 2:
                 step_val = (
-                    '<span class="badge badge-status-menunggu"><span class="badge-status-dot"></span>Menunggu Review Sales Support</span>'
+                    '<span class="badge bg-warning text-dark">Menunggu Review Sales Support</span>'
                     '<div class="text-muted" style="font-size: 11.5px; margin-top: 3px;">Step 2: Review & Penomoran SPK</div>'
                 )
                 assigned_val = escape(
@@ -8059,7 +7877,7 @@ def approval_inbox_ajax(request):
                 )
             elif s_order == 3:
                 step_val = (
-                    '<span class="badge badge-status-menunggu"><span class="badge-status-dot"></span>Menunggu Review RSOM</span>'
+                    '<span class="badge bg-warning text-dark">Menunggu Review RSOM</span>'
                     '<div class="text-muted" style="font-size: 11.5px; margin-top: 3px;">Step 3: Review SPK oleh RSOM</div>'
                 )
                 assigned_val = escape(
@@ -8071,16 +7889,16 @@ def approval_inbox_ajax(request):
                 if not is_token_signed:
                     toko_name = fd.get("nama_toko") or fd.get("nama_pemilik") or ""
                     step_val = (
-                        '<span class="badge badge-status-waiting-toko"><span class="badge-status-dot"></span>Menunggu TTD Mitra Toko</span>'
+                        '<span class="badge bg-info text-dark">Menunggu TTD Mitra Toko</span>'
                         '<div class="text-muted" style="font-size: 11.5px; margin-top: 3px;">Step 4: Final Review & Approval</div>'
                     )
                     assigned_val = (
-                        f'<span class="badge badge-status-waiting-toko px-2 py-1" style="font-size: 12px;">'
+                        f'<span class="badge bg-info text-dark px-2 py-1" style="font-size: 12px;">'
                         f'<i class="bi bi-shop me-1"></i>Mitra: {escape(toko_name or "Toko")}</span>'
                     )
                 else:
                     step_val = (
-                        '<span class="badge badge-status-direksi"><span class="badge-status-dot"></span>Menunggu Approval Direksi</span>'
+                        '<span class="badge bg-primary">Menunggu Approval Direksi</span>'
                         '<div class="text-muted" style="font-size: 11.5px; margin-top: 3px;">Step 4: Final Review & Approval</div>'
                     )
                     assigned_val = escape(
@@ -8252,8 +8070,11 @@ def my_submissions_ajax(request):
             f'<i class="bi bi-eye"></i> View</a>'
         ]
         if sub.status == "draft":
-            submit_url = reverse(
-                "forms_workflows:form_submit", args=[sub.form_definition.slug]
+            submit_url = (
+                reverse(
+                    "forms_workflows:form_submit", args=[sub.form_definition.slug]
+                )
+                + f"?draft_id={sub.id}"
             )
             discard_url = reverse("forms_workflows:discard_draft", args=[sub.id])
             actions_parts.append(

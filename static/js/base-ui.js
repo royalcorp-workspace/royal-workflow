@@ -217,28 +217,6 @@
         document.addEventListener('invalid', function() {
             resetNavFeedback();
         }, true);
-
-        // Mobile sidebar drawer toggle handler
-        var sidebarToggle = document.getElementById('mobileSidebarToggle');
-        var sidebarWrapper = document.querySelector('.sidebar-wrapper');
-        var sidebarBackdrop = document.getElementById('sidebarBackdrop');
-
-        if (sidebarToggle && sidebarWrapper) {
-            sidebarToggle.addEventListener('click', function(e) {
-                e.stopPropagation();
-                sidebarWrapper.classList.toggle('show');
-                if (sidebarBackdrop) {
-                    sidebarBackdrop.classList.toggle('show');
-                }
-            });
-        }
-
-        if (sidebarBackdrop && sidebarWrapper) {
-            sidebarBackdrop.addEventListener('click', function() {
-                sidebarWrapper.classList.remove('show');
-                sidebarBackdrop.classList.remove('show');
-            });
-        }
     });
 
     // Reset overlay & button states when restored from bfcache (Back/Forward)

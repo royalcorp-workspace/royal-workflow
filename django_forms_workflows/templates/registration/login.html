@@ -1,6 +1,6 @@
 {% extends 'django_forms_workflows/base.html' %}
 
-{% block title %}Login - {{ site_name }}{% endblock %}
+{% block title %}Login - {{ fw_site_name|default:site_name|default:"Royal Workflow" }}{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center mt-5">
@@ -30,13 +30,25 @@
           {% csrf_token %}
 
           <div class="mb-3">
-            {{ form.username.label_tag }}
-            {{ form.username }}
+            <label for="{{ form.username.id_for_label }}" class="form-label fw-medium">{{ form.username.label }}</label>
+            <input type="text"
+                   name="{{ form.username.html_name }}"
+                   id="{{ form.username.id_for_label }}"
+                   value="{{ form.username.value|default:'' }}"
+                   class="form-control{% if form.username.errors %} is-invalid{% endif %}"
+                   autocomplete="username"
+                   required
+                   autofocus>
           </div>
 
           <div class="mb-4">
-            {{ form.password.label_tag }}
-            {{ form.password }}
+            <label for="{{ form.password.id_for_label }}" class="form-label fw-medium">{{ form.password.label }}</label>
+            <input type="password"
+                   name="{{ form.password.html_name }}"
+                   id="{{ form.password.id_for_label }}"
+                   class="form-control{% if form.password.errors %} is-invalid{% endif %}"
+                   autocomplete="current-password"
+                   required>
           </div>
 
           <input type="hidden" name="next" value="{{ next }}">

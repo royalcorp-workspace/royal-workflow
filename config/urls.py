@@ -22,26 +22,12 @@ from django.views.generic import RedirectView
 from django.contrib.auth.decorators import login_required
 import django_forms_workflows.urls as fw_urls
 from django_forms_workflows.reporting_views import analytics_dashboard
+from django_forms_workflows.views import form_list
 
 from config.views import (
-    custom_form_list,
-    custom_form_submit,
-    custom_my_submissions,
-    custom_my_submissions_ajax,
     toggle_notification_preference,
     jde_customer_lookup,
 )
-
-# Pasang custom views untuk form_list, form_submit, my_submissions, my_submissions_ajax
-for pattern in fw_urls.urlpatterns:
-    if getattr(pattern, 'name', None) == 'form_list':
-        pattern.callback = custom_form_list
-    elif getattr(pattern, 'name', None) == 'form_submit':
-        pattern.callback = custom_form_submit
-    elif getattr(pattern, 'name', None) == 'my_submissions':
-        pattern.callback = custom_my_submissions
-    elif getattr(pattern, 'name', None) == 'my_submissions_ajax':
-        pattern.callback = custom_my_submissions_ajax
 
 
 def custom_logout(request):
@@ -52,7 +38,7 @@ def custom_logout(request):
 urlpatterns = [
     path('', RedirectView.as_view(url='/dashboard/', permanent=False), name='root-redirect'),
     path('favicon.ico', RedirectView.as_view(url='/static/images/logos/ras.png', permanent=False), name='favicon'),
-    path('dashboard/', analytics_dashboard, name='dashboard'),
+    path('dashboard/', form_list, name='dashboard'),
     path('admin/', admin.site.urls),
 
     # Override logout agar menerima GET tanpa error 405 dan redirect ke login

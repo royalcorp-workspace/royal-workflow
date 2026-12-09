@@ -1,4 +1,4 @@
-"""
+﻿"""
 Lightweight change-history tracking for configuration models.
 
 Call ``track_model_changes(ModelClass)`` for each model you want to track.
@@ -16,7 +16,7 @@ from django.db.models.signals import post_delete, post_save, pre_save
 
 logger = logging.getLogger(__name__)
 
-# ── Thread-local for current user ───────────────────────────────────────
+# â”€â”€ Thread-local for current user â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 _thread_locals = threading.local()
 
@@ -55,7 +55,7 @@ class ChangeHistoryMiddleware:
             set_current_user(None)
 
 
-# ── Field diffing helpers ───────────────────────────────────────────────
+# â”€â”€ Field diffing helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 # Fields that should never show up in diffs (noisy / internal)
 _SKIP_FIELDS = frozenset({"id", "pk", "created_at", "updated_at", "change_history"})
@@ -89,7 +89,7 @@ def _diff(old, new):
     return changes
 
 
-# ── Signal handlers ─────────────────────────────────────────────────────
+# â”€â”€ Signal handlers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 
 def _pre_save_handler(sender, instance, **kwargs):
@@ -98,16 +98,16 @@ def _pre_save_handler(sender, instance, **kwargs):
     if kwargs.get("raw") or getattr(instance, "_skip_change_history", False):
         return
     if not instance.pk:
-        return  # new object — nothing to diff against
+        return  # new object â€” nothing to diff against
     try:
         old = sender.objects.get(pk=instance.pk)
         instance._change_history_old_snapshot = _snapshot(old)
     except sender.DoesNotExist:
-        pass  # race condition or bulk-create — treat as new
+        pass  # race condition or bulk-create â€” treat as new
 
 
 def _post_save_handler(sender, instance, created, **kwargs):
-    """Compare old → new and log any changes."""
+    """Compare old â†’ new and log any changes."""
     # Allow callers to opt out (e.g. auto-save, bulk imports, loaddata)
     if kwargs.get("raw") or getattr(instance, "_skip_change_history", False):
         return
@@ -137,7 +137,7 @@ def _post_delete_handler(sender, instance, **kwargs):
     ChangeHistory.log_delete(instance, user=user)
 
 
-# ── Public registration API ────────────────────────────────────────────
+# â”€â”€ Public registration API â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 _tracked_models = set()
 

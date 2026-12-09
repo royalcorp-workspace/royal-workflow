@@ -5,15 +5,8 @@
 
 {% block title %}Review Submission #{{ submission.id }} — {{ submission.form_definition.name }} - {{ site_name }}{% endblock %}
 
-{% block topbar_title %}
-  <a href="{% url 'forms_workflows:approval_inbox' %}" class="crumb-link">Approvals</a>
-  <span class="crumb-sep">/</span>
-  <span>Review #{{ task.id }}</span>
-{% endblock %}
-
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'django_forms_workflows/css/forms.css' %}">
-<link rel="stylesheet" href="{% static 'css/enterprise-tables.css' %}">
 <link rel="stylesheet" href="{% static 'css/document-review.css' %}?v=3.5">
 <style>
 .btn-download-pdf {

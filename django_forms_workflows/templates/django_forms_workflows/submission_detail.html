@@ -4,16 +4,7 @@
 
 {% block title %}Submission #{{ submission.id }} — {{ submission.form_definition.name }} - {{ site_name }}{% endblock %}
 
-{% block topbar_title %}
-    <a href="{% url 'forms_workflows:form_list' %}" class="crumb-link">Forms</a>
-    <span class="crumb-sep">/</span>
-    <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="crumb-link">{{ submission.form_definition.name }}</a>
-    <span class="crumb-sep">/</span>
-    <span>#{{ submission.id }}</span>
-{% endblock %}
-
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/enterprise-tables.css' %}">
 <link rel="stylesheet" href="{% static 'css/document-review.css' %}?v=2.2">
 <style>
 .document-wrapper,
@@ -458,7 +449,7 @@
               <span>Riwayat Approval</span>
             </a>
           {% else %}
-            <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1.5 flex-grow-1 flex-md-grow-0" style="white-space: nowrap;">
+            <a href="{% url 'forms_workflows:my_submissions' %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1.5 flex-grow-1 flex-md-grow-0" style="white-space: nowrap;">
               <i class="bi bi-arrow-left"></i>
               <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Back{% else %}Kembali{% endif %}</span>
             </a>
@@ -1307,7 +1298,7 @@
             <span>Riwayat Approval</span>
           </a>
         {% else %}
-          <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5">
+          <a href="{% url 'forms_workflows:my_submissions' %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5">
             <i class="bi bi-arrow-left"></i>
             <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Back{% else %}Kembali{% endif %}</span>
           </a>

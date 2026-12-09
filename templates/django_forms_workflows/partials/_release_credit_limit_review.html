@@ -287,7 +287,7 @@
 
         {# Footer Aksi Accounting Cabang #}
         <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-2 pt-3 border-top">
-          <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1">
+          <a href="{% if user_is_approver %}{% url 'forms_workflows:approval_inbox' %}{% else %}{% url 'forms_workflows:my_submissions' %}{% endif %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1">
             <i class="bi bi-arrow-left"></i>
             <span>Back</span>
           </a>
@@ -404,7 +404,7 @@
           <textarea class="form-control" id="id_approver_comments" name="comments" rows="3" placeholder="Tuliskan catatan review atau arahan persetujuan..."></textarea>
         </div>
         <div class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center justify-content-between gap-2 pt-2 border-top">
-          <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1">
+          <a href="{% if user_is_approver %}{% url 'forms_workflows:approval_inbox' %}{% else %}{% url 'forms_workflows:my_submissions' %}{% endif %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1">
             <i class="bi bi-arrow-left"></i>
             <span>Back</span>
           </a>
