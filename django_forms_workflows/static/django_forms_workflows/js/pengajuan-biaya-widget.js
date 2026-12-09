@@ -758,11 +758,12 @@
             selectVaProvider.addEventListener('change', function () {
                 var selOpt = selectVaProvider.options[selectVaProvider.selectedIndex];
                 var noVa = selOpt ? (selOpt.getAttribute('data-nomor-va') || '') : '';
+                var prov = selectVaProvider.value || '';
                 if (inputNamaBank) {
-                    inputNamaBank.value = selectVaProvider.value || '';
+                    inputNamaBank.value = noVa ? (prov + ' — ' + noVa) : prov;
                     inputNamaBank.classList.remove('is-invalid');
                 }
-                if (inputNomorRekening && noVa) {
+                if (inputNomorRekening) {
                     inputNomorRekening.value = noVa;
                     inputNomorRekening.classList.remove('is-invalid');
                 }
@@ -801,24 +802,23 @@
             } else if (isVA) {
                 if (fMetodeBayar) fMetodeBayar.className = 'col-12 col-md-6 mb-3';
                 if (fNamaBank) fNamaBank.style.display = '';
-                if (fNomorRekening) fNomorRekening.style.display = '';
-                if (bankLabel) bankLabel.innerHTML = 'Provider Virtual Account (VA) <span class="text-danger">*</span>';
+                if (fNomorRekening) fNomorRekening.style.display = 'none';
+                if (bankLabel) bankLabel.innerHTML = 'Nomor Virtual Account <span class="text-danger">*</span>';
                 if (inputNamaBank) {
                     inputNamaBank.style.display = 'none';
                     inputNamaBank.required = true;
+                }
+                if (inputNomorRekening) {
+                    inputNomorRekening.required = false;
+                    inputNomorRekening.removeAttribute('required');
+                    inputNomorRekening.classList.remove('is-invalid');
                 }
                 if (wrapVaSelect) {
                     wrapVaSelect.style.display = '';
                     refreshVaDropdown();
                 }
-                if (rekLabel) {
-                    rekLabel.innerHTML = 'Nomor Virtual Account / Referensi <span class="badge bg-secondary-subtle text-secondary ms-1 badge-opsional font-monospace" style="font-size: 10px;">Opsional</span>';
-                }
-                if (inputNomorRekening) {
-                    inputNomorRekening.placeholder = 'Masukkan nomor Virtual Account atau kode referensi';
-                }
                 if (sec4InfoEl) {
-                    sec4InfoEl.innerHTML = '<i class="bi bi-info-circle me-1 text-primary"></i>Pilih Provider Virtual Account dari daftar, atau ketik nama baru jika belum tersedia di dropdown.';
+                    sec4InfoEl.innerHTML = '<i class="bi bi-info-circle me-1 text-primary"></i>Pilih Nomor Virtual Account dari Master VA cabang, atau ketik baru jika belum tersedia.';
                 }
             } else {
                 // Default / Transfer Rekening Bank
@@ -1341,6 +1341,45 @@
         }
         if (inputMetodeBayar && inputMetodeBayar.tagName === 'SELECT') {
             initSelect2Element(inputMetodeBayar);
+        }
+
+        // Point 8: Lock Cabang to logged-in user branch (non-superuser cannot select manually)
+        if (inputCabang && !window.PENGAJUAN_BIAYA_IS_SUPERUSER) {
+            var lockedBranch = String(window.PENGAJUAN_BIAYA_USER_BRANCH || '').trim();
+            if (lockedBranch) {
+                var matchedOpt = Array.from(inputCabang.options || []).find(function (o) {
+                    return o.value.trim().toLowerCase() === lockedBranch.toLowerCase();
+                });
+                if (!matchedOpt) {
+                    var newOpt = document.createElement('option');
+                    newOpt.value = lockedBranch;
+                    newOpt.textContent = lockedBranch;
+                    inputCabang.appendChild(newOpt);
+                }
+                inputCabang.value = matchedOpt ? matchedOpt.value : lockedBranch;
+                if (window.jQuery && window.jQuery(inputCabang).data('select2')) {
+                    window.jQuery(inputCabang).val(inputCabang.value).trigger('change.select2');
+                }
+                inputCabang.disabled = true;
+                inputCabang.style.backgroundColor = '#f8fafc';
+                inputCabang.style.cursor = 'not-allowed';
+
+                var hiddenCab = form.querySelector('input[type="hidden"][name="cabang"]');
+                if (!hiddenCab) {
+                    hiddenCab = document.createElement('input');
+                    hiddenCab.type = 'hidden';
+                    hiddenCab.name = 'cabang';
+                    form.appendChild(hiddenCab);
+                }
+                hiddenCab.value = inputCabang.value;
+                syncNomorPengajuanPreview();
+                fetchDynamicPengajuanBiayaConfig(inputCabang.value);
+            } else if (window.PENGAJUAN_BIAYA_MISSING_BRANCH) {
+                inputCabang.value = '';
+                inputCabang.disabled = true;
+                var btnSubmit = document.getElementById('btnSubmitApplication');
+                if (btnSubmit) btnSubmit.disabled = true;
+            }
         }
     }
 

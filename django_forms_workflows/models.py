@@ -1923,6 +1923,11 @@ class WorkflowStage(models.Model):
             "approval groups."
         ),
     )
+    allow_push_notification = models.BooleanField(
+        default=True,
+        verbose_name="Aktifkan Push Notifikasi",
+        help_text="Aktifkan atau nonaktifkan pengiriman push notifikasi (manual maupun otomatis) pada stage ini.",
+    )
     allow_edit_form_data = models.BooleanField(
         default=False,
         help_text=(

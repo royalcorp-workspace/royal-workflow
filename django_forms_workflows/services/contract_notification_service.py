@@ -456,15 +456,26 @@ def dispatch_final_spk_approved_async(submission, stamped_pdf_path: str | None =
 
 def resolve_active_stage_push_target(submission) -> dict:
     """Resolve active stage and recipient targets for manual push notification."""
-    if not submission or getattr(submission.form_definition, "slug", "") != "permohonan-kontrak":
-        return {"valid": False, "reason": "Bukan formulir Kontrak Toko"}
+    form_slug = getattr(getattr(submission, "form_definition", None), "slug", "")
+    if not submission or form_slug not in ("permohonan-kontrak", "pengajuan-biaya", "release-credit-limit"):
+        return {"valid": False, "reason": "Formulir ini tidak mendukung push notifikasi"}
 
     if submission.status not in ["pending_approval", "submitted"]:
         return {"valid": False, "reason": "Pengajuan tidak dalam status aktif berjalan"}
 
     form_data = submission.form_data or {}
-    nama_toko = form_data.get("nama_toko") or "Toko Mitra"
-    nomor_spk = form_data.get("nomor_spk") or f"SPK#{submission.id}"
+    nama_toko = (
+        form_data.get("nama_toko")
+        or form_data.get("nama_customer")
+        or form_data.get("cabang")
+        or getattr(submission.form_definition, "name", "Pengajuan")
+    )
+    nomor_spk = (
+        form_data.get("nomor_spk")
+        or form_data.get("nomor_pengajuan")
+        or form_data.get("no_pengajuan")
+        or f"#{submission.id}"
+    )
 
     # Get active pending tasks
     all_tasks = list(submission.approval_tasks.all())
@@ -476,11 +487,49 @@ def resolve_active_stage_push_target(submission) -> dict:
     stage = active_task.workflow_stage
     stage_order = stage.order if stage else 0
 
+    if stage and not getattr(stage, "allow_push_notification", True):
+        return {
+            "valid": False,
+            "disabled_by_stage": True,
+            "reason": f"Push notifikasi dinonaktifkan pada tahap '{stage.name}' sesuai konfigurasi workflow.",
+        }
+
+    base_url = _resolve_base_url()
+
+    # Generic resolution for Pengajuan Biaya, Release Credit Limit, and other staged workflows
+    if form_slug != "permohonan-kontrak":
+        stage_name = stage.name if stage else f"Tahap {stage_order}"
+        role_label = (active_task.assigned_group.name if active_task.assigned_group else None) or stage_name
+        recipient_users = []
+        if active_task.assigned_to and active_task.assigned_to.email:
+            recipient_users = [active_task.assigned_to]
+        elif active_task.assigned_group:
+            recipient_users = list(active_task.assigned_group.user_set.filter(is_active=True).exclude(email=""))
+        elif stage:
+            for grp in stage.approval_groups.all():
+                recipient_users.extend(list(grp.user_set.filter(is_active=True).exclude(email="")))
+
+        recipient_emails = list(dict.fromkeys([u.email.strip() for u in recipient_users if _is_valid_email(u.email)]))
+        recipient_names = list(dict.fromkeys([u.get_full_name() or u.username for u in recipient_users]))
+        action_url = f"{base_url}/forms/approvals/{active_task.id}/approve/"
+        return {
+            "valid": True,
+            "stage_order": stage_order,
+            "stage_name": stage_name,
+            "role_label": role_label,
+            "is_store": False,
+            "task": active_task,
+            "token": None,
+            "recipient_emails": recipient_emails,
+            "recipient_names": recipient_names,
+            "action_url": action_url,
+            "nomor_spk": nomor_spk,
+            "nama_toko": nama_toko,
+        }
+
     tokens = list(submission.signing_tokens.order_by("-id"))
     latest_token = tokens[0] if tokens else None
     is_token_signed = (latest_token and latest_token.status == "signed") or bool(form_data.get("ttd_toko_image"))
-
-    base_url = _resolve_base_url()
 
     # Stage 1: Review ASM
     if stage_order == 1:

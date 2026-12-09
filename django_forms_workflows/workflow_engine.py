@@ -223,7 +223,8 @@ def _notify_task_request(task: ApprovalTask) -> None:
     every existing workflow so that approvers continue to receive
     emails.
     """
-    _dispatch_notification_rules(task.submission, "approval_request", task_id=task.id)
+    if not task.workflow_stage or getattr(task.workflow_stage, "allow_push_notification", True):
+        _dispatch_notification_rules(task.submission, "approval_request", task_id=task.id)
     _dispatch_workflow_webhooks(
         task.submission,
         "task.created",

@@ -656,6 +656,14 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
     if not form_data.get("tanggal_pengajuan"):
         form_data["tanggal_pengajuan"] = now.strftime("%Y-%m-%d")
 
+    # Enforce Cabang from logged-in user's employee_profile when non-superuser
+    req_user = getattr(request, "user", None) if request else None
+    if req_user and getattr(req_user, "is_authenticated", False) and not getattr(req_user, "is_superuser", False):
+        ep = getattr(req_user, "employee_profile", None)
+        user_branch = str(getattr(ep, "branch", "") or "").strip() if ep else ""
+        if user_branch:
+            form_data["cabang"] = user_branch
+
     curr_no = str(form_data.get("nomor_pengajuan") or "").strip()
     if not curr_no or "AUTO" in curr_no.upper() or curr_no == "Auto Number" or curr_no.startswith("PB/"):
         form_data["nomor_pengajuan"] = _generate_fpb_number(
@@ -1095,7 +1103,18 @@ def form_submit(request, slug):
             m_val = str(form.cleaned_data.get("metode_pembayaran") or "").strip().lower()
             is_tunai_m = ("kas kecil" in m_val or "tunai" in m_val or "petty cash" in m_val or "cash" in m_val)
             if not is_tunai_m and not str(form.cleaned_data.get("nama_bank") or "").strip():
-                form.add_error("nama_bank", "Nama Bank / Provider wajib diisi untuk metode pembayaran ini.")
+                form.add_error("nama_bank", "Nama Bank / Nomor Virtual Account wajib diisi untuk metode pembayaran ini.")
+            if not request.user.is_superuser:
+                ep_post = getattr(request.user, "employee_profile", None)
+                u_branch = str(getattr(ep_post, "branch", "") or "").strip() if ep_post else ""
+                if not u_branch:
+                    form.add_error("cabang", "Akun Anda belum memiliki mapping Cabang pada profil karyawan. Silakan hubungi Administrator.")
+                else:
+                    sub_branch = str(form.cleaned_data.get("cabang") or "").strip()
+                    if sub_branch and sub_branch.lower() != u_branch.lower():
+                        form.add_error("cabang", f"Cabang harus sesuai dengan cabang akun Anda ({u_branch}).")
+                    else:
+                        form.cleaned_data["cabang"] = u_branch
 
         if form.is_valid():
             if revision_submission:
@@ -1449,6 +1468,15 @@ def form_submit(request, slug):
             .first()
         )
 
+    _pb_ep = getattr(user_or_none, "employee_profile", None) if user_or_none else None
+    _pb_user_branch = str(getattr(_pb_ep, "branch", "") or "").strip() if _pb_ep else ""
+    _pb_missing_branch = bool(
+        form_def.slug == "pengajuan-biaya"
+        and user_or_none
+        and not getattr(user_or_none, "is_superuser", False)
+        and not _pb_user_branch
+    )
+
     return render(
         request,
         "django_forms_workflows/form_submit.html",
@@ -1466,6 +1494,8 @@ def form_submit(request, slug):
             "form_enhancements_config": form_enhancements_config,
             "is_anonymous": is_anonymous,
             "captcha_site_key": captcha_site_key,
+            "pengajuan_biaya_user_branch": _pb_user_branch,
+            "pengajuan_biaya_missing_branch": _pb_missing_branch,
         },
     )
 
@@ -1553,7 +1583,18 @@ def form_embed(request, slug):
             m_val = str(form.cleaned_data.get("metode_pembayaran") or "").strip().lower()
             is_tunai_m = ("kas kecil" in m_val or "tunai" in m_val or "petty cash" in m_val or "cash" in m_val)
             if not is_tunai_m and not str(form.cleaned_data.get("nama_bank") or "").strip():
-                form.add_error("nama_bank", "Nama Bank / Provider wajib diisi untuk metode pembayaran ini.")
+                form.add_error("nama_bank", "Nama Bank / Nomor Virtual Account wajib diisi untuk metode pembayaran ini.")
+            if not request.user.is_superuser:
+                ep_post = getattr(request.user, "employee_profile", None)
+                u_branch = str(getattr(ep_post, "branch", "") or "").strip() if ep_post else ""
+                if not u_branch:
+                    form.add_error("cabang", "Akun Anda belum memiliki mapping Cabang pada profil karyawan. Silakan hubungi Administrator.")
+                else:
+                    sub_branch = str(form.cleaned_data.get("cabang") or "").strip()
+                    if sub_branch and sub_branch.lower() != u_branch.lower():
+                        form.add_error("cabang", f"Cabang harus sesuai dengan cabang akun Anda ({u_branch}).")
+                    else:
+                        form.cleaned_data["cabang"] = u_branch
 
         if form.is_valid():
             submission = FormSubmission(
@@ -2709,6 +2750,14 @@ def submission_detail(request, submission_id):
 
     # Resolve fresh presigned URLs for any file-upload fields
     form_data = _resolve_form_data_urls(submission.form_data)
+    can_view_pwvm_section = _user_can_view_pwvm_section(request.user)
+    if getattr(submission.form_definition, "slug", "") == "pengajuan-biaya" and not can_view_pwvm_section:
+        pwvm_restricted_keys = {
+            "nomor_ppvm", "nomor_pwvm", "realisasi_nominal", "catatan_realisasi",
+            "lampiran_realisasi", "status_transfer_dana", "tanggal_transfer_dana",
+            "nominal_transfer", "nomor_referensi_transfer",
+        }
+        form_data = {k: v for k, v in (form_data or {}).items() if k not in pwvm_restricted_keys}
     if submission.form_definition and submission.form_definition.slug == "permohonan-kontrak":
         spk_str = str(form_data.get("nomor_spk") or "").strip()
         if not spk_str or "No." in spk_str or "/SK-" not in spk_str or spk_str.startswith("SPK-"):
@@ -2867,7 +2916,17 @@ def submission_detail(request, submission_id):
         signing_token = signing_token.order_by("-created_at").first()
     signing_url = signing_token.get_signing_url(request) if signing_token else None
 
-    # ── Push Notification Context (Sales Support & Administrator) ──
+    # PWVM & Transfer Dana section visibility: only Kasir Cabang, Finance, and Superuser
+    can_view_pwvm_section = _user_can_view_pwvm_section(request.user)
+    if getattr(form_def, "slug", "") == "pengajuan-biaya" and not can_view_pwvm_section:
+        pwvm_restricted_keys = {
+            "nomor_ppvm", "nomor_pwvm", "realisasi_nominal", "catatan_realisasi",
+            "lampiran_realisasi", "status_transfer_dana", "tanggal_transfer_dana",
+            "nominal_transfer", "nomor_referensi_transfer",
+        }
+        form_data = {k: v for k, v in (form_data or {}).items() if k not in pwvm_restricted_keys}
+
+    # ── Push Notification Context (Stage-Configurable per Workflow) ──
     from django.core.cache import cache
     from .services.contract_notification_service import resolve_active_stage_push_target
 
@@ -2876,13 +2935,14 @@ def submission_detail(request, submission_id):
     push_cooldown_remaining = 0
 
     if (
-        getattr(form_def_early, "slug", "") == "permohonan-kontrak"
+        getattr(form_def_early, "slug", "") in ("permohonan-kontrak", "pengajuan-biaya", "release-credit-limit")
         and submission.status in ["pending_approval", "submitted"]
-        and (request.user.is_superuser or request.user.groups.filter(name="Sales Support").exists())
+        and _user_can_push_notifications(request.user)
     ):
-        can_push_notification = True
         push_target_info = resolve_active_stage_push_target(submission)
-        push_cooldown_remaining = _get_push_cooldown_remaining(submission.id)
+        if not push_target_info.get("disabled_by_stage"):
+            can_push_notification = True
+            push_cooldown_remaining = _get_push_cooldown_remaining(submission.id)
 
     return render(
         request,
@@ -2917,6 +2977,7 @@ def submission_detail(request, submission_id):
             "can_push_notification": can_push_notification,
             "push_target_info": push_target_info,
             "push_cooldown_remaining": push_cooldown_remaining,
+            "can_view_pwvm_section": can_view_pwvm_section,
             "rcl_ctx": rcl_ctx,
         },
     )
@@ -3317,6 +3378,21 @@ def release_credit_limit_attachment(request, submission_id, index):
     return response
 
 
+def _user_can_view_pwvm_section(user) -> bool:
+    """Return True only for Kasir Cabang, Finance roles, or Superuser."""
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    return user.groups.filter(
+        name__in=[
+            "Kasir Cabang (Pemohon)",
+            "Finance (Transfer & Pencairan)",
+            "Finance (Verifikasi Realisasi Closing)",
+        ]
+    ).exists()
+
+
 def _user_can_push_notifications(user) -> bool:
     """Return True if user is Superuser, Staff, or belongs to Sales Support."""
     if not user or not user.is_authenticated:
@@ -3356,8 +3432,8 @@ def _execute_single_push_notification(submission, user, client_ip: str, custom_n
     from .services.contract_notification_service import send_manual_stage_reminder
 
     form_def = submission.form_definition
-    if not form_def or form_def.slug != "permohonan-kontrak":
-        return {"success": False, "status_code": 400, "message": "Fitur ini hanya tersedia untuk formulir Kontrak Toko."}
+    if not form_def or form_def.slug not in ("permohonan-kontrak", "pengajuan-biaya", "release-credit-limit"):
+        return {"success": False, "status_code": 400, "message": "Fitur push notifikasi tidak tersedia untuk formulir ini."}
 
     if submission.status not in ["pending_approval", "submitted"]:
         return {"success": False, "status_code": 400, "message": "Push notifikasi hanya dapat dikirimkan untuk pengajuan yang sedang aktif berjalan."}
@@ -4382,6 +4458,14 @@ def approve_submission(request, task_id):
                 }
             submission.form_data = updated_data
             if getattr(form_def, "slug", "") == "pengajuan-biaya" and task.stage_number == 4 and decision == "approve":
+                raw_nom = updated_data.get("nominal_transfer") or request.POST.get("nominal_transfer") or ""
+                cleaned_nom = "".join(ch for ch in str(raw_nom) if ch.isdigit())
+                nom_val = int(cleaned_nom) if cleaned_nom else 0
+                if nom_val <= 0:
+                    messages.error(request, "Nominal Transfer wajib diisi dan harus lebih dari Rp 0.")
+                    return redirect("forms_workflows:approve_submission", task_id=task_id)
+                updated_data["nominal_transfer"] = nom_val
+                submission.form_data = updated_data
                 submission.form_data["status_transfer_dana"] = "Berhasil"
             submission.save()
 
@@ -4752,6 +4836,14 @@ def approve_submission(request, task_id):
 
     # Resolve fresh presigned URLs for any file-upload fields
     form_data = _resolve_form_data_urls(submission.form_data)
+    can_view_pwvm_section = _user_can_view_pwvm_section(request.user)
+    if getattr(submission.form_definition, "slug", "") == "pengajuan-biaya" and not can_view_pwvm_section:
+        pwvm_restricted_keys = {
+            "nomor_ppvm", "nomor_pwvm", "realisasi_nominal", "catatan_realisasi",
+            "lampiran_realisasi", "status_transfer_dana", "tanggal_transfer_dana",
+            "nominal_transfer", "nomor_referensi_transfer",
+        }
+        form_data = {k: v for k, v in (form_data or {}).items() if k not in pwvm_restricted_keys}
     if submission.form_definition and submission.form_definition.slug == "permohonan-kontrak":
         spk_str = str(form_data.get("nomor_spk") or "").strip()
         if not spk_str or "No." in spk_str or "/SK-" not in spk_str or spk_str.startswith("SPK-"):
@@ -4939,6 +5031,7 @@ def approve_submission(request, task_id):
             "is_delegated_staff": is_delegated_staff,
             "completed_delegation": completed_delegation,
             "delegation_candidates": delegation_candidates,
+            "can_view_pwvm_section": can_view_pwvm_section,
         },
     )
 
@@ -9064,7 +9157,18 @@ def batch_import_upload(request, slug):
             m_val = str(form.cleaned_data.get("metode_pembayaran") or "").strip().lower()
             is_tunai_m = ("kas kecil" in m_val or "tunai" in m_val or "petty cash" in m_val or "cash" in m_val)
             if not is_tunai_m and not str(form.cleaned_data.get("nama_bank") or "").strip():
-                form.add_error("nama_bank", "Nama Bank / Provider wajib diisi untuk metode pembayaran ini.")
+                form.add_error("nama_bank", "Nama Bank / Nomor Virtual Account wajib diisi untuk metode pembayaran ini.")
+            if not request.user.is_superuser:
+                ep_post = getattr(request.user, "employee_profile", None)
+                u_branch = str(getattr(ep_post, "branch", "") or "").strip() if ep_post else ""
+                if not u_branch:
+                    form.add_error("cabang", "Akun Anda belum memiliki mapping Cabang pada profil karyawan. Silakan hubungi Administrator.")
+                else:
+                    sub_branch = str(form.cleaned_data.get("cabang") or "").strip()
+                    if sub_branch and sub_branch.lower() != u_branch.lower():
+                        form.add_error("cabang", f"Cabang harus sesuai dengan cabang akun Anda ({u_branch}).")
+                    else:
+                        form.cleaned_data["cabang"] = u_branch
 
         if form.is_valid():
             # Create and save the submission

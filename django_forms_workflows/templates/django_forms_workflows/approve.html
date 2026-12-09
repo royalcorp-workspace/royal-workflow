@@ -779,6 +779,55 @@
               <p class="text-secondary small mb-3">{% if submission.form_definition.slug == 'permohonan-kontrak' %}Please fill in the required stage fields below before recording your decision:{% else %}Silakan lengkapi kolom berikut sebelum menyimpan keputusan:{% endif %}</p>
               {% crispy approval_step_form %}
             </div>
+            {% if submission.form_definition.slug == 'pengajuan-biaya' and task.workflow_stage and task.workflow_stage.order == 4 %}
+            <script>
+              (function () {
+                var inp = document.getElementById('id_nominal_transfer');
+                if (!inp) return;
+                inp.setAttribute('inputmode', 'numeric');
+                inp.classList.add('font-monospace', 'text-end');
+                inp.required = true;
+                if (!inp.closest('.input-group')) {
+                  var grp = document.createElement('div');
+                  grp.className = 'input-group';
+                  var prefix = document.createElement('span');
+                  prefix.className = 'input-group-text bg-light fw-semibold';
+                  prefix.textContent = 'Rp';
+                  inp.parentNode.insertBefore(grp, inp);
+                  grp.appendChild(prefix);
+                  grp.appendChild(inp);
+                }
+                function fmtRp(val) {
+                  var digits = String(val || '').replace(/[^0-9]/g, '');
+                  if (!digits) return '';
+                  var n = parseInt(digits, 10);
+                  if (isNaN(n) || n <= 0) return '';
+                  return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+                }
+                var initVal = inp.value || "{{ form_data.nominal_transfer|default:form_data.total_nominal|default:''|escapejs }}";
+                inp.value = fmtRp(initVal);
+                inp.addEventListener('input', function () {
+                  inp.value = fmtRp(inp.value);
+                  inp.classList.remove('is-invalid');
+                });
+                var approveTrigger = document.getElementById('btnTriggerApproveModal');
+                if (approveTrigger) {
+                  approveTrigger.addEventListener('click', function (e) {
+                    var digits = String(inp.value || '').replace(/[^0-9]/g, '');
+                    var n = parseInt(digits, 10) || 0;
+                    if (n <= 0) {
+                      e.preventDefault();
+                      e.stopImmediatePropagation();
+                      inp.classList.add('is-invalid');
+                      inp.focus();
+                      alert('Nominal Transfer wajib diisi dengan angka lebih dari Rp 0 sebelum menyetujui pencairan.');
+                      return false;
+                    }
+                  }, true);
+                }
+              })();
+            </script>
+            {% endif %}
             <hr class="my-3 border-slate-200">
           {% endif %}
 
