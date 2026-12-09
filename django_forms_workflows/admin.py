@@ -641,6 +641,7 @@ class WorkflowStageInline(nested_admin.NestedStackedInline):
         "validate_assignee_group",
         ("allow_reassign", "allow_send_back"),
         ("allow_edit_form_data", "hide_comment_field"),
+        "allow_push_notification",
         "trigger_conditions",
     )
 
@@ -1718,9 +1719,11 @@ class WorkflowStageAdmin(nested_admin.NestedModelAdmin):
         "approval_logic",
         "approve_label",
         "requires_manager_approval",
+        "allow_push_notification",
         "has_trigger_conditions",
     )
-    list_filter = ("workflow", "approval_logic", "requires_manager_approval")
+    list_editable = ("allow_push_notification",)
+    list_filter = ("workflow", "approval_logic", "requires_manager_approval", "allow_push_notification")
     list_select_related = ("workflow", "workflow__form_definition")
     search_fields = ("name", "workflow__form_definition__name")
     ordering = ("workflow", "order")
@@ -1740,6 +1743,7 @@ class WorkflowStageAdmin(nested_admin.NestedModelAdmin):
                     "approval_logic",
                     "approve_label",
                     "requires_manager_approval",
+                    "allow_push_notification",
                 )
             },
         ),

@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="{% static 'django_forms_workflows/css/kontrak-form.css' %}?v=20261123_footer_fix">
 {% endif %}
 {% if form_def.slug == 'pengajuan-biaya' or form_def.slug == 'release-credit-limit' %}
-<link rel="stylesheet" href="{% static 'django_forms_workflows/css/pengajuan-biaya-form.css' %}?v=20261208_v14">
+<link rel="stylesheet" href="{% static 'django_forms_workflows/css/pengajuan-biaya-form.css' %}?v=20261209_v15">
 {% endif %}
 {% if form_def.slug == 'pengajuan-biaya' %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
@@ -362,6 +362,15 @@
                     </div>
                 </div>
                 {% endif %}
+            {% endif %}
+
+            {% if pengajuan_biaya_missing_branch %}
+            <div class="alert alert-danger d-flex align-items-start gap-2 mb-4" role="alert" id="missingBranchAlert">
+                <i class="bi bi-exclamation-octagon-fill fs-5 flex-shrink-0 mt-0.5"></i>
+                <div>
+                    <strong>Mapping Cabang Belum Tersedia:</strong> Akun Anda belum memiliki mapping Cabang / Unit Kerja pada profil karyawan. Silakan hubungi Administrator untuk mengatur cabang Anda sebelum mengajukan biaya.
+                </div>
+            </div>
             {% endif %}
 
             {# ── Validation Error Banner ── #}
@@ -850,9 +859,14 @@
     })();
 </script>
 {% if form_def.slug == 'pengajuan-biaya' %}
+<script>
+    window.PENGAJUAN_BIAYA_USER_BRANCH = "{{ pengajuan_biaya_user_branch|default:''|escapejs }}";
+    window.PENGAJUAN_BIAYA_MISSING_BRANCH = {{ pengajuan_biaya_missing_branch|yesno:"true,false" }};
+    window.PENGAJUAN_BIAYA_IS_SUPERUSER = {{ request.user.is_superuser|yesno:"true,false" }};
+</script>
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-<script src="{% static 'django_forms_workflows/js/pengajuan-biaya-widget.js' %}?v=20261208_v14"></script>
+<script src="{% static 'django_forms_workflows/js/pengajuan-biaya-widget.js' %}?v=20261209_v15"></script>
 {% elif form_def.slug == 'release-credit-limit' %}
 <script src="{% static 'django_forms_workflows/js/release-credit-limit-widget.js' %}?v=20261207_rcl_v20"></script>
 {% endif %}

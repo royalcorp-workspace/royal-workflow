@@ -461,7 +461,7 @@ class Command(BaseCommand):
             },
             {
                 "field_name": "pic",
-                "field_label": "PIC",
+                "field_label": "PIC Pusat",
                 "field_type": "text",
                 "required": False,
                 "readonly": True,
@@ -645,6 +645,17 @@ class Command(BaseCommand):
                 "workflow_stage": stages_by_order[4],
                 "placeholder": "No. referensi transfer, kode VA, atau no. bukti kas kecil",
                 "help_text": "Nomor referensi transfer bank, kode Virtual Account, atau nomor bukti kas kecil/tunai.",
+            },
+            {
+                "field_name": "nominal_transfer",
+                "field_label": "Nominal Transfer",
+                "field_type": "text",
+                "required": True,
+                "order": 22,
+                "width": "half",
+                "workflow_stage": stages_by_order[4],
+                "placeholder": "Contoh: Rp 1.500.000",
+                "help_text": "Nominal dana yang ditransfer oleh Finance (wajib diisi dalam Rupiah).",
             },
             {
                 "field_name": "nomor_ppvm",
