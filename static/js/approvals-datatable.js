@@ -352,8 +352,14 @@
             $('#pdfExportBtn').prop('disabled', checked === 0);
             var $headerPushBtn = $('#headerPushNotifBtn');
             if ($headerPushBtn.length) {
-                $headerPushBtn.prop('disabled', checked === 0);
-                $headerPushBtn.find('span').text(checked > 0 ? 'Push Notifikasi (' + checked + ')' : 'Push Notifikasi');
+                var pushChecked = $('.export-check[data-can-push="1"]:checked').length;
+                if (pushChecked > 0) {
+                    $headerPushBtn.removeClass('d-none').prop('disabled', false);
+                    $headerPushBtn.find('span').text('Push Notifikasi (' + pushChecked + ')');
+                } else {
+                    $headerPushBtn.addClass('d-none');
+                    $headerPushBtn.find('span').text('Push Notifikasi');
+                }
             }
             $('#selectedCount').text(checked > 0 ? '(' + checked + ' selected)' : '');
         }
@@ -628,7 +634,7 @@
             if (!bulkUrl) return;
             var seen = {};
             var ids = [];
-            $('.export-check:checked').each(function() {
+            $('.export-check[data-can-push="1"]:checked').each(function() {
                 var v = $(this).val();
                 if (v && !seen[v]) {
                     seen[v] = true;
