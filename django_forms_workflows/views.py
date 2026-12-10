@@ -11,7 +11,7 @@ import math
 import mimetypes
 import os
 import re
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -485,6 +485,7 @@ def _get_pengajuan_biaya_master_config(cabang=None, exclude_submission_id=None):
         "Pemeliharaan & Gedung (Maintenance)": {"pic": "Budi Santoso"},
         "Operasional Kendaraan & Transportasi": {"pic": "Hendra Gunawan"},
         "Sales, Marketing & Promosi": {"pic": "Sari Wulandari"},
+        "Bahan Baku": {"pic": "Budi Santoso"},
     }
     kategori_map = {}
     sol_kat = SharedOptionList.objects.filter(slug="kategori-barang-pic", is_active=True).first()
@@ -520,31 +521,50 @@ def _get_pengajuan_biaya_master_config(cabang=None, exclude_submission_id=None):
     if not satuan_options:
         satuan_options = default_satuan
 
-    limit_anggaran = 10000000
+    limit_anggaran = 1000000
+    limit_periode = "mingguan"
     cabang_str = str(cabang or "").strip()
     sol_lim = SharedOptionList.objects.filter(slug="plafon-limit-cabang", is_active=True).first()
-    if sol_lim and isinstance(sol_lim.items, list) and cabang_str:
+    if sol_lim and isinstance(sol_lim.items, list):
+        default_item = None
+        matched_item = None
         for item in sol_lim.items:
             if isinstance(item, dict):
                 c_name = str(item.get("value") or item.get("label") or "").strip()
-                if c_name.lower() == cabang_str.lower():
-                    try:
-                        raw_lim = item.get("limit")
-                        if raw_lim is None:
-                            raw_lim = item.get("limit_anggaran", 10000000)
-                        limit_anggaran = int(float(raw_lim))
-                    except (ValueError, TypeError):
-                        pass
+                if c_name.upper() == "DEFAULT":
+                    default_item = item
+                if cabang_str and c_name.lower() == cabang_str.lower():
+                    matched_item = item
                     break
+        chosen_item = matched_item or default_item
+        if chosen_item:
+            try:
+                raw_lim = chosen_item.get("limit")
+                if raw_lim is None:
+                    raw_lim = chosen_item.get("limit_anggaran", 1000000)
+                limit_anggaran = int(float(raw_lim))
+            except (ValueError, TypeError):
+                pass
+            raw_per = str(chosen_item.get("periode") or "mingguan").strip().lower()
+            if raw_per in ("mingguan", "bulanan", "harian"):
+                limit_periode = raw_per
 
-    # Real-time limit_terpakai from submitted/pending/approved Pengajuan Biaya in current month
+    # Real-time limit_terpakai from submitted/pending/approved Pengajuan Biaya in configured period
     limit_terpakai = 0
-    now = timezone.now()
+    local_now = timezone.localtime(timezone.now())
+    if limit_periode == "harian":
+        period_start = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+    elif limit_periode == "bulanan":
+        period_start = local_now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    else:
+        period_start = (local_now - timedelta(days=local_now.weekday())).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+
     qs = FormSubmission.objects.filter(
         form_definition__slug="pengajuan-biaya",
         status__in=["submitted", "pending_approval", "approved"],
-        created_at__year=now.year,
-        created_at__month=now.month,
+        created_at__gte=period_start,
     )
     if exclude_submission_id:
         qs = qs.exclude(pk=exclude_submission_id)
@@ -582,6 +602,7 @@ def _get_pengajuan_biaya_master_config(cabang=None, exclude_submission_id=None):
         va_options = default_va
 
     sisa_limit = max(0, limit_anggaran - limit_terpakai)
+    periode_labels = {"mingguan": "Mingguan", "bulanan": "Bulanan", "harian": "Harian"}
     return {
         "kategori_mapping": kategori_map,
         "satuan_options": satuan_options,
@@ -589,7 +610,27 @@ def _get_pengajuan_biaya_master_config(cabang=None, exclude_submission_id=None):
         "limit_anggaran": limit_anggaran,
         "limit_terpakai": limit_terpakai,
         "sisa_limit": sisa_limit,
+        "limit_periode": limit_periode,
+        "limit_periode_label": periode_labels.get(limit_periode, "Mingguan"),
     }
+
+
+def _validate_pengajuan_biaya_limit(submission):
+    """Return (True, '') when total_nominal <= sisa_limit, else (False, error_message)."""
+    fd = submission.form_data or {}
+    total_nom_val = int(fd.get("total_nominal") or 0)
+    sisa_lim_val = int(fd.get("sisa_limit") or 0)
+    lim_ang_val = int(fd.get("limit_anggaran") or 0)
+    lim_per_lbl = str(fd.get("limit_periode_label") or "Mingguan").lower()
+    if lim_ang_val > 0 and total_nom_val > sisa_lim_val:
+        fmt_tot = f"Rp {total_nom_val:,}".replace(",", ".")
+        fmt_sisa = f"Rp {sisa_lim_val:,}".replace(",", ".")
+        fmt_lim = f"Rp {lim_ang_val:,}".replace(",", ".")
+        return False, (
+            f"Total pengajuan ({fmt_tot}) melebihi sisa limit {lim_per_lbl} cabang "
+            f"({fmt_sisa} dari batas {fmt_lim})."
+        )
+    return True, ""
 
 
 @login_required
@@ -710,6 +751,8 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
     form_data["limit_anggaran"] = master_cfg["limit_anggaran"]
     form_data["limit_terpakai"] = master_cfg["limit_terpakai"]
     form_data["sisa_limit"] = master_cfg["sisa_limit"]
+    form_data["limit_periode"] = master_cfg.get("limit_periode", "mingguan")
+    form_data["limit_periode_label"] = master_cfg.get("limit_periode_label", "Mingguan")
 
     if not form_data.get("nama_kegiatan"):
         form_data["nama_kegiatan"] = f"Pengajuan Biaya {kategori} - {cabang}"
@@ -1286,6 +1329,10 @@ def form_submit(request, slug):
             if form_def.slug == "pengajuan-biaya":
                 submission.form_data = _process_pengajuan_biaya_data(submission.form_data, submission.pk, request)
                 submission.save(update_fields=["form_data"])
+                ok_lim, err_lim = _validate_pengajuan_biaya_limit(submission)
+                if not ok_lim:
+                    messages.error(request, err_lim)
+                    return redirect("forms_workflows:form_submit", slug=form_def.slug)
             elif form_def.slug == "release-credit-limit":
                 submission.form_data = _process_release_credit_limit_data(submission.form_data, submission.pk, request, is_submit=True)
                 submission.save(update_fields=["form_data"])
@@ -1614,6 +1661,10 @@ def form_embed(request, slug):
             if form_def.slug == "pengajuan-biaya":
                 submission.form_data = _process_pengajuan_biaya_data(submission.form_data, submission.pk, request)
                 submission.save(update_fields=["form_data"])
+                ok_lim, err_lim = _validate_pengajuan_biaya_limit(submission)
+                if not ok_lim:
+                    messages.error(request, err_lim)
+                    return redirect("forms_workflows:form_submit", slug=form_def.slug)
             elif form_def.slug == "release-credit-limit":
                 submission.form_data = _process_release_credit_limit_data(submission.form_data, submission.pk, request, is_submit=True)
                 submission.save(update_fields=["form_data"])
@@ -2868,33 +2919,9 @@ def submission_detail(request, submission_id):
                     exclude_skipped=True,
                 )
             else:
-                tasks_by_stage = {}
-                for t in all_sub_tasks:
-                    if t.workflow_stage_id:
-                        tasks_by_stage.setdefault(t.workflow_stage_id, []).append(t)
-
-                for i, stage in enumerate(stages, start=1):
-                    stage_tasks = tasks_by_stage.get(stage.id, [])
-                    approved_count = sum(1 for t in stage_tasks if t.status == "approved")
-                    is_rejected = any(t.status == "rejected" for t in stage_tasks)
-                    approval_stages.append(
-                        {
-                            "number": i,
-                            "name": stage.name,
-                            "approval_logic": stage.approval_logic,
-                            "total_stages": len(stages),
-                            "is_current": (not is_rejected) and i == current_stage_number and submission.status not in ("approved", "rejected", "needs_revision"),
-                            "is_completed": (not is_rejected) and approved_count > 0 and not any(t.status == "pending" for t in stage_tasks),
-                            "is_rejected": is_rejected,
-                            "is_returned": False,
-                            "is_stopped": False,
-                            "is_pending": i > current_stage_number and submission.status not in ("approved", "rejected", "needs_revision"),
-                            "is_skipped_by_matrix": False,
-                            "tasks": stage_tasks,
-                            "approved_count": approved_count,
-                            "total_count": len(stage_tasks),
-                        }
-                    )
+                approval_stages = _build_staged_approval_wizard(
+                    submission, stages, all_sub_tasks, current_stage_number
+                )
 
     audit_history_rows = (
         rcl_ctx["history_rows"]
@@ -3376,6 +3403,138 @@ def release_credit_limit_attachment(request, submission_id, index):
     )
     response["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+def _build_staged_approval_wizard(submission, stages, all_sub_tasks, current_stage_number):
+    """Build ordered approval_stages list with role, actor, timestamp, and status flags."""
+    tasks_by_stage: dict = {}
+    for t in all_sub_tasks:
+        tasks_by_stage.setdefault(t.workflow_stage_id, []).append(t)
+
+    halted = False
+    approval_stages = []
+    total = len(stages)
+    for i, stage in enumerate(stages, start=1):
+        stage_tasks = tasks_by_stage.get(stage.id, [])
+        approved_tasks = [t for t in stage_tasks if t.status == "approved"]
+        rejected_tasks = [t for t in stage_tasks if t.status == "rejected"]
+        returned_tasks = [t for t in stage_tasks if t.status in ("returned", "needs_revision")]
+        skipped_tasks = [t for t in stage_tasks if t.status == "skipped"]
+        pending_tasks = [t for t in stage_tasks if t.status == "pending"]
+
+        approved_count = len(approved_tasks)
+        is_rejected = bool(rejected_tasks) or (
+            submission.status == "rejected" and not approved_tasks and i == current_stage_number
+        )
+        is_returned = (not is_rejected) and (
+            bool(returned_tasks)
+            or (submission.status == "needs_revision" and not approved_tasks and i == current_stage_number)
+        )
+        is_skipped_manual = (
+            (not is_rejected)
+            and (not is_returned)
+            and (not pending_tasks)
+            and approved_count == 0
+            and bool(skipped_tasks)
+            and not halted
+            and (i < current_stage_number or submission.status == "approved")
+        )
+        is_completed = (
+            (not is_rejected)
+            and (not is_returned)
+            and (not is_skipped_manual)
+            and approved_count > 0
+            and not pending_tasks
+        )
+        is_current = (
+            (not halted)
+            and (not is_rejected)
+            and (not is_returned)
+            and (not is_completed)
+            and (not is_skipped_manual)
+            and submission.status not in ("approved", "rejected", "needs_revision", "withdrawn")
+            and (bool(pending_tasks) or i == current_stage_number)
+        )
+        is_stopped = halted and not (is_completed or is_rejected or is_returned)
+        is_pending = (
+            (not halted)
+            and (not is_rejected)
+            and (not is_returned)
+            and (not is_completed)
+            and (not is_skipped_manual)
+            and (not is_current)
+            and submission.status not in ("approved", "rejected", "needs_revision", "withdrawn")
+        )
+
+        if is_rejected or is_returned or submission.status in ("rejected", "needs_revision", "withdrawn") and (is_rejected or is_returned):
+            halted = True
+
+        first_grp = stage.approval_groups.first()
+        role_name = first_grp.name if first_grp else stage.name
+
+        done_pool = rejected_tasks or returned_tasks or approved_tasks or skipped_tasks
+        last_done = sorted(
+            done_pool,
+            key=lambda t: (t.completed_at or t.created_at),
+        )[-1] if done_pool else None
+
+        actor_name = ""
+        action_time = None
+        if last_done:
+            if last_done.completed_by:
+                actor_name = last_done.completed_by.get_full_name() or last_done.completed_by.username
+            elif last_done.assigned_to:
+                actor_name = last_done.assigned_to.get_full_name() or last_done.assigned_to.username
+            elif last_done.assigned_group:
+                actor_name = last_done.assigned_group.name
+            action_time = last_done.completed_at
+        elif pending_tasks:
+            pt = pending_tasks[0]
+            if pt.assigned_to:
+                actor_name = pt.assigned_to.get_full_name() or pt.assigned_to.username
+            elif pt.assigned_group:
+                actor_name = pt.assigned_group.name
+        elif role_name:
+            actor_name = role_name
+
+        if is_rejected:
+            status_label = "Ditolak"
+        elif is_returned:
+            status_label = "Dikembalikan Revisi"
+        elif is_skipped_manual:
+            status_label = "Selesai (TTD Manual)"
+        elif is_completed:
+            status_label = "Disetujui / Selesai"
+        elif is_current:
+            status_label = "Sedang Diproses"
+        elif is_stopped:
+            status_label = "Tertunda" if submission.status == "needs_revision" else "Dihentikan"
+        else:
+            status_label = "Berikutnya"
+
+        approval_stages.append(
+            {
+                "number": i,
+                "name": stage.name,
+                "role_name": role_name,
+                "actor_name": actor_name,
+                "action_time": action_time,
+                "status_label": status_label,
+                "approval_logic": stage.approval_logic,
+                "total_stages": total,
+                "is_current": is_current,
+                "is_completed": is_completed,
+                "is_rejected": is_rejected,
+                "is_returned": is_returned,
+                "is_skipped_by_matrix": is_skipped_manual,
+                "is_stopped": is_stopped,
+                "is_pending": is_pending,
+                "tasks": stage_tasks,
+                "approved_count": approved_count,
+                "total_count": len(stage_tasks),
+            }
+        )
+    return approval_stages
 
 
 def _user_can_view_pwvm_section(user) -> bool:
@@ -4799,33 +4958,9 @@ def approve_submission(request, task_id):
                     exclude_skipped=True,
                 )
             else:
-                tasks_by_stage: dict = {}
-                for t in all_sub_tasks:
-                    key = t.workflow_stage_id
-                    tasks_by_stage.setdefault(key, []).append(t)
-
-                for i, stage in enumerate(stages, start=1):
-                    stage_tasks = tasks_by_stage.get(stage.id, [])
-                    approved_count = sum(1 for t in stage_tasks if t.status == "approved")
-                    is_rejected = any(t.status == "rejected" for t in stage_tasks)
-                    approval_stages.append(
-                        {
-                            "number": i,
-                            "name": stage.name,
-                            "approval_logic": stage.approval_logic,
-                            "total_stages": len(stages),
-                            "is_current": (not is_rejected) and i == current_stage_number and submission.status not in ("approved", "rejected", "needs_revision"),
-                            "is_completed": (not is_rejected) and approved_count > 0
-                            and not any(t.status == "pending" for t in stage_tasks),
-                            "is_rejected": is_rejected,
-                            "is_returned": False,
-                            "is_stopped": False,
-                            "is_pending": i > current_stage_number and submission.status not in ("approved", "rejected", "needs_revision"),
-                            "tasks": stage_tasks,
-                            "approved_count": approved_count,
-                            "total_count": len(stage_tasks),
-                        }
-                    )
+                approval_stages = _build_staged_approval_wizard(
+                    submission, stages, all_sub_tasks, current_stage_number
+                )
 
             # Collect stage-scoped field names so the template can exclude
             # them from the read-only "Submission Data" table.
@@ -9161,6 +9296,10 @@ def batch_import_upload(request, slug):
             if form_def.slug == "pengajuan-biaya":
                 submission.form_data = _process_pengajuan_biaya_data(submission.form_data, submission.pk, request)
                 submission.save(update_fields=["form_data"])
+                ok_lim, err_lim = _validate_pengajuan_biaya_limit(submission)
+                if not ok_lim:
+                    messages.error(request, err_lim)
+                    return redirect("forms_workflows:form_submit", slug=form_def.slug)
             elif form_def.slug == "release-credit-limit":
                 submission.form_data = _process_release_credit_limit_data(submission.form_data, submission.pk, request, is_submit=True)
                 submission.save(update_fields=["form_data"])

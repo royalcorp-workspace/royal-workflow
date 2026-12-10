@@ -2642,6 +2642,8 @@ class SharedOptionListItemsWidget(forms.Widget):
           }} else if (mode === "plafon_limit") {{
             col1.textContent = "Cabang / Unit Kerja";
             col2.textContent = "Limit Anggaran (Rp)";
+            col3.style.display = "";
+            col3.textContent = "Periode Batasan";
             addBtn.textContent = "+ Tambah Cabang & Limit";
           }} else if (mode === "provider_va") {{
             col1.textContent = "Cabang / Unit Kerja";
@@ -2693,7 +2695,8 @@ class SharedOptionListItemsWidget(forms.Widget):
                 out.push({{ value: v1, label: v1, pic: pic }});
               }} else if (mode === "plafon_limit") {{
                 var lim = parseNum(i2 ? i2.value : "0");
-                out.push({{ value: v1, label: v1, limit_anggaran: lim }});
+                var per = i3 ? i3.value.trim() : "mingguan";
+                out.push({{ value: v1, label: v1, limit_anggaran: lim, periode: per || "mingguan" }});
               }} else if (mode === "provider_va") {{
                 var prov = i2 ? i2.value.trim() : "";
                 var noVa = i3 ? i3.value.trim() : "";
@@ -2731,7 +2734,10 @@ class SharedOptionListItemsWidget(forms.Widget):
               }} else {{
                 v1 = item.value || item.label || "";
                 if (mode === "kategori_pic") v2 = item.pic || "";
-                else if (mode === "plafon_limit") v2 = fmtDots(item.limit_anggaran !== undefined ? item.limit_anggaran : (item.limit || 0));
+                else if (mode === "plafon_limit") {{
+                  v2 = fmtDots(item.limit_anggaran !== undefined ? item.limit_anggaran : (item.limit || 0));
+                  v3 = item.periode || "mingguan";
+                }}
                 else v2 = item.label || v1;
               }}
             }}
@@ -2740,9 +2746,17 @@ class SharedOptionListItemsWidget(forms.Widget):
               ? ""
               : '<td style="padding:6px 8px; border-bottom:1px solid #e5e7eb;"><input type="text" class="vTextField sol-in-2" style="width:100%; box-sizing:border-box;" value="' + String(v2).replace(/"/g, "&quot;") + '" placeholder="' + (mode === "plafon_limit" ? "Contoh: 15.000.000" : (mode === "provider_va" ? "Contoh: Mandiri VA" : "Isi nilai...")) + '"></td>';
 
-            var td3Html = (mode === "provider_va")
-              ? '<td style="padding:6px 8px; border-bottom:1px solid #e5e7eb;"><input type="text" class="vTextField sol-in-3" style="width:100%; box-sizing:border-box;" value="' + String(v3).replace(/"/g, "&quot;") + '" placeholder="Contoh: 889081234567890"></td>'
-              : "";
+            var td3Html = "";
+            if (mode === "provider_va") {{
+              td3Html = '<td style="padding:6px 8px; border-bottom:1px solid #e5e7eb;"><input type="text" class="vTextField sol-in-3" style="width:100%; box-sizing:border-box;" value="' + String(v3).replace(/"/g, "&quot;") + '" placeholder="Contoh: 889081234567890"></td>';
+            }} else if (mode === "plafon_limit") {{
+              var pVal = String(v3 || "mingguan").toLowerCase();
+              td3Html = '<td style="padding:6px 8px; border-bottom:1px solid #e5e7eb;"><select class="sol-in-3" style="width:100%; box-sizing:border-box; padding:5px 8px;">'
+                + '<option value="mingguan"' + (pVal === "mingguan" ? ' selected' : '') + '>Mingguan (Senin-Minggu)</option>'
+                + '<option value="bulanan"' + (pVal === "bulanan" ? ' selected' : '') + '>Bulanan</option>'
+                + '<option value="harian"' + (pVal === "harian" ? ' selected' : '') + '>Harian</option>'
+                + '</select></td>';
+            }}
 
             var td1Html = '';
             if (mode === "provider_va" || mode === "plafon_limit") {{
@@ -2784,7 +2798,7 @@ class SharedOptionListItemsWidget(forms.Widget):
               }});
             }}
             if (in3) {{
-              in3.addEventListener("input", syncHidden);
+              in3.addEventListener(in3.tagName === "SELECT" ? "change" : "input", syncHidden);
             }}
             delBtn.addEventListener("click", function() {{
               tr.remove();

@@ -124,6 +124,16 @@
                 'Lainnya (Ketik Manual)'
             ],
             defaultSatuan: 'Pcs'
+        },
+        'Bahan Baku': {
+            pic: 'Budi Santoso',
+            items: [
+                'Bahan Baku Produksi Utama',
+                'Bahan Baku Pembantu / Kemasan',
+                'Material Pendukung Operasional',
+                'Lainnya (Ketik Manual)'
+            ],
+            defaultSatuan: 'Unit'
         }
     };
 
@@ -270,9 +280,10 @@
         var inputLimitAnggaran = form.querySelector('[name="limit_anggaran"]');
         var inputLimitTerpakai = form.querySelector('[name="limit_terpakai"]');
         var inputSisaLimit = form.querySelector('[name="sisa_limit"]');
-        var valLimit = parseRupiah(inputLimitAnggaran ? inputLimitAnggaran.value : '10000000');
+        var valLimit = parseRupiah(inputLimitAnggaran ? inputLimitAnggaran.value : '1000000');
         var valTerpakai = parseRupiah(inputLimitTerpakai ? inputLimitTerpakai.value : '0');
-        if (valLimit === 0) valLimit = 10000000;
+        if (valLimit === 0) valLimit = 1000000;
+        var valLimitPeriodeLabel = 'Mingguan';
         var valSisaLimit = inputSisaLimit && inputSisaLimit.value !== ''
             ? parseRupiah(inputSisaLimit.value)
             : Math.max(0, valLimit - valTerpakai);
@@ -357,7 +368,7 @@
                         '<div class="p-3 rounded border bg-light h-100">' +
                             '<div class="text-uppercase text-muted fw-bold" style="font-size: 11px; letter-spacing: 0.04em;">Limit</div>' +
                             '<div class="fs-4 fw-bolder text-dark mt-1 font-monospace" id="card_val_limit">' + formatRupiah(valLimit) + '</div>' +
-                            '<div class="text-muted small mt-1" style="font-size: 11px;">Plafon Operasional Cabang</div>' +
+                            '<div class="text-muted small mt-1" id="card_lbl_limit_periode" style="font-size: 11px;">Plafon Operasional Cabang (' + valLimitPeriodeLabel + ')</div>' +
                         '</div>' +
                     '</div>' +
                     '<div class="col">' +
@@ -631,6 +642,11 @@
                     valSisaLimit = typeof cfg.sisa_limit === 'number'
                         ? cfg.sisa_limit
                         : Math.max(0, valLimit - valTerpakai);
+                    if (cfg.limit_periode_label) {
+                        valLimitPeriodeLabel = cfg.limit_periode_label;
+                        var elPerLbl = document.getElementById('card_lbl_limit_periode');
+                        if (elPerLbl) elPerLbl.textContent = 'Plafon Operasional Cabang (' + valLimitPeriodeLabel + ')';
+                    }
                     updateBudgetCardsUI();
                     if (typeof recalculateItemTable === 'function') {
                         recalculateItemTable();
@@ -1044,7 +1060,7 @@
             var badgeLimit = document.getElementById('badge_limit_status');
             var warnLimit = document.getElementById('limit_warning_text');
             var boxEstimasi = document.getElementById('box_val_estimasi');
-            if (valSisaLimit > 0 && totalSum > valSisaLimit) {
+            if (valLimit > 0 && totalSum > valSisaLimit) {
                 if (badgeLimit) {
                     badgeLimit.className = 'badge bg-danger-subtle text-danger border border-danger-subtle font-monospace px-2 py-1';
                     badgeLimit.innerHTML = '<i class="bi bi-x-circle-fill me-1"></i>Tidak (Melebihi Limit)';
@@ -1052,7 +1068,7 @@
                 if (warnLimit) {
                     var selisih = totalSum - valSisaLimit;
                     warnLimit.style.display = 'block';
-                    warnLimit.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>Informasi limit tidak mencukupi: Total nominal melebihi sisa plafon sebesar ' + formatRupiah(selisih) + '.';
+                    warnLimit.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>Batas limit ' + valLimitPeriodeLabel.toLowerCase() + ' tidak mencukupi: Total nominal melebihi sisa plafon sebesar ' + formatRupiah(selisih) + '.';
                 }
                 if (boxEstimasi) {
                     boxEstimasi.className = 'p-3 rounded border bg-danger-subtle border-danger-subtle h-100';
@@ -1316,6 +1332,10 @@
             });
             if (errors.length === 0 && totalEstimasi <= 0) {
                 errors.push('<strong>Total Nominal Pengajuan</strong> tidak boleh Rp 0.');
+            }
+
+            if (valLimit > 0 && totalEstimasi > valSisaLimit) {
+                errors.push('<strong>Total Pengajuan (' + formatRupiah(totalEstimasi) + ')</strong> melebihi sisa limit ' + valLimitPeriodeLabel.toLowerCase() + ' cabang (' + formatRupiah(valSisaLimit) + ' dari batas ' + formatRupiah(valLimit) + ').');
             }
 
             if (errors.length > 0) {
