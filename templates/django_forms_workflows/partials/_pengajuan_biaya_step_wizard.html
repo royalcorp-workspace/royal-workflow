@@ -37,27 +37,24 @@
     cursor: default;
   }
   .biaya-wiz-step.is-completed {
-    border-color: #bbf7d0;
-    background: #f0fdf4;
+    border-color: #cbd5e1;
+    background: #f8fafc;
   }
   .biaya-wiz-step.is-current {
-    border-color: #93c5fd;
-    background: #eff6ff;
-    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.14);
+    border: 1.5px solid #0f172a;
+    background: #ffffff;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
   }
-  .biaya-wiz-step.is-rejected {
-    border-color: #fecaca;
-    background: #fef2f2;
-  }
+  .biaya-wiz-step.is-rejected,
   .biaya-wiz-step.is-returned {
-    border-color: #fde68a;
-    background: #fffbeb;
+    border: 1.5px solid #475569;
+    background: #f8fafc;
   }
   .biaya-wiz-step.is-skipped,
   .biaya-wiz-step.is-stopped {
     border-color: #e2e8f0;
     background: #f8fafc;
-    opacity: 0.8;
+    opacity: 0.75;
   }
   .biaya-wiz-top {
     display: flex;
@@ -79,21 +76,15 @@
     color: #475569;
   }
   .biaya-wiz-step.is-completed .biaya-wiz-dot {
-    background: #16a34a;
+    background: #475569;
     color: #ffffff;
   }
   .biaya-wiz-step.is-current .biaya-wiz-dot {
-    background: #2563eb;
+    background: #0f172a;
     color: #ffffff;
   }
-  .biaya-wiz-step.is-rejected .biaya-wiz-dot {
-    background: #dc2626;
-    color: #ffffff;
-  }
-  .biaya-wiz-step.is-returned .biaya-wiz-dot {
-    background: #d97706;
-    color: #ffffff;
-  }
+  .biaya-wiz-step.is-rejected .biaya-wiz-dot,
+  .biaya-wiz-step.is-returned .biaya-wiz-dot,
   .biaya-wiz-step.is-skipped .biaya-wiz-dot {
     background: #64748b;
     color: #ffffff;
@@ -104,6 +95,14 @@
     padding: 2px 7px;
     border-radius: 999px;
     white-space: nowrap;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+  }
+  .biaya-wiz-step.is-current .biaya-wiz-badge {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
   }
   .biaya-wiz-role {
     font-size: 12px;
@@ -128,18 +127,18 @@
 <div class="biaya-wizard-card" id="pengajuanBiayaStepWizard" aria-label="Approval Step Wizard">
   <div class="biaya-wizard-header">
     <div class="d-flex align-items-center gap-2">
-      <i class="bi bi-diagram-3-fill text-primary"></i>
+      <i class="bi bi-diagram-3 text-dark"></i>
       <span class="fw-bold text-dark small text-uppercase" style="letter-spacing: 0.04em;">Alur Persetujuan Pengajuan Biaya</span>
     </div>
     <div class="d-flex align-items-center gap-2">
       {% if submission.status == 'approved' %}
-        <span class="badge bg-success-subtle text-success border border-success-subtle">Selesai &bull; {{ total_stages }} Tahap</span>
+        <span class="badge bg-light text-dark border">Selesai &bull; {{ total_stages }} Tahap</span>
       {% elif submission.status == 'rejected' %}
-        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Ditolak</span>
+        <span class="badge bg-light text-dark border">Ditolak</span>
       {% elif submission.status == 'needs_revision' %}
-        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Dikembalikan Revisi</span>
+        <span class="badge bg-light text-dark border">Dikembalikan Revisi</span>
       {% else %}
-        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Tahap {{ current_stage_number|default:1 }} dari {{ total_stages }}</span>
+        <span class="badge bg-light text-dark border">Tahap {{ current_stage_number|default:1 }} dari {{ total_stages }}</span>
       {% endif %}
     </div>
   </div>
@@ -159,11 +158,11 @@
             {% endif %}
           </span>
           {% if submission.status == 'needs_revision' %}
-            <span class="biaya-wiz-badge bg-warning text-dark">Perlu Revisi</span>
+            <span class="biaya-wiz-badge">Perlu Revisi</span>
           {% elif submission.status == 'draft' %}
-            <span class="biaya-wiz-badge bg-primary text-white">Draft</span>
+            <span class="biaya-wiz-badge">Draft</span>
           {% else %}
-            <span class="biaya-wiz-badge bg-success-subtle text-success">Diajukan</span>
+            <span class="biaya-wiz-badge">Diajukan</span>
           {% endif %}
         </div>
         <div class="biaya-wiz-role">Pemohon (Pengajuan)</div>
@@ -171,7 +170,7 @@
       </div>
       <div class="biaya-wiz-meta">
         <div class="fw-semibold text-dark text-truncate">
-          <i class="bi bi-person-fill text-primary me-1"></i>{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Pemohon{% endif %}
+          <i class="bi bi-person-fill text-secondary me-1"></i>{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Pemohon{% endif %}
         </div>
         <div>
           <i class="bi bi-clock me-1"></i>{% if submission.submitted_at %}{{ submission.submitted_at|date:"d M Y, H:i" }} WIB{% elif submission.created_at %}{{ submission.created_at|date:"d M Y, H:i" }} WIB{% else %}-{% endif %}
@@ -201,19 +200,19 @@
             </span>
 
             {% if stage.is_rejected %}
-              <span class="biaya-wiz-badge bg-danger text-white">Ditolak</span>
+              <span class="biaya-wiz-badge">Ditolak</span>
             {% elif stage.is_returned %}
-              <span class="biaya-wiz-badge bg-warning text-dark">Dikembalikan Revisi</span>
+              <span class="biaya-wiz-badge">Dikembalikan Revisi</span>
             {% elif stage.is_skipped_by_matrix %}
-              <span class="biaya-wiz-badge bg-secondary-subtle text-secondary">Selesai (TTD Manual)</span>
+              <span class="biaya-wiz-badge">Selesai (TTD Manual)</span>
             {% elif stage.is_completed %}
-              <span class="biaya-wiz-badge bg-success-subtle text-success">Disetujui / Selesai</span>
+              <span class="biaya-wiz-badge">Disetujui / Selesai</span>
             {% elif stage.is_current %}
-              <span class="biaya-wiz-badge bg-primary text-white">Sedang Diproses</span>
+              <span class="biaya-wiz-badge">Sedang Diproses</span>
             {% elif stage.is_stopped %}
-              <span class="biaya-wiz-badge bg-secondary-subtle text-secondary">{{ stage.status_label }}</span>
+              <span class="biaya-wiz-badge">{{ stage.status_label }}</span>
             {% else %}
-              <span class="biaya-wiz-badge bg-light text-secondary border">Berikutnya</span>
+              <span class="biaya-wiz-badge">Berikutnya</span>
             {% endif %}
           </div>
 
@@ -232,7 +231,7 @@
               <i class="bi bi-clock me-1"></i>{{ stage.action_time|date:"d M Y, H:i" }} WIB
             </div>
           {% elif stage.is_current %}
-            <div class="text-primary fw-medium">Menunggu Keputusan</div>
+            <div class="text-dark fw-semibold">Menunggu Keputusan</div>
           {% else %}
             <div class="text-muted">-</div>
           {% endif %}

@@ -105,6 +105,21 @@ urlpatterns = [
         name="submit_realisasi_biaya",
     ),
     path(
+        "submissions/<int:submission_id>/recall-gm-manual/",
+        views.recall_gm_manual_to_digital,
+        name="recall_gm_manual_to_digital",
+    ),
+    path(
+        "submissions/<int:submission_id>/sign-as-gm/",
+        views.sign_as_gm_start,
+        name="sign_as_gm_start",
+    ),
+    path(
+        "sign-as-gm/exit/",
+        views.sign_as_gm_exit,
+        name="sign_as_gm_exit",
+    ),
+    path(
         "submissions/<int:submission_id>/pdf/",
         views.submission_pdf,
         name="submission_pdf",
