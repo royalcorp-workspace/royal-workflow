@@ -191,5 +191,4 @@ def forms_workflows(request):
         "site_name": fw_settings.get("SITE_NAME", "Django Forms Workflows"),
         "user_is_approver": user_is_approver,
         "sidebar_categories": sidebar_categories,
-        "sign_as_gm": getattr(request, "sign_as_gm", None),
     }
