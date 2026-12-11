@@ -102,6 +102,31 @@
                         </div>
                     {% endif %}
 
+                    {% if sign_as_gm %}
+                    <div class="card mb-3" id="signAsGmBanner" style="background: #f8fafc; border: 1.5px solid #0f172a; border-radius: 10px;">
+                        <div class="card-body py-2.5 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                            <div class="small text-dark">
+                                <div class="fw-bold d-flex align-items-center gap-1.5">
+                                    <i class="bi bi-person-badge"></i>
+                                    <span>Mode Sign As General Manager Aktif</span>
+                                </div>
+                                <div class="text-muted mt-0.5" style="font-size: 12px;">
+                                    Anda sedang menggunakan akses sementara sebagai <strong class="text-dark">{{ sign_as_gm.target_gm_name }}</strong>
+                                    atas delegasi dari <strong class="text-dark">{{ sign_as_gm.original_name }}</strong>
+                                    untuk pengajuan <strong class="text-dark font-monospace">{{ sign_as_gm.nomor_pengajuan }}</strong>.
+                                </div>
+                            </div>
+                            <form method="post" action="{% url 'forms_workflows:sign_as_gm_exit' %}" class="m-0 flex-shrink-0">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-dark fw-semibold d-inline-flex align-items-center gap-1.5">
+                                    <i class="bi bi-box-arrow-left"></i>
+                                    <span>Kembali ke Akun PIC Pusat</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                    {% endif %}
+
                     {% block content %}{% endblock %}
                 </div>
             </main>
