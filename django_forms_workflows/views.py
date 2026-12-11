@@ -2971,37 +2971,6 @@ def submission_detail(request, submission_id):
             can_push_notification = True
             push_cooldown_remaining = _get_push_cooldown_remaining(submission.id)
 
-    # GM Manual Skip Recall: only GM (Stage 3 group) or Superuser, while Stage 4 Finance is still pending
-    can_recall_gm_manual = False
-    if (
-        getattr(form_def, "slug", "") == "pengajuan-biaya"
-        and submission.status == "pending_approval"
-        and (form_data or {}).get("gm_manual_approved")
-        and approval_tasks.filter(status="pending", workflow_stage__order=4).exists()
-    ):
-        is_gm_user = False
-        if request.user.is_superuser:
-            is_gm_user = True
-        elif workflow:
-            stage3 = workflow.stages.filter(order=3).first()
-            if stage3:
-                gm_grp_ids = set(stage3.approval_groups.values_list("id", flat=True))
-                if gm_grp_ids and request.user.groups.filter(id__in=gm_grp_ids).exists():
-                    is_gm_user = True
-        can_recall_gm_manual = is_gm_user
-
-    # Sign As GM eligibility for PIC Pusat on Pengajuan Biaya Stage 3 pending
-    can_sign_as_gm = False
-    sign_as_gm_target = None
-    if (
-        getattr(form_def, "slug", "") == "pengajuan-biaya"
-        and submission.status == "pending_approval"
-        and not getattr(request, "sign_as_gm", None)
-        and approval_tasks.filter(status="pending", workflow_stage__order=3).exists()
-    ):
-        sign_as_gm_target = _resolve_sign_as_gm_target(request.user, submission)
-        can_sign_as_gm = sign_as_gm_target is not None
-
     return render(
         request,
         "django_forms_workflows/submission_detail.html",
@@ -3036,9 +3005,6 @@ def submission_detail(request, submission_id):
             "push_target_info": push_target_info,
             "push_cooldown_remaining": push_cooldown_remaining,
             "can_view_pwvm_section": can_view_pwvm_section,
-            "can_recall_gm_manual": can_recall_gm_manual,
-            "can_sign_as_gm": can_sign_as_gm,
-            "sign_as_gm_target": sign_as_gm_target,
             "rcl_ctx": rcl_ctx,
         },
     )
@@ -3569,101 +3535,6 @@ def _build_staged_approval_wizard(submission, stages, all_sub_tasks, current_sta
             }
         )
     return approval_stages
-
-
-def _resolve_sign_as_gm_target(user, submission):
-    """
-    Return target General Manager User if `user` (PIC Pusat) is authorized to Sign As GM
-    for `submission` (Pengajuan Biaya), else None.
-    """
-    if not user or not user.is_authenticated:
-        return None
-    if getattr(submission.form_definition, "slug", "") != "pengajuan-biaya":
-        return None
-
-    workflow = getattr(submission.form_definition, "workflow", None)
-    stage2 = workflow.stages.filter(order=2).first() if workflow else None
-    stage3 = workflow.stages.filter(order=3).first() if workflow else None
-    if not stage3:
-        return None
-
-    # Authorization: Superuser, explicit permission, or member of Stage 2 (PIC Pusat)
-    is_pic_pusat = user.is_superuser or user.has_perm("django_forms_workflows.can_sign_as_gm")
-    if not is_pic_pusat and stage2:
-        pic_grp_ids = set(stage2.approval_groups.values_list("id", flat=True))
-        if pic_grp_ids and user.groups.filter(id__in=pic_grp_ids).exists():
-            is_pic_pusat = True
-    if not is_pic_pusat:
-        return None
-
-    from django.contrib.auth import get_user_model
-    from .models import SharedOptionList
-    User = get_user_model()
-
-    # Check explicit SharedOptionList mapping first ('mapping-sign-as-gm')
-    sol_map = SharedOptionList.objects.filter(slug="mapping-sign-as-gm", is_active=True).first()
-    if sol_map and isinstance(sol_map.items, list):
-        default_gm_uname = None
-        for it in sol_map.items:
-            if isinstance(it, dict):
-                p_u = str(it.get("pic_username") or it.get("value") or "").strip()
-                g_u = str(it.get("gm_username") or it.get("label") or "").strip()
-                if p_u.lower() == user.username.lower() and g_u:
-                    gm_obj = User.objects.filter(username=g_u, is_active=True).first()
-                    if gm_obj:
-                        return gm_obj
-                if p_u.upper() == "DEFAULT" and g_u:
-                    default_gm_uname = g_u
-        if default_gm_uname:
-            gm_obj = User.objects.filter(username=default_gm_uname, is_active=True).first()
-            if gm_obj:
-                return gm_obj
-
-    # Fallback: active user in Stage 3 GM approval group (prefer 'general.manager')
-    gm_grp_ids = list(stage3.approval_groups.values_list("id", flat=True))
-    if gm_grp_ids:
-        gm_pref = User.objects.filter(username="general.manager", groups__id__in=gm_grp_ids, is_active=True).first()
-        if gm_pref:
-            return gm_pref
-        return User.objects.filter(groups__id__in=gm_grp_ids, is_active=True).order_by("id").first()
-    return None
-
-
-def _finalize_sign_as_gm_action(request, submission, task, action_label):
-    """Record Sign As completion in AuditLog, clear session Sign As state, and redirect."""
-    ctx = getattr(request, "sign_as_gm", None)
-    if not ctx:
-        return None
-
-    orig_user = getattr(request, "_sign_as_original_user", None)
-    ended_at = timezone.now().isoformat()
-    AuditLog.objects.create(
-        action="sign_as_ended",
-        object_type="FormSubmission",
-        object_id=submission.id,
-        user=orig_user or request.user,
-        user_ip=get_client_ip(request),
-        changes={
-            "original_user_id": ctx.get("original_user_id"),
-            "original_username": ctx.get("original_username"),
-            "original_name": ctx.get("original_name"),
-            "gm_username": ctx.get("target_gm_username"),
-            "gm_name": ctx.get("target_gm_name"),
-            "nomor_pengajuan": ctx.get("nomor_pengajuan"),
-            "started_at": ctx.get("started_at"),
-            "action_taken": action_label,
-            "ended_at": ended_at,
-            "task_id": task.id if task else None,
-        },
-    )
-    request.session.pop("sign_as_gm", None)
-    messages.success(
-        request,
-        f"Keputusan ({action_label}) berhasil disimpan melalui Sign As General Manager "
-        f"({ctx.get('target_gm_name')}) atas delegasi {ctx.get('original_name')}. "
-        "Anda telah kembali ke akun PIC Pusat.",
-    )
-    return redirect("forms_workflows:submission_detail", submission_id=submission.id)
 
 
 def _user_can_view_pwvm_section(user) -> bool:
@@ -4370,12 +4241,6 @@ def approve_submission(request, task_id):
             and task.workflow_stage.order == 2
         )
         if is_skip_gm_manual:
-            if not request.FILES.get("gm_manual_doc"):
-                messages.error(
-                    request,
-                    "Bukti TTD basah GM wajib diunggah saat memilih GM Telah Melakukan TTD Manual di Lapangan.",
-                )
-                return redirect("forms_workflows:approve_submission", task_id=task_id)
             decision = "approve"
 
         # ── Action: Delegate to Staff ──
@@ -4583,10 +4448,6 @@ def approve_submission(request, task_id):
             }
             submission.save(update_fields=["form_data"])
 
-            sign_as_ctx = getattr(request, "sign_as_gm", None)
-            if sign_as_ctx:
-                rejection_reason = f"{rejection_reason} [Via Sign As GM oleh {sign_as_ctx.get('original_name')}]"
-
             task.status = "rejected"
             task.completed_by = request.user
             task.completed_at = timezone.now()
@@ -4608,13 +4469,8 @@ def approve_submission(request, task_id):
                     "submission_id": submission.id,
                     "stage": stage_name,
                     "rejection_reason": rejection_reason,
-                    "sign_as_original_user": sign_as_ctx.get("original_username") if sign_as_ctx else None,
                 },
             )
-
-            sign_as_redir = _finalize_sign_as_gm_action(request, submission, task, "Tolak (Reject)")
-            if sign_as_redir:
-                return sign_as_redir
 
             messages.warning(
                 request,
@@ -4631,17 +4487,9 @@ def approve_submission(request, task_id):
                 )
                 return redirect("forms_workflows:approve_submission", task_id=task_id)
 
-            sign_as_ctx = getattr(request, "sign_as_gm", None)
-            if sign_as_ctx:
-                revision_reason = f"{revision_reason} [Via Sign As GM oleh {sign_as_ctx.get('original_name')}]"
-
             from .workflow_engine import handle_request_revision
 
             handle_request_revision(submission, task, revision_reason, request.user)
-
-            sign_as_redir = _finalize_sign_as_gm_action(request, submission, task, "Kembalikan Revisi")
-            if sign_as_redir:
-                return sign_as_redir
 
             submitter_name = (
                 submission.submitter.get_full_name() or submission.submitter.username
@@ -4895,23 +4743,15 @@ def approve_submission(request, task_id):
                 "stamp_type": "digital_signature_stamp",
                 "signature_image": e_sig if (e_sig and e_sig.startswith("data:image")) else None,
                 "is_stamped": True,
-                "sign_as_by": getattr(request, "sign_as_gm", {}).get("original_name") if getattr(request, "sign_as_gm", None) else None,
-                "sign_as_username": getattr(request, "sign_as_gm", {}).get("original_username") if getattr(request, "sign_as_gm", None) else None,
             }
             submission.form_data["e_signatures"] = stamps
             submission.save(update_fields=["form_data"])
 
         # Update task
-        sign_as_ctx = getattr(request, "sign_as_gm", None)
-        final_comments = comments
-        if sign_as_ctx:
-            suffix = f"[Via Sign As GM oleh {sign_as_ctx.get('original_name')}]"
-            final_comments = f"{comments} {suffix}".strip() if comments else suffix
-
         task.status = "approved" if decision == "approve" else "rejected"
         task.completed_by = request.user
         task.completed_at = timezone.now()
-        task.comments = final_comments
+        task.comments = comments
         task.decision = decision
         task.save()
 
@@ -5006,7 +4846,17 @@ def approve_submission(request, task_id):
                     submission.form_data["gm_manual_doc"] = gm_doc_meta
                 submission.save(update_fields=["form_data"])
 
+                gm_task.submission = submission
                 _handle_approval_skip(submission, gm_task, workflow)
+                submission.refresh_from_db()
+                submission.form_data = submission.form_data or {}
+                submission.form_data["e_signatures"] = stamps
+                submission.form_data["gm_manual_approved"] = True
+                submission.form_data["gm_approval_mode"] = "manual"
+                submission.form_data["gm_manual_recorded_by"] = signer_display
+                if gm_doc_meta:
+                    submission.form_data["gm_manual_doc"] = gm_doc_meta
+                submission.save(update_fields=["form_data"])
 
                 # Real-time email notification alert to GM Pusat
                 try:
@@ -5108,15 +4958,6 @@ def approve_submission(request, task_id):
                     f"Pengajuan {doc_no} berhasil disetujui. Pembubuhan e-Meterai belum berhasil: {stamp_exc}. Gunakan tombol 'Proses Ulang e-Meterai' pada halaman detail.",
                 )
             return redirect("forms_workflows:submission_detail", submission_id=submission.id)
-
-        sign_as_redir = _finalize_sign_as_gm_action(
-            request,
-            submission,
-            task,
-            "Setujui (Approve)" if decision == "approve" else "Tolak (Reject)",
-        )
-        if sign_as_redir:
-            return sign_as_redir
 
         if decision == "approve":
             stage_info = f" ({stage_name})" if stage_name else ""
@@ -6001,183 +5842,6 @@ def submit_realisasi_biaya(request, submission_id):
         f"Laporan Realisasi dengan No. Dokumen PWVM (JDE) '{nomor_pwvm}' berhasil diserahkan dan diteruskan ke Finance Pusat untuk penutupan akhir (Closing)."
     )
     return redirect("forms_workflows:submission_detail", submission_id=submission_id)
-
-
-@login_required
-@require_http_methods(["POST"])
-def recall_gm_manual_to_digital(request, submission_id):
-    """
-    Allows GM Pusat (Stage 3 group) or Superuser to recall a Pengajuan Biaya
-    that was previously skipped via TTD Manual back into Stage 3 Digital Approval
-    before Finance executes Stage 4 transfer.
-    """
-    submission = get_object_or_404(FormSubmission, id=submission_id)
-    form_def = submission.form_definition
-    if getattr(form_def, "slug", "") != "pengajuan-biaya":
-        messages.error(request, "Endpoint ini hanya untuk formulir Pengajuan Biaya.")
-        return redirect("forms_workflows:submission_detail", submission_id=submission_id)
-
-    workflow = getattr(form_def, "workflow", None)
-    stage3 = workflow.stages.filter(order=3).first() if workflow else None
-    is_gm = False
-    if request.user.is_superuser:
-        is_gm = True
-    elif stage3:
-        gm_grp_ids = set(stage3.approval_groups.values_list("id", flat=True))
-        if gm_grp_ids and request.user.groups.filter(id__in=gm_grp_ids).exists():
-            is_gm = True
-
-    if not is_gm:
-        return HttpResponseForbidden("Hanya General Manager atau Administrator yang berhak menarik pengajuan ke Approval Digital GM.")
-
-    stage4_pending = submission.approval_tasks.filter(status="pending", workflow_stage__order=4)
-    if not stage4_pending.exists() or submission.status != "pending_approval":
-        messages.warning(request, "Pengajuan tidak dapat ditarik ke Approval Digital GM karena sudah diproses atau tidak berada di tahap Finance.")
-        return redirect("forms_workflows:submission_detail", submission_id=submission_id)
-
-    actor_display = request.user.get_full_name() or request.user.username
-    now_ts = timezone.now()
-    stage4_pending.update(
-        status="skipped",
-        completed_by=request.user,
-        completed_at=now_ts,
-        comments=f"Ditarik kembali ke Approval Digital GM oleh {actor_display}.",
-    )
-
-    submission.form_data = submission.form_data or {}
-    submission.form_data["gm_manual_approved"] = False
-    submission.form_data["gm_approval_mode"] = "manual_to_digital"
-    submission.form_data["gm_recalled_by"] = actor_display
-    submission.form_data["gm_recalled_at"] = now_ts.strftime("%d %b %Y, %H:%M WIB")
-    submission.save(update_fields=["form_data"])
-
-    if stage3:
-        grp3 = stage3.approval_groups.first()
-        ApprovalTask.objects.create(
-            submission=submission,
-            workflow_stage=stage3,
-            assigned_group=grp3,
-            stage_number=3,
-            step_number=3,
-            step_name=stage3.name,
-            status="pending",
-        )
-    submission.current_step = 3
-    submission.status = "pending_approval"
-    submission.save(update_fields=["current_step", "status"])
-
-    AuditLog.objects.create(
-        action="gm_manual_recalled",
-        object_type="FormSubmission",
-        object_id=submission.id,
-        user=request.user,
-        user_ip=get_client_ip(request),
-        changes={"recalled_by": actor_display, "mode": "manual_to_digital"},
-    )
-    messages.success(request, "Pengajuan berhasil ditarik kembali ke tahap Review GM Pusat (Digital) dan kini tersedia di Approval Inbox GM.")
-    return redirect("forms_workflows:submission_detail", submission_id=submission_id)
-
-
-@login_required
-@require_http_methods(["POST"])
-def sign_as_gm_start(request, submission_id):
-    """
-    Start a scoped temporary Sign As General Manager delegation session for PIC Pusat
-    on a specific Pengajuan Biaya awaiting Stage 3 GM approval.
-    """
-    submission = get_object_or_404(FormSubmission, id=submission_id)
-    gm_user = _resolve_sign_as_gm_target(request.user, submission)
-    if not gm_user:
-        return HttpResponseForbidden(
-            "Anda tidak memiliki hak akses Sign As General Manager untuk pengajuan ini."
-        )
-
-    gm_task = submission.approval_tasks.filter(
-        status="pending", workflow_stage__order=3
-    ).order_by("-id").first()
-    if not gm_task or submission.status != "pending_approval":
-        messages.warning(
-            request,
-            "Pengajuan tidak sedang menunggu persetujuan General Manager.",
-        )
-        return redirect("forms_workflows:submission_detail", submission_id=submission.id)
-
-    orig_name = request.user.get_full_name() or request.user.username
-    gm_name = gm_user.get_full_name() or gm_user.username
-    no_fpb = (submission.form_data or {}).get("nomor_pengajuan") or f"#{submission.id}"
-    started_at = timezone.now().isoformat()
-
-    request.session["sign_as_gm"] = {
-        "original_user_id": request.user.id,
-        "original_username": request.user.username,
-        "original_name": orig_name,
-        "target_gm_id": gm_user.id,
-        "target_gm_username": gm_user.username,
-        "target_gm_name": gm_name,
-        "submission_id": submission.id,
-        "task_id": gm_task.id,
-        "nomor_pengajuan": no_fpb,
-        "started_at": started_at,
-    }
-
-    AuditLog.objects.create(
-        action="sign_as_started",
-        object_type="FormSubmission",
-        object_id=submission.id,
-        user=request.user,
-        user_ip=get_client_ip(request),
-        changes={
-            "original_user_id": request.user.id,
-            "original_username": request.user.username,
-            "original_name": orig_name,
-            "gm_user_id": gm_user.id,
-            "gm_username": gm_user.username,
-            "gm_name": gm_name,
-            "nomor_pengajuan": no_fpb,
-            "task_id": gm_task.id,
-            "started_at": started_at,
-        },
-    )
-
-    return redirect("forms_workflows:approve_submission", task_id=gm_task.id)
-
-
-@login_required
-@require_http_methods(["POST"])
-def sign_as_gm_exit(request):
-    """Exit an active Sign As General Manager session and return to the original PIC Pusat account."""
-    ctx = request.session.get("sign_as_gm")
-    if not ctx:
-        return redirect("forms_workflows:approval_inbox")
-
-    orig_user = getattr(request, "_sign_as_original_user", None)
-    sub_id = ctx.get("submission_id")
-    ended_at = timezone.now().isoformat()
-
-    AuditLog.objects.create(
-        action="sign_as_ended",
-        object_type="FormSubmission",
-        object_id=str(sub_id or ""),
-        user=orig_user or request.user,
-        user_ip=get_client_ip(request),
-        changes={
-            "original_user_id": ctx.get("original_user_id"),
-            "original_username": ctx.get("original_username"),
-            "original_name": ctx.get("original_name"),
-            "gm_username": ctx.get("target_gm_username"),
-            "gm_name": ctx.get("target_gm_name"),
-            "nomor_pengajuan": ctx.get("nomor_pengajuan"),
-            "started_at": ctx.get("started_at"),
-            "action_taken": "exit_manual",
-            "ended_at": ended_at,
-        },
-    )
-
-    request.session.pop("sign_as_gm", None)
-    messages.info(request, "Anda telah keluar dari akses Sign As General Manager dan kembali ke akun PIC Pusat.")
-    if sub_id:
-        return redirect("forms_workflows:submission_detail", submission_id=sub_id)
-    return redirect("forms_workflows:approval_inbox")
 
 
 def _resolve_spk_pdf_filename(submission_or_data, submission_id=None, suffix="") -> str:
