@@ -5,6 +5,7 @@ for the 'Release Credit Limit' (release-credit-limit) workflow.
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Optional
 
@@ -116,23 +117,30 @@ def classify_rcl_product_category(
     brand: Optional[str] = None,
     jenis_so: Optional[str] = None,
 ) -> tuple[str, str]:
-    """Classify matrix category from Jenis Produk, then S5/S6 Jenis SO, falling back to brand.
+    """Classify matrix category from Jenis SO (S5/S6 priority), then Jenis Produk, falling back to brand.
+    
+    Priority order:
+    1. S5/S6 presence in jenis_so → FOAM_NON_WOVEN (highest priority)
+    2. Jenis Produk categorization
+    3. Brand fallback
     
     Supports both single jenis_so values ('S5') and comma-separated strings ('S5, ZO, SG').
     """
-    norm_jp = normalize_acc_jenis_produk(jenis_produk)
-    if norm_jp in ("Foam", "Non Woven", "Foam/Non Woven"):
-        return "FOAM_NON_WOVEN", "Foam / Non Woven"
-    if norm_jp == "Mattress":
-        return "NON_FOAM_SPRINGBED", "Non-Foam (Springbed)"
-    
-    # Check if jenis_so contains S5 or S6 (supports both single value and comma-separated list)
+    # Priority 1: Check if jenis_so contains S5 or S6 (strong indicator for Foam/Non-Woven)
     if jenis_so:
         jenis_so_upper = str(jenis_so).strip().upper()
         # Check if S5 or S6 appears anywhere in the string (supports "S5" or "S5, ZO, SG" format)
         if re.search(r'\b(S5|S6)\b', jenis_so_upper):
             return "FOAM_NON_WOVEN", "Foam / Non Woven"
     
+    # Priority 2: Classify by jenis_produk
+    norm_jp = normalize_acc_jenis_produk(jenis_produk)
+    if norm_jp in ("Foam", "Non Woven", "Foam/Non Woven"):
+        return "FOAM_NON_WOVEN", "Foam / Non Woven"
+    if norm_jp == "Mattress":
+        return "NON_FOAM_SPRINGBED", "Non-Foam (Springbed)"
+    
+    # Priority 3: Fallback to brand classification
     return classify_rcl_brand_category(brand)
 
 
@@ -148,8 +156,112 @@ def normalize_jenis_hold(val: Optional[str]) -> str:
     return "C1"
 
 
+def calculate_rcl_accumulated_total_so(form_data: Optional[dict]) -> int:
+    """
+    Calculate accumulated total SO from nested so_items structure.
+    Fallback to form_data["total_so"] for legacy format.
+    
+    Priority 1: Extract from nested so_items[*].orders[*].total_so if available
+    Priority 2: Fallback to legacy form_data["total_so"] field
+    
+    Args:
+        form_data: Dictionary containing form submission data
+        
+    Returns:
+        int: Total accumulated SO in Rupiah
+        
+    Note:
+        This function is idempotent and handles both new nested format and legacy single-SO format
+        for backward compatibility.
+    """
+    fd = form_data or {}
+    
+    # Priority 1: Try to extract from nested so_items structure
+    so_items_raw = fd.get("so_items")
+    if so_items_raw:
+        try:
+            # Parse if it's a JSON string
+            if isinstance(so_items_raw, str):
+                so_items = json.loads(so_items_raw) if so_items_raw.strip() else []
+            else:
+                so_items = so_items_raw
+            
+            # Accumulate total_so from all blocks and orders
+            if isinstance(so_items, list) and len(so_items) > 0:
+                total = 0
+                for block in so_items:
+                    if isinstance(block, dict):
+                        orders = block.get("orders", [])
+                        if isinstance(orders, list):
+                            for order in orders:
+                                if isinstance(order, dict):
+                                    total += parse_rupiah_amount(order.get("total_so", 0))
+                
+                # Return accumulated total if any orders exist
+                if total > 0:
+                    return total
+        except (json.JSONDecodeError, TypeError, ValueError):
+            # Fall through to legacy format if JSON parsing fails
+            pass
+    
+    # Priority 2: Fallback to legacy total_so field
+    return parse_rupiah_amount(fd.get("total_so"))
+
+
+def sync_rcl_total_so_from_nested(form_data: Optional[dict]) -> dict:
+    """
+    Synchronize and update form_data["total_so"] to be consistent with nested so_items.
+    
+    If so_items exists and has valid data, recalculate total_so from nested structure.
+    If so_items empty/missing, preserve existing total_so value.
+    
+    Args:
+        form_data: Dictionary containing form submission data
+        
+    Returns:
+        dict: Updated form_data with synchronized total_so
+        
+    Note:
+        This function is idempotent - safe to call multiple times without side effects.
+        Always creates a new dict (does not mutate input).
+    """
+    fd = dict(form_data or {})
+    accumulated = calculate_rcl_accumulated_total_so(fd)
+    
+    # Update total_so with accumulated value or preserve existing
+    if accumulated > 0:
+        fd["total_so"] = str(accumulated)
+    else:
+        # Keep existing value if accumulation returns 0 (edge case)
+        fd["total_so"] = fd.get("total_so", "0")
+    
+    return fd
+
+
 def evaluate_rcl_approval_matrix(form_data: Optional[dict]) -> dict:
-    """Evaluate target final approver ('ASM', 'NSM', or 'GM') for Release Credit Limit."""
+    """
+    Evaluate target final approver ('ASM', 'NSM', or 'GM') for Release Credit Limit.
+    
+    IMPORTANT: Caller is responsible for ensuring form_data['total_so'] represents
+    the ACCUMULATED total from all nested so_items[*].orders[*].total_so.
+    Use sync_rcl_total_so_from_nested() before calling this function to synchronize.
+    
+    Args:
+        form_data: Dictionary containing form submission data with pre-calculated total_so
+        
+    Returns:
+        dict: Approval matrix evaluation result containing:
+            - jenis_hold_norm: Normalized jenis_hold value
+            - jenis_produk: Effective jenis_produk used for evaluation
+            - product_category: Category code (FOAM_NON_WOVEN or NON_FOAM_SPRINGBED)
+            - product_category_label: Human-readable category label
+            - total_so: Total SO amount in Rupiah
+            - rata_rata_omzet: Average store omzet in Rupiah
+            - target_final_level: Target final approver level (ASM, NSM, or GM)
+            - target_final_label: Human-readable label for target level
+            - required_levels: List of required approval stages
+            - matrix_reason: Business rule explanation for target determination
+    """
     fd = form_data or {}
     jenis_hold = normalize_jenis_hold(fd.get("jenis_hold"))
     brand = str(fd.get("brand") or "").strip()

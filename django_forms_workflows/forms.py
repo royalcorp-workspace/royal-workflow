@@ -1722,6 +1722,10 @@ class DynamicForm(forms.Form):
         # Release Credit Limit: Nested SO Items Validation & Legacy Field Sync
         if self.form_definition and self.form_definition.slug == "release-credit-limit":
             self._validate_rcl_nested_so_items(cleaned_data)
+            
+            # === SYNC total_so from nested so_items ===
+            from .services.release_credit_limit_workflow import sync_rcl_total_so_from_nested
+            cleaned_data = sync_rcl_total_so_from_nested(cleaned_data)
 
         return cleaned_data
 

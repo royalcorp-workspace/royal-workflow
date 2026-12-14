@@ -516,9 +516,13 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
 
     from .services.release_credit_limit_workflow import (
         evaluate_rcl_approval_matrix,
+        sync_rcl_total_so_from_nested,
     )
 
     if is_submit:
+        # === SYNC total_so from nested so_items ===
+        form_data = sync_rcl_total_so_from_nested(form_data)
+        
         matrix = evaluate_rcl_approval_matrix(form_data)
         form_data["rcl_target_final_level"] = matrix["target_final_level"]
         form_data["rcl_target_final_label"] = matrix["target_final_label"]
@@ -3109,6 +3113,7 @@ def release_credit_limit_review_action(request, submission_id):
         get_pending_rcl_task,
         normalize_acc_jenis_produk,
         parse_rupiah_amount,
+        sync_rcl_total_so_from_nested,
         user_can_act_on_rcl_task,
     )
     from .workflow_engine import handle_approval, handle_rejection, handle_request_revision
@@ -3163,6 +3168,9 @@ def release_credit_limit_review_action(request, submission_id):
             fd["acc_jenis_produk"] = norm_jp
         elif "acc_jenis_produk" in request.POST:
             fd["acc_jenis_produk"] = ""
+
+        # === SYNC total_so from nested so_items before re-evaluating matrix ===
+        fd = sync_rcl_total_so_from_nested(fd)
 
         matrix = evaluate_rcl_approval_matrix(fd)
         fd["rcl_target_final_level"] = matrix["target_final_level"]
@@ -3305,6 +3313,9 @@ def release_credit_limit_review_action(request, submission_id):
         fd["acc_jenis_produk"] = norm_jp
         fd["acc_reviewed_by"] = request.user.get_full_name() or request.user.username
         fd["acc_reviewed_at"] = timezone.now().strftime("%d %b %Y, %H:%M WIB")
+
+        # === SYNC total_so from nested so_items before re-evaluating matrix ===
+        fd = sync_rcl_total_so_from_nested(fd)
 
         matrix = evaluate_rcl_approval_matrix(fd)
         fd["rcl_target_final_level"] = matrix["target_final_level"]
