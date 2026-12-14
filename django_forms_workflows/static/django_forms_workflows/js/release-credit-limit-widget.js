@@ -702,31 +702,40 @@
             let nomorBlockedTimer = null;
 
             validateNomorSo = function (showErrorIfEmpty = false) {
-                const raw = (nomorSoInput.value || '').trim();
+                // ✅ FIX: Use so_items JSON data from repeater instead of hidden legacy field
+                const soItemsField = getFieldInput('so_items');
+                let hasSoData = false;
+                
+                if (soItemsField && soItemsField.value) {
+                    try {
+                        const soItems = JSON.parse(soItemsField.value);
+                        if (Array.isArray(soItems) && soItems.length > 0) {
+                            // Check if any block has at least one order with nomor_so
+                            hasSoData = soItems.some(block => 
+                                block.orders && Array.isArray(block.orders) && block.orders.length > 0
+                            );
+                        }
+                    } catch (e) {
+                        // Ignore parse errors
+                    }
+                }
+                
                 nomorSoInput.classList.remove('is-valid', 'is-invalid');
-                if (!raw) {
+                
+                if (!hasSoData) {
                     if (showErrorIfEmpty) {
                         nomorSoInput.classList.add('is-invalid');
                         setInlineFeedback(
                             nomorSoFeedback,
                             'danger',
-                            '<i class="bi bi-exclamation-circle me-1"></i> Nomor SO wajib diisi dengan digit angka (0-9).'
+                            '<i class="bi bi-exclamation-circle me-1"></i> Minimal harus ada 1 Nomor Order di dalam blok Jenis SO.'
                         );
                         return false;
                     }
                     setInlineFeedback(nomorSoFeedback, '', '');
                     return true;
                 }
-                if (!/^[0-9]+$/.test(raw)) {
-                    nomorSoInput.classList.add('is-invalid');
-                    setInlineFeedback(
-                        nomorSoFeedback,
-                        'danger',
-                        '<i class="bi bi-exclamation-triangle me-1"></i> Nomor SO hanya boleh berisi digit angka (0-9).'
-                    );
-                    return false;
-                }
-                nomorSoInput.value = raw;
+                
                 nomorSoInput.classList.add('is-valid');
                 setInlineFeedback(nomorSoFeedback, '', '');
                 return true;
@@ -739,7 +748,7 @@
                     setInlineFeedback(
                         nomorSoFeedback,
                         'danger',
-                        '<i class="bi bi-shield-exclamation me-1"></i> Hanya digit angka 0-9 yang diperbolehkan pada Nomor SO.'
+                        '<i class="bi bi-shield-exclamation me-1"></i> Hanya digit angka 0-9 yang diperbolehkan. Data diisi otomatis dari Nomor Order pada repeater.'
                     );
                     nomorBlockedTimer = setTimeout(() => {
                         if (!nomorSoInput.classList.contains('is-invalid')) {
@@ -749,15 +758,18 @@
                 },
                 onSanitized: function () {
                     clearTimeout(nomorBlockedTimer);
-                    validateNomorSo(false);
+                    // Don't validate on sanitize since this field is read-only during form entry
                 },
             });
 
             if (nomorSoInput.value) {
                 nomorSoInput.value = String(nomorSoInput.value).replace(/[^\d]/g, '');
-                validateNomorSo(false);
             }
-            nomorSoInput.addEventListener('blur', () => validateNomorSo(true));
+            // Don't bind blur event since field is synchronized from repeater
+            nomorSoInput.addEventListener('blur', () => {
+                // Field is auto-synced by repeater, just ensure it's clean
+                nomorSoInput.value = String(nomorSoInput.value || '').replace(/[^0-9]/g, '');
+            });
         }
 
         // Rp prefix, cursor-safe thousand separator, & strict numeric guard for total_so
@@ -779,42 +791,43 @@
             let totalBlockedTimer = null;
 
             validateTotalSo = function (showErrorIfEmpty = false) {
-                const rawVal = (totalSoInput.value || '').trim();
+                // ✅ FIX: Use so_items JSON data from repeater to validate total value
+                const soItemsField = getFieldInput('so_items');
+                let totalFromRepeater = 0;
+                
+                if (soItemsField && soItemsField.value) {
+                    try {
+                        const soItems = JSON.parse(soItemsField.value);
+                        if (Array.isArray(soItems)) {
+                            soItems.forEach(block => {
+                                if (block.orders && Array.isArray(block.orders)) {
+                                    block.orders.forEach(order => {
+                                        totalFromRepeater += (order.total_so || 0);
+                                    });
+                                }
+                            });
+                        }
+                    } catch (e) {
+                        // Ignore parse errors
+                    }
+                }
+                
                 totalSoInput.classList.remove('is-valid', 'is-invalid');
-                if (!rawVal) {
+                
+                if (totalFromRepeater <= 0) {
                     if (showErrorIfEmpty) {
                         totalSoInput.classList.add('is-invalid');
                         setInlineFeedback(
                             totalSoFeedback,
                             'danger',
-                            '<i class="bi bi-exclamation-circle me-1"></i> Total SO wajib diisi dengan nominal angka (0-9).'
+                            '<i class="bi bi-exclamation-circle me-1"></i> Total SO harus lebih besar dari 0. Pastikan sudah mengisi Nomor Order dan Total SO di setiap blok Jenis SO.'
                         );
                         return false;
                     }
                     setInlineFeedback(totalSoFeedback, '', '');
                     return true;
                 }
-                if (!/^(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)$/.test(rawVal)) {
-                    totalSoInput.classList.add('is-invalid');
-                    setInlineFeedback(
-                        totalSoFeedback,
-                        'danger',
-                        '<i class="bi bi-exclamation-triangle me-1"></i> Total SO hanya boleh berisi angka (0-9) tanpa huruf atau karakter simbol.'
-                    );
-                    return false;
-                }
-                const formatted = formatRupiahDigits(rawVal);
-                if (totalSoInput.value !== formatted) totalSoInput.value = formatted;
-                const digits = formatted.replace(/[^0-9]/g, '');
-                if (parseInt(digits, 10) <= 0) {
-                    totalSoInput.classList.add('is-invalid');
-                    setInlineFeedback(
-                        totalSoFeedback,
-                        'danger',
-                        '<i class="bi bi-exclamation-triangle me-1"></i> Total SO harus lebih besar dari 0.'
-                    );
-                    return false;
-                }
+                
                 totalSoInput.classList.add('is-valid');
                 setInlineFeedback(totalSoFeedback, '', '');
                 return true;
@@ -827,7 +840,7 @@
                     setInlineFeedback(
                         totalSoFeedback,
                         'danger',
-                        '<i class="bi bi-shield-exclamation me-1"></i> Hanya digit angka 0-9 yang diperbolehkan pada Total SO.'
+                        '<i class="bi bi-shield-exclamation me-1"></i> Hanya digit angka 0-9 yang diperbolehkan. Data diisi otomatis dari Total SO pada repeater.'
                     );
                     totalBlockedTimer = setTimeout(() => {
                         if (!totalSoInput.classList.contains('is-invalid')) {
@@ -837,15 +850,21 @@
                 },
                 onSanitized: function () {
                     clearTimeout(totalBlockedTimer);
-                    validateTotalSo(false);
+                    // Don't validate on sanitize since this field is read-only during form entry
                 },
             });
 
             if (totalSoInput.value) {
                 totalSoInput.value = formatRupiahDigits(totalSoInput.value);
-                validateTotalSo(false);
             }
-            totalSoInput.addEventListener('blur', () => validateTotalSo(true));
+            // Don't bind blur event since field is synchronized from repeater
+            totalSoInput.addEventListener('blur', () => {
+                // Field is auto-synced by repeater, just ensure it's formatted
+                const rawVal = (totalSoInput.value || '').trim();
+                if (rawVal) {
+                    totalSoInput.value = formatRupiahDigits(rawVal);
+                }
+            });
         }
 
         if (p3.body.lastElementChild) {
@@ -990,6 +1009,39 @@
         addBtn.addEventListener('click', () => addLampiranRow({}));
 
         formEl.addEventListener('submit', function (e) {
+            // ✅ FIX #1: Trigger sync from repeater BEFORE validation
+            // With proper error handling and retry logic
+            let syncSucceeded = false;
+            
+            if (window.rclRepeaterSync && typeof window.rclRepeaterSync === 'function') {
+                try {
+                    window.rclRepeaterSync();
+                    syncSucceeded = true;
+                } catch (err) {
+                    console.error('Error calling rclRepeaterSync:', err);
+                    // If sync fails, attempt to reinitialize repeater and retry
+                    if (window.rclRepeaterInit && typeof window.rclRepeaterInit === 'function') {
+                        try {
+                            window.rclRepeaterInit();
+                            window.rclRepeaterSync();
+                            syncSucceeded = true;
+                        } catch (err2) {
+                            console.error('Failed to reinitialize repeater:', err2);
+                        }
+                    }
+                }
+            } else if (window.rclRepeaterReady) {
+                // Repeater is marked ready but sync function not available - try to restore it
+                console.warn('rclRepeaterSync not found but rclRepeaterReady=true');
+            } else {
+                console.warn('Repeater not yet initialized (rclRepeaterReady not set)');
+            }
+            
+            // If still no sync, log warning but continue (backend validation will catch it)
+            if (!syncSucceeded) {
+                console.warn('Could not sync legacy fields from repeater - backend validation will check so_items');
+            }
+            
             syncLampiranJson();
 
             const submitter = e.submitter || document.activeElement;
@@ -1001,15 +1053,52 @@
             );
 
             if (!isDraftAction) {
+                // ✅ FIX #2: Use improved validation logic that checks so_items repeater data
                 const isNomorValid = validateNomorSo(true);
                 const isTotalValid = validateTotalSo(true);
+                
                 if (!isNomorValid || !isTotalValid) {
                     e.preventDefault();
-                    const firstInvalid = !isNomorValid ? nomorSoInput : totalSoInput;
-                    if (firstInvalid) {
-                        firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        setTimeout(() => firstInvalid.focus(), 120);
+                    
+                    // ✅ FIX #3: Show alert banner above repeater
+                    const soContainer = document.getElementById('soItemsContainer');
+                    if (soContainer) {
+                        // Remove existing alert if any
+                        const existingAlert = soContainer.querySelector('.rcl-validation-alert');
+                        if (existingAlert) existingAlert.remove();
+                        
+                        // Create alert banner
+                        const alertDiv = document.createElement('div');
+                        alertDiv.className = 'alert alert-danger alert-dismissible fade show rcl-validation-alert';
+                        alertDiv.style.marginBottom = '1rem';
+                        alertDiv.innerHTML = `
+                            <strong><i class="bi bi-exclamation-triangle-fill me-2"></i>Validasi Gagal</strong>
+                            <p class="mb-0 mt-1">Pastikan minimal ada 1 Jenis SO dengan 1 Nomor Order yang terisi lengkap (Nomor SO dan Total SO harus diisi).</p>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        `;
+                        
+                        // Insert at top of container
+                        soContainer.insertBefore(alertDiv, soContainer.firstChild);
+                        
+                        // Scroll to alert
+                        alertDiv.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        
+                        // Auto-dismiss after 8 seconds
+                        setTimeout(() => {
+                            if (alertDiv.parentNode) {
+                                alertDiv.classList.remove('show');
+                                setTimeout(() => alertDiv.remove(), 150);
+                            }
+                        }, 8000);
+                    } else {
+                        // Fallback: scroll to first input in repeater
+                        const firstInput = document.querySelector('[data-so-nomor-so-input]');
+                        if (firstInput) {
+                            firstInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            setTimeout(() => firstInput.focus(), 300);
+                        }
                     }
+                    
                     return;
                 }
             }

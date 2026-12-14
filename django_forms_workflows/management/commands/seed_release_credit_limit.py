@@ -219,7 +219,7 @@ class Command(BaseCommand):
                 "field_name": "nomor_so",
                 "field_label": "Nomor SO",
                 "field_type": "text",
-                "required": True,
+                "required": False,  # ✅ Changed to False - auto-synced from so_items repeater
                 "placeholder": "[DEPRECATED - Diisi otomatis dari Repeater SO Items]",
                 "regex_validation": r"^[0-9]+$",
                 "regex_error_message": "Nomor SO hanya boleh berisi digit angka (0-9) tanpa huruf, spasi, atau simbol.",
@@ -242,7 +242,7 @@ class Command(BaseCommand):
                 "field_name": "jenis_so",
                 "field_label": "Jenis SO",
                 "field_type": "select",
-                "required": True,
+                "required": False,  # ✅ Changed to False - auto-synced from so_items repeater
                 "choices": "ZO, S6, S5, SG",
                 "help_text": "[DEPRECATED] Field ini tidak lagi digunakan untuk entry. Jenis SO diinput melalui Repeater 'Daftar Jenis SO & Nomor Order' (Level 1). Format pilihan: Mattress (ZO/SG) atau Foam/Non Woven (ZO/S5/S6/SG).",
                 "width": "half",
@@ -253,7 +253,7 @@ class Command(BaseCommand):
                 "field_name": "total_so",
                 "field_label": "Total SO",
                 "field_type": "text",
-                "required": True,
+                "required": False,  # ✅ Changed to False - auto-synced from so_items repeater
                 "placeholder": "[DEPRECATED - Dihitung otomatis dari Repeater SO Items]",
                 "regex_validation": r"^(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)$",
                 "regex_error_message": "Total SO hanya boleh berisi angka (0-9) tanpa huruf atau karakter simbol.",

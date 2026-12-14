@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="{% static 'django_forms_workflows/css/kontrak-form.css' %}?v=20261123_footer_fix">
 {% endif %}
 {% if form_def.slug == 'pengajuan-biaya' or form_def.slug == 'release-credit-limit' %}
-<link rel="stylesheet" href="{% static 'django_forms_workflows/css/pengajuan-biaya-form.css' %}?v=20261209_v15">
+<link rel="stylesheet" href="{% static 'django_forms_workflows/css/pengajuan-biaya-form.css' %}?v=20261209_v16">
 {% endif %}
 {% if form_def.slug == 'pengajuan-biaya' %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
@@ -379,7 +379,7 @@
                 <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0 mt-0.5"></i>
                 <div>
                     <div>
-                        <strong>{{ form.errors|length }} field{{ form.errors|length|pluralize }} need{{ form.errors|length|pluralize:"s," }} attention.</strong>
+                        <strong>{{ form.errors|length }} field{{ form.errors|length|pluralize }} perlu diperiksa.</strong>
                         Mohon periksa dan lengkapi field berikut sebelum mengirim:
                     </div>
                     <ul class="mb-0 mt-1 ps-3 small">
@@ -867,7 +867,7 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="{% static 'django_forms_workflows/js/pengajuan-biaya-widget.js' %}?v=20261209_v15"></script>
 {% elif form_def.slug == 'release-credit-limit' %}
-<script src="{% static 'django_forms_workflows/js/release-credit-limit-widget.js' %}?v=20261215_nested_so_full"></script>
-<script src="{% static 'django_forms_workflows/js/release-credit-limit-so-repeater.js' %}?v=20261215_nested_so_full"></script>
+<script src="{% static 'django_forms_workflows/js/release-credit-limit-widget.js' %}?v=20261214_v2"></script>
+<script src="{% static 'django_forms_workflows/js/release-credit-limit-so-repeater.js' %}?v=20261214_v2"></script>
 {% endif %}
 {% endblock %}

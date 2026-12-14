@@ -554,6 +554,25 @@ class DynamicForm(forms.Form):
 
         self.helper.layout = Layout(*layout_fields)
 
+        # ✅ FIX: Release Credit Limit - Make legacy SO fields optional
+        # These fields (nomor_so, jenis_so, total_so) will be auto-populated
+        # from so_items JSON in clean() method. Setting them as required=False
+        # prevents blocking form submission before clean() runs.
+        if form_definition.slug == "release-credit-limit":
+            legacy_fields = ["nomor_so", "jenis_so", "total_so"]
+            for field_name in legacy_fields:
+                if field_name in self.fields:
+                    self.fields[field_name].required = False
+                    # Update error messages to reflect that field is auto-synced
+                    self.fields[field_name].error_messages = {
+                        "required": f"Field {field_name} akan diisi otomatis dari data SO Items."
+                    }
+                    # Remove disabled state to ensure browser sends the value in POST
+                    if hasattr(self.fields[field_name], 'widget'):
+                        widget_attrs = self.fields[field_name].widget.attrs or {}
+                        widget_attrs.pop('disabled', None)
+                        self.fields[field_name].widget.attrs = widget_attrs
+
         # Add form ID for JavaScript targeting
         self.helper.form_id = f"form_{form_definition.slug}"
         self.helper.attrs = {
@@ -1721,11 +1740,28 @@ class DynamicForm(forms.Form):
 
         # Release Credit Limit: Nested SO Items Validation & Legacy Field Sync
         if self.form_definition and self.form_definition.slug == "release-credit-limit":
-            self._validate_rcl_nested_so_items(cleaned_data)
+            # Always validate and sync legacy fields from so_items (for both draft and submit)
+            # Draft allows empty so_items, but if present, it must be valid
+            so_items_raw = self.data.get("so_items", "[]")
             
-            # === SYNC total_so from nested so_items ===
-            from .services.release_credit_limit_workflow import sync_rcl_total_so_from_nested
-            cleaned_data = sync_rcl_total_so_from_nested(cleaned_data)
+            # Parse so_items
+            try:
+                so_items = json.loads(so_items_raw) if isinstance(so_items_raw, str) else so_items_raw
+                if not isinstance(so_items, list):
+                    so_items = []
+            except (json.JSONDecodeError, TypeError):
+                so_items = []
+            
+            action = self.data.get("action", "submit")
+            
+            # For submit action: validate strictly (must have at least 1 SO item)
+            # For draft action: allow empty, but if present, must be valid
+            if action != "draft" and len(so_items) == 0:
+                # Submit requires at least 1 SO item
+                self._validate_rcl_nested_so_items(cleaned_data)
+            elif len(so_items) > 0:
+                # So_items present: validate and auto-populate legacy fields
+                self._validate_rcl_nested_so_items(cleaned_data)
 
         return cleaned_data
 

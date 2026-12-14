@@ -154,18 +154,38 @@
 
         /**
          * Sync legacy fields (jenis_so, nomor_so, total_so) from so_items
+         * Also ensures fields are enabled before form submit
          */
         function syncLegacyFields() {
             const soItems = extractSoItemsFromDom();
 
-            // Extract unique jenis_so
+            // ✅ FIX: Extract unique jenis_so
             const uniqueJenisSo = [...new Set(soItems.map(block => block.jenis_so))].sort();
             const jenisSoField = getFieldInput('jenis_so');
             if (jenisSoField) {
+                // Ensure field is not disabled so browser sends the value
+                jenisSoField.disabled = false;
                 jenisSoField.value = uniqueJenisSo.join(', ');
+                
+                // If select element, ensure option exists
+                if (jenisSoField.tagName === 'SELECT') {
+                    const currentValue = jenisSoField.value;
+                    if (currentValue) {
+                        // Check if option exists
+                        const optionExists = Array.from(jenisSoField.options).some(opt => opt.value === currentValue);
+                        if (!optionExists) {
+                            // Create new option dynamically
+                            const newOption = document.createElement('option');
+                            newOption.value = currentValue;
+                            newOption.textContent = currentValue;
+                            newOption.selected = true;
+                            jenisSoField.appendChild(newOption);
+                        }
+                    }
+                }
             }
 
-            // Extract all nomor_so
+            // ✅ FIX: Extract all nomor_so
             const allNomorSo = [];
             soItems.forEach(block => {
                 block.orders.forEach(order => {
@@ -174,10 +194,18 @@
             });
             const nomorSoField = getFieldInput('nomor_so');
             if (nomorSoField) {
+                // Ensure field is not disabled so browser sends the value
+                nomorSoField.disabled = false;
                 nomorSoField.value = allNomorSo.sort().join(', ');
             }
 
-            // Total SO is already updated in recalculateGrandTotal
+            // ✅ FIX: Ensure total_so is updated and not disabled
+            const totalSoField = getFieldInput('total_so');
+            if (totalSoField) {
+                // Ensure field is not disabled so browser sends the value
+                totalSoField.disabled = false;
+                // Value is already updated by recalculateGrandTotal
+            }
 
             // Store so_items JSON in hidden field
             const soItemsField = getFieldInput('so_items');
@@ -1025,17 +1053,44 @@
                 });
             }
 
-            // Sync legacy fields before form submit
+            // ✅ FIX: Sync legacy fields before form submit (both draft and submit actions)
             formEl.addEventListener('submit', (e) => {
+                // Always sync legacy fields before any submission (including drafts)
                 syncLegacyFields();
             });
 
+            // ✅ FIX: Also attach to submit button click as backup (in case form submit event is bypassed)
+            const submitButtons = formEl.querySelectorAll('button[type="submit"]');
+            submitButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    // Delay slightly to ensure DOM is updated from repeater inputs
+                    setTimeout(syncLegacyFields, 10);
+                });
+            });
+
             syncLegacyFields();
+            
+            // ✅ FIX: Expose syncLegacyFields to global scope so widget can call it
+            window.rclRepeaterSync = syncLegacyFields;
+            window.rclRepeaterReady = true;  // Signal that repeater is fully initialized
         }
 
-        // Initialize repeater when form is ready
-        setTimeout(() => {
+        // ✅ CRITICAL FIX: Initialize repeater SYNCHRONOUSLY (not async) so it's ready
+        // BEFORE widget.js attaches form submit handlers. This prevents race conditions.
+        try {
             initSoRepeater();
-        }, 100);
+        } catch (err) {
+            console.error('Failed to initialize SO repeater:', err);
+            // Fallback: try again after a delay
+            setTimeout(() => {
+                try {
+                    if (!document.getElementById('soItemsContainer')) {
+                        initSoRepeater();
+                    }
+                } catch (err2) {
+                    console.error('Second attempt to initialize SO repeater failed:', err2);
+                }
+            }, 200);
+        }
     });
 })();
