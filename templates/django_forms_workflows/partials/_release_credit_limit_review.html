@@ -305,7 +305,7 @@
           </div>
           <div class="col-12 col-md-4">
             <label for="id_acc_open_order_amount" class="form-label fw-semibold small text-dark">
-              Open Order Amount
+              Jumlah Order Terbuka
             </label>
             <div class="input-group">
               <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
@@ -314,7 +314,7 @@
           </div>
           <div class="col-12 col-md-4">
             <label for="id_acc_over_due" class="form-label fw-semibold small text-dark">
-              Over Due
+              Jatuh Tempo
             </label>
             <div class="input-group">
               <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
@@ -355,24 +355,24 @@
         <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-2 pt-3 border-top">
           <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1">
             <i class="bi bi-arrow-left"></i>
-            <span>Back</span>
+            <span>Kembali</span>
           </a>
           <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
             <button type="submit" name="decision" value="save_accounting_draft" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" formnovalidate>
               <i class="bi bi-save"></i>
-              <span>Save Draft</span>
+              <span>Simpan Draft</span>
             </button>
             <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#rclRejectModal">
               <i class="bi bi-x-circle"></i>
-              <span>Reject</span>
+              <span>Tolak</span>
             </button>
             <button type="button" class="btn btn-sm btn-outline-warning text-dark d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#rclAccRevisionModal">
               <i class="bi bi-arrow-counterclockwise"></i>
-              <span>Request Revision</span>
+              <span>Minta Revisi</span>
             </button>
             <button type="button" id="btnOpenAccApproveConfirm" class="btn btn-sm btn-success fw-semibold d-inline-flex align-items-center gap-1 shadow-sm">
               <i class="bi bi-check2-circle"></i>
-              <span>Approve</span>
+              <span>Setujui</span>
             </button>
           </div>
         </div>
@@ -392,9 +392,9 @@
                 <div class="invalid-feedback">Alasan pengembalian revisi wajib diisi minimal 10 karakter.</div>
               </div>
               <div class="modal-footer" style="padding: 14px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
-                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
                 <button type="button" class="btn btn-sm btn-warning fw-semibold text-dark rcl-modal-submit-btn" data-form-id="rclAccountingReviewForm" data-decision="request_revision" data-reason-input="id_acc_revision_reason">
-                  Request Revision
+                  Minta Revisi
                 </button>
               </div>
             </div>
@@ -472,20 +472,20 @@
         <div class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center justify-content-between gap-2 pt-2 border-top">
           <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1">
             <i class="bi bi-arrow-left"></i>
-            <span>Back</span>
+            <span>Kembali</span>
           </a>
           <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
             <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#rclRejectModal">
               <i class="bi bi-x-circle"></i>
-              <span>Reject</span>
+              <span>Tolak</span>
             </button>
             <button type="button" class="btn btn-sm btn-outline-warning text-dark d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#rclApproverRevisionModal">
               <i class="bi bi-arrow-counterclockwise"></i>
-              <span>Request Revision</span>
+              <span>Minta Revisi</span>
             </button>
             <button type="button" id="btnOpenApproverConfirm" class="btn btn-sm btn-success fw-semibold px-3 d-inline-flex align-items-center gap-1 shadow-sm">
               <i class="bi bi-check2-circle"></i>
-              <span>Approve</span>
+              <span>Setujui</span>
             </button>
           </div>
         </div>
@@ -505,9 +505,9 @@
                 <div class="invalid-feedback">Alasan pengembalian revisi wajib diisi minimal 10 karakter.</div>
               </div>
               <div class="modal-footer" style="padding: 14px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
-                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
                 <button type="button" class="btn btn-sm btn-warning fw-semibold text-dark rcl-modal-submit-btn" data-form-id="rclApproverDecisionForm" data-decision="request_revision" data-reason-input="id_app_revision_reason">
-                  Request Revision
+                  Minta Revisi
                 </button>
               </div>
             </div>
@@ -667,9 +667,9 @@
           <div class="invalid-feedback">Alasan penolakan wajib diisi minimal 10 karakter.</div>
         </div>
         <div class="modal-footer" style="padding: 14px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
           <button type="submit" id="btnConfirmRejectRcl" class="btn btn-sm btn-danger fw-semibold">
-            Reject
+            Tolak
           </button>
         </div>
       </form>

@@ -1008,15 +1008,15 @@ def form_submit(request, slug):
     else:
         # Authenticated permission checks for new submissions
         if not user_can_view_form(request.user, form_def):
-            messages.error(request, "You don't have permission to access this form.")
+            messages.error(request, "Anda tidak memiliki izin untuk mengakses formulir ini.")
             return redirect("forms_workflows:form_list")
         if not user_can_submit_form(request.user, form_def):
-            messages.error(request, "You don't have permission to submit this form.")
+            messages.error(request, "Anda tidak memiliki izin untuk mengirimkan formulir ini.")
             return redirect("forms_workflows:form_list")
 
     # ── Submission controls ─────────────────────────────────────────────
     if form_def.close_date and timezone.now() >= form_def.close_date:
-        messages.error(request, "This form is no longer accepting submissions.")
+        messages.error(request, "Formulir ini tidak lagi menerima pengajuan baru.")
         return redirect("forms_workflows:form_list")
 
     if not revision_submission:
@@ -1028,7 +1028,7 @@ def form_submit(request, slug):
             )
             if submitted_count >= form_def.max_submissions:
                 messages.error(
-                    request, "This form has reached its maximum number of submissions."
+                    request, "Formulir ini telah mencapai jumlah maksimum pengajuan."
                 )
                 return redirect("forms_workflows:form_list")
 
@@ -1041,7 +1041,7 @@ def form_submit(request, slug):
                 .exists()
             )
             if existing:
-                messages.error(request, "You have already submitted this form.")
+                messages.error(request, "Anda sudah mengirimkan formulir ini sebelumnya.")
                 return redirect("forms_workflows:form_submission_hub", slug=form_def.slug)
 
     # Drafts are only loaded when explicitly requested via draft_id / draft parameter
@@ -1468,7 +1468,7 @@ def form_submit(request, slug):
                     "forms_workflows:public_submission_confirmation",
                 )
 
-            messages.success(request, "Form submitted successfully.")
+            messages.success(request, "Formulir berhasil dikirimkan.")
             return redirect("forms_workflows:form_submission_hub", slug=form_def.slug)
     else:
         if revision_submission:
@@ -2229,7 +2229,7 @@ def form_submission_hub(request, slug):
     """
     Direct Form Submission Hub view.
     Renders a unified submissions table for a specific form definition,
-    with header CTA to create a new submission, search bar, and status filtering.
+    with header CTA to create a new submission, search bar, status filtering, and sorting.
     """
     form_def = get_object_or_404(FormDefinition, slug=slug, is_active=True)
     user = request.user
@@ -2324,18 +2324,62 @@ def form_submission_hub(request, slug):
         queryset=ContractSigningToken.objects.order_by("-id"),
     )
 
-    # Order newest first
+    # ═══ SORTING LOGIC ═══
+    # Parse sort parameter: "field:direction" (e.g., "created_at:desc", "spk_no:asc")
+    sort_param = request.GET.get("sort", "").strip().lower()
+    current_sort = "created_at:desc"  # default
+    order_field = "-created_at"  # Django ORM: minus prefix for DESC
+    
+    if sort_param:
+        # Validate sort parameter format and whitelist for Release Credit Limit
+        sortable_fields_by_form = {
+            "release-credit-limit": {
+                "created_at:desc": "-created_at",
+                "created_at:asc": "created_at",
+                "spk_no:asc": "id",  # Will use custom sorting in post-processing if form_data.no_pengajuan exists
+                "spk_no:desc": "-id",
+                "customer:asc": "id",  # Will use custom sorting for customer names
+                "customer:desc": "-id",
+                "total_so:asc": "id",  # Will use custom sorting for total_so
+                "total_so:desc": "-id",
+            },
+            "pengajuan-biaya": {
+                "created_at:desc": "-created_at",
+                "created_at:asc": "created_at",
+            },
+            "permohonan-kontrak": {
+                "created_at:desc": "-created_at",
+                "created_at:asc": "created_at",
+                "stage_filter:asc": "id",  # Custom stage-based sorting (not standard)
+            },
+        }
+        
+        sortable_map = sortable_fields_by_form.get(form_def.slug, {})
+        if sort_param in sortable_map:
+            current_sort = sort_param
+            order_field = sortable_map[sort_param]
+        # If invalid sort param, ignore and use default
+    
+    # Apply ORM-level sorting (for database fields)
+    if order_field.startswith("-"):
+        submissions_qs = submissions_qs.order_by(order_field)
+    else:
+        submissions_qs = submissions_qs.order_by(order_field)
+    
+    # Fallback: ensure secondary sort by created_at (newest first) for consistency
+    if order_field not in ["-created_at", "created_at"]:
+        submissions_qs = submissions_qs.order_by(order_field, "-created_at")
+
     submissions_qs = (
         submissions_qs.select_related(
             "submitter", "form_definition", "form_definition__category"
         )
         .prefetch_related(tasks_prefetch, tokens_prefetch)
-        .order_by("-created_at")
     )
 
-    # Whitelist & parse per_page (default 25, options [10, 25, 50, 100])
-    PER_PAGE_CHOICES = [10, 25, 50, 100]
-    DEFAULT_PER_PAGE = 25
+    # Whitelist & parse per_page (default 15, options [15, 25, 50, 100])
+    PER_PAGE_CHOICES = [15, 25, 50, 100]
+    DEFAULT_PER_PAGE = 15
     try:
         per_page = int(request.GET.get("per_page", DEFAULT_PER_PAGE))
         if per_page not in PER_PAGE_CHOICES:
@@ -2363,6 +2407,15 @@ def form_submission_hub(request, slug):
     if "page" in query_params:
         del query_params["page"]
     query_params_no_page = query_params.urlencode()
+    
+    # Detect if any filters/search/sort are active (non-default)
+    has_active_filters = bool(
+        search_query or 
+        (status_filter and status_filter != "all") or 
+        stage_filter or
+        (sort_param and sort_param != "created_at:desc") or
+        (per_page != DEFAULT_PER_PAGE)
+    )
 
     user_id = user.id
     user_group_ids = set(user.groups.values_list("id", flat=True))
@@ -2497,7 +2550,7 @@ def form_submission_hub(request, slug):
                 elif bool(sub.form_definition and sub.form_definition.slug == "pengajuan-biaya"):
                     stage_desc = active_task.workflow_stage.name or "Menunggu Review"
                     pic_name = pic_user_name or "-"
-                    status_label = "Pending Approval"
+                    status_label = "Menunggu Review"
                     status_subtext = stage_desc
                     badge_class = "badge-status-menunggu"
                 else:
@@ -2602,6 +2655,34 @@ def form_submission_hub(request, slug):
             "action_is_review": action_is_review,
         })
 
+    # Build sortable fields config for form-specific rendering in template
+    sortable_fields_config = {
+        "release-credit-limit": [
+            ("created_at:desc", "Tanggal Diajukan (Terbaru)", current_sort == "created_at:desc"),
+            ("created_at:asc", "Tanggal Diajukan (Terlama)", current_sort == "created_at:asc"),
+            ("spk_no:asc", "Nomor Pengajuan (A→Z)", current_sort == "spk_no:asc"),
+            ("spk_no:desc", "Nomor Pengajuan (Z→A)", current_sort == "spk_no:desc"),
+            ("customer:asc", "Toko / Customer (A→Z)", current_sort == "customer:asc"),
+            ("total_so:desc", "Nominal Total SO (Tertinggi)", current_sort == "total_so:desc"),
+            ("total_so:asc", "Nominal Total SO (Terendah)", current_sort == "total_so:asc"),
+        ],
+        "pengajuan-biaya": [
+            ("created_at:desc", "Tanggal Diajukan (Terbaru)", current_sort == "created_at:desc"),
+            ("created_at:asc", "Tanggal Diajukan (Terlama)", current_sort == "created_at:asc"),
+        ],
+        "permohonan-kontrak": [
+            ("created_at:desc", "Tanggal Diajukan (Terbaru)", current_sort == "created_at:desc"),
+            ("created_at:asc", "Tanggal Diajukan (Terlama)", current_sort == "created_at:asc"),
+        ],
+    }
+    sortable_fields = sortable_fields_config.get(form_def.slug, [])
+    
+    # Build pagination info text (Bahasa Indonesia)
+    if paginator.count > 0:
+        pagination_info = f"Menampilkan {page_obj.start_index()}–{page_obj.end_index()} dari {paginator.count} data"
+    else:
+        pagination_info = "Menampilkan 0 dari 0 data"
+
     return render(
         request,
         "django_forms_workflows/form_submission_hub.html",
@@ -2618,6 +2699,11 @@ def form_submission_hub(request, slug):
             "search_query": search_query,
             "status_filter": status_filter,
             "stage_filter": stage_filter,
+            "sort_param": sort_param,
+            "current_sort": current_sort,
+            "sortable_fields": sortable_fields,
+            "has_active_filters": has_active_filters,
+            "pagination_info": pagination_info,
             "submit_url": reverse("forms_workflows:form_submit", kwargs={"slug": form_def.slug}),
         },
     )

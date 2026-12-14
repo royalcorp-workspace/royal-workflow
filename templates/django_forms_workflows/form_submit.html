@@ -433,7 +433,7 @@
                 <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top w-100 form-wizard-footer flex-wrap gap-2">
                     <div class="footer-left-actions d-flex gap-2 align-items-center flex-nowrap">
                         <a href="{% url 'forms_workflows:form_submission_hub' form_def.slug %}" class="btn btn-outline-secondary btn-back-to-forms" id="btnBackToForms">
-                            {% if form_def.slug == 'permohonan-kontrak' or form_def.slug == 'release-credit-limit' %}
+                            {% if form_def.slug == 'permohonan-kontrak' %}
                                 <i class="bi bi-arrow-left me-1"></i> Back
                             {% else %}
                                 <i class="bi bi-arrow-left me-1"></i> Kembali
@@ -452,12 +452,12 @@
                     <div class="footer-right-actions d-flex gap-2 align-items-center {% if form_def.slug == 'release-credit-limit' %}flex-wrap{% else %}flex-nowrap{% endif %}">
                         {% if not is_anonymous and is_draft and draft_id %}
                         <a href="{% url 'forms_workflows:discard_draft' draft_id %}" class="btn btn-outline-danger btn-discard-draft" id="btnDiscardDraft">
-                            <i class="bi bi-trash3 me-1"></i> {% if form_def.slug == 'pengajuan-biaya' %}Hapus Draft{% else %}Discard Draft{% endif %}
+                            <i class="bi bi-trash3 me-1"></i> Hapus Draft
                         </a>
                         {% endif %}
                         {% if form_def.allow_save_draft and user.is_authenticated and not is_revision %}
                         <button type="submit" name="action" value="draft" class="btn btn-secondary btn-save-draft" id="btnSaveDraft" formnovalidate>
-                            {% if form_def.slug == 'permohonan-kontrak' or form_def.slug == 'release-credit-limit' %}
+                            {% if form_def.slug == 'permohonan-kontrak' %}
                                 <i class="bi bi-save me-1"></i> Save Draft
                             {% else %}
                                 <i class="bi bi-save me-1"></i> Simpan Draft
@@ -474,13 +474,13 @@
                         </button>
                         {% endif %}
                         <button type="submit" name="action" value="submit" class="btn btn-primary btn-wizard-submit {% if form_def.enable_multi_step %}d-none{% endif %}" id="btnSubmitApplication">
-                            {% if form_def.slug == 'permohonan-kontrak' or form_def.slug == 'release-credit-limit' %}
+                            {% if form_def.slug == 'permohonan-kontrak' %}
                                 <i class="bi bi-check2-circle me-1"></i> Submit
                             {% else %}
                                 {% if is_revision %}
                                     <i class="bi bi-arrow-repeat me-1"></i> Kirim Ulang Revisi
                                 {% else %}
-                                    <i class="bi bi-check2-circle me-1"></i> Submit
+                                    <i class="bi bi-check2-circle me-1"></i> Kirim Pengajuan
                                 {% endif %}
                             {% endif %}
                         </button>
@@ -499,8 +499,7 @@
             </div>
             <div class="card-body p-4">
                 <p class="mb-3 text-muted small">
-                    Need to submit multiple entries at once? Download the template,
-                    populate your data row by row, and upload it here.
+                    Perlu mengirim banyak data sekaligus? Unduh template, isi data baris per baris, dan unggah di sini.
                 </p>
 
                 {# Step 1 – Download template #}
@@ -538,7 +537,7 @@
                                    style="max-width: 300px;"
                                    required>
                             <button type="submit" class="btn btn-success btn-sm">
-                                <i class="bi bi-cloud-upload me-1"></i> Upload &amp; Validate
+                                <i class="bi bi-cloud-upload me-1"></i> Unggah &amp; Validasi
                             </button>
                         </form>
                     </div>
@@ -868,7 +867,7 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="{% static 'django_forms_workflows/js/pengajuan-biaya-widget.js' %}?v=20261209_v15"></script>
 {% elif form_def.slug == 'release-credit-limit' %}
-<script src="{% static 'django_forms_workflows/js/release-credit-limit-widget.js' %}?v=20261214_grid_minmax"></script>
-<script src="{% static 'django_forms_workflows/js/release-credit-limit-so-repeater.js' %}?v=20261214_grid_minmax"></script>
+<script src="{% static 'django_forms_workflows/js/release-credit-limit-widget.js' %}?v=20261215_nested_so_full"></script>
+<script src="{% static 'django_forms_workflows/js/release-credit-limit-so-repeater.js' %}?v=20261215_nested_so_full"></script>
 {% endif %}
 {% endblock %}
