@@ -443,17 +443,32 @@
 
         // 03 — Informasi Sales Order
         const p3 = createPanel('03', 'Informasi Sales Order', '');
+        
+        // Baris 1: Jenis Produk (kiri) + Jenis Hold (kanan)
         appendRow(p3.body, [
             { name: 'jenis_produk', colClass: 'col-12 col-md-6' },
-            { name: 'jenis_so', colClass: 'col-12 col-md-6' },
+            { name: 'jenis_hold', colClass: 'col-12 col-md-6' },
         ]);
-        appendRow(p3.body, [
-            { name: 'nomor_so', colClass: 'col-12 col-md-6' },
-            { name: 'total_so', colClass: 'col-12 col-md-6' },
-        ]);
-        appendRow(p3.body, [
-            { name: 'jenis_hold', colClass: 'col-12' },
-        ]);
+
+        // Add helper text untuk Jenis Produk
+        const jenisProdukGroup = getFieldGroup('jenis_produk');
+        if (jenisProdukGroup) {
+            const helperText = document.createElement('small');
+            helperText.className = 'text-muted d-block mt-1';
+            helperText.style.fontSize = '11px';
+            helperText.style.fontStyle = 'italic';
+            helperText.textContent = 'Pilihan Jenis SO mengikuti Jenis Produk yang dipilih.';
+            jenisProdukGroup.appendChild(helperText);
+        }
+
+        // Hide legacy fields (akan dimunculkan sebagai repeater di bawah)
+        const jenisSoGroup = getFieldGroup('jenis_so');
+        const nomorSoGroup = getFieldGroup('nomor_so');
+        const totalSoGroup = getFieldGroup('total_so');
+        
+        if (jenisSoGroup) jenisSoGroup.style.display = 'none';
+        if (nomorSoGroup) nomorSoGroup.style.display = 'none';
+        if (totalSoGroup) totalSoGroup.style.display = 'none';
 
         const JENIS_SO_BY_PRODUCT = {
             'Mattress': ['ZO', 'SG'],

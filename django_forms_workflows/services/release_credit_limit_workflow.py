@@ -116,14 +116,23 @@ def classify_rcl_product_category(
     brand: Optional[str] = None,
     jenis_so: Optional[str] = None,
 ) -> tuple[str, str]:
-    """Classify matrix category from Jenis Produk, then S5/S6 Jenis SO, falling back to brand."""
+    """Classify matrix category from Jenis Produk, then S5/S6 Jenis SO, falling back to brand.
+    
+    Supports both single jenis_so values ('S5') and comma-separated strings ('S5, ZO, SG').
+    """
     norm_jp = normalize_acc_jenis_produk(jenis_produk)
     if norm_jp in ("Foam", "Non Woven", "Foam/Non Woven"):
         return "FOAM_NON_WOVEN", "Foam / Non Woven"
     if norm_jp == "Mattress":
         return "NON_FOAM_SPRINGBED", "Non-Foam (Springbed)"
-    if normalize_jenis_so(jenis_so) in ("S5", "S6"):
-        return "FOAM_NON_WOVEN", "Foam / Non Woven"
+    
+    # Check if jenis_so contains S5 or S6 (supports both single value and comma-separated list)
+    if jenis_so:
+        jenis_so_upper = str(jenis_so).strip().upper()
+        # Check if S5 or S6 appears anywhere in the string (supports "S5" or "S5, ZO, SG" format)
+        if re.search(r'\b(S5|S6)\b', jenis_so_upper):
+            return "FOAM_NON_WOVEN", "Foam / Non Woven"
+    
     return classify_rcl_brand_category(brand)
 
 
@@ -538,6 +547,54 @@ def get_rcl_review_context(user, submission, form_data: Optional[dict] = None) -
     else:
         progress_header_label = f"Tahap {progress_step} dari {progress_total}"
 
+    # ═══ Build nested SO items for display (new format) or fallback to legacy ═══
+    so_items = fd.get("so_items", [])
+    if isinstance(so_items, str):
+        try:
+            import json
+            so_items = json.loads(so_items) if so_items.strip() else []
+        except (json.JSONDecodeError, TypeError):
+            so_items = []
+    
+    so_items_display = []
+    so_grand_total = 0
+    
+    if so_items and isinstance(so_items, list):
+        # New nested format - build display structure
+        for idx, block in enumerate(so_items):
+            if not isinstance(block, dict):
+                continue
+            jenis_so_val = block.get("jenis_so", "")
+            orders = block.get("orders", [])
+            if not jenis_so_val or not orders:
+                continue
+            
+            block_total = 0
+            for order in orders:
+                try:
+                    order_total = int(order.get("total_so", 0))
+                    block_total += order_total
+                    so_grand_total += order_total
+                except (ValueError, TypeError):
+                    pass
+            
+            so_items_display.append({
+                "index": idx,
+                "jenis_so": jenis_so_val,
+                "orders": orders,
+                "order_count": len(orders),
+                "subtotal": block_total,
+                "subtotal_display": format_rupiah_display(block_total),
+            })
+    
+    # Format grand total for display
+    if so_items_display:
+        so_grand_total_display = format_rupiah_display(so_grand_total)
+    else:
+        # Fallback to legacy total_so field
+        so_grand_total = int(str(fd.get("total_so", "0")).replace(".", "")) if fd.get("total_so") else 0
+        so_grand_total_display = format_rupiah_display(so_grand_total) if so_grand_total else "Rp 0"
+
     return {
         "pending_task": pending_task,
         "stage_order": stage_order,
@@ -553,6 +610,9 @@ def get_rcl_review_context(user, submission, form_data: Optional[dict] = None) -
         "progress_step": progress_step,
         "progress_total": progress_total,
         "progress_header_label": progress_header_label,
+        "so_items_display": so_items_display,
+        "so_grand_total": so_grand_total,
+        "so_grand_total_display": so_grand_total_display,
     }
 
 

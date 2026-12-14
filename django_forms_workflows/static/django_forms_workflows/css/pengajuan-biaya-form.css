@@ -457,3 +457,454 @@ main.container:has([data-form-slug="pengajuan-biaya"]),
     border-color: #cbd5e1;
     background-color: #ffffff;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   RELEASE CREDIT LIMIT - NESTED SO ITEMS REPEATER STYLING (FULL-WIDTH LAYOUT)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── SO Items Container (Full-Width Wrapper) ── */
+#soItemsContainer {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    grid-column: 1 / -1;
+    margin-top: 1.5rem;
+    margin-bottom: 0;
+    padding: 0;
+}
+
+#soItemsContainer > div:first-child {
+    margin-bottom: 1rem;
+    font-size: 12px;
+    font-weight: 600;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+/* ── Repeater Content Wrapper (flex column, full-width) ── */
+#soItemsContent {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+/* ── SO Item Block (Level 1 Repeater, Full-Width Layout) ── */
+.so-item-block {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    overflow: visible;
+    background: #ffffff;
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    display: grid;
+    grid-template-columns: 1fr;
+}
+
+.so-item-block:hover {
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    border-color: #cbd5e1;
+}
+
+/* ── SO Block Header (Flexbox, Spaced) ── */
+.so-block-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.85rem 1.25rem;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    font-weight: 500;
+    font-size: 13px;
+    color: #0f172a;
+    gap: 1rem;
+}
+
+.so-block-header .btn {
+    font-size: 12px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* ── SO Block Header Label Group (Badge + Jenis SO) ── */
+.so-block-header > div:first-child {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* ── SO Block Badge (number indicator) ── */
+[data-so-block-number] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    background: #e0e7ff;
+    color: #4f46e5;
+    font-weight: 700;
+    font-size: 12px;
+    border-radius: 6px;
+    flex-shrink: 0;
+}
+
+/* ── Jenis SO Select Dropdown (Responsive) ── */
+[data-so-jenis-so-select] {
+    min-width: 180px;
+    max-width: 240px;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding-right: 2.25rem;
+}
+
+/* ── SO Block Body (Two-Column Layout with Proper Grid) ── */
+.so-item-block > div:last-child {
+    padding: 1.25rem;
+    display: grid;
+    grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+    gap: 1.5rem;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    overflow: visible;
+}
+
+/* ── SO Left Column (Jenis SO Label + Select) ── */
+.so-item-block > div:last-child > div:first-child {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+.so-item-block [data-so-jenis-so-label] {
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.so-item-block [data-so-jenis-so-info] {
+    font-size: 11px;
+    color: #64748b;
+    font-style: italic;
+    margin-top: 0.25rem;
+}
+
+/* ── SO Right Column (Daftar No Order + Table) ── */
+.so-item-block > div:last-child > div:last-child {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    overflow-x: visible;
+    overflow-y: visible;
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+}
+
+.so-item-block .table-responsive {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: visible;
+    overflow-y: visible;
+    box-sizing: border-box;
+}
+
+.so-item-block [data-so-orders-title] {
+    font-size: 12px;
+    font-weight: 700;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-bottom: 0.5rem;
+}
+
+/* ── Orders Table Styling (Proportional Columns) ── */
+.so-item-block .table {
+    font-size: 12.5px;
+    margin-bottom: 0.75rem;
+    table-layout: fixed;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    border-collapse: collapse;
+}
+
+.so-item-block .table thead {
+    background: #f1f5f9;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.so-item-block .table th {
+    padding: 0.6rem 0.85rem;
+    font-weight: 700;
+    color: #64748b;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border: none;
+}
+
+.so-item-block .table th:nth-child(1) {
+    width: 45%;
+    text-align: left;
+}
+
+.so-item-block .table th:nth-child(2) {
+    width: 45%;
+    text-align: right;
+}
+
+.so-item-block .table th:nth-child(3) {
+    width: 10%;
+    text-align: center;
+}
+
+.so-item-block .table td {
+    padding: 0.6rem 0.85rem;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+}
+
+.so-item-block .table td:nth-child(1) {
+    width: 45%;
+    text-align: left;
+}
+
+.so-item-block .table td:nth-child(2) {
+    width: 45%;
+    text-align: right;
+}
+
+.so-item-block .table td:nth-child(3) {
+    width: 10%;
+    text-align: center;
+}
+
+/* ── SO Input Fields ── */
+[data-so-nomor-so-input],
+[data-so-total-so-input] {
+    font-size: 12px;
+    font-family: 'Courier New', monospace;
+    height: 36px;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+[data-so-nomor-so-input] {
+    text-align: left;
+}
+
+[data-so-total-so-input] {
+    text-align: right;
+    padding-right: 2.25rem;
+}
+
+/* ── SO Block Action Bar (Tombol + Footer) ── */
+.so-action-bar {
+    padding-top: 0.75rem;
+    margin-top: 0;
+    border-top: 1px dashed #e2e8f0;
+}
+
+/* ── SO Block Footer (Subtotal Summary - Action Bar Right) ── */
+[data-so-block-footer-subtotal] {
+    font-size: 12px;
+    color: #475569;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+}
+
+[data-so-block-footer-subtotal] strong {
+    color: #0f172a;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* ── Buttons: Add Order Row & Delete ── */
+.so-add-order-btn {
+    background: transparent;
+    border: 1px solid #bfdbfe;
+    color: #2563eb;
+    font-size: 0.8125rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-weight: 600;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+    width: auto;
+}
+
+.so-add-order-btn:hover {
+    background-color: #eff6ff;
+    border-color: #2563eb;
+    color: #1d4ed8;
+}
+
+.so-item-block .btn-outline-danger {
+    color: #dc2626;
+    border-color: #fecaca;
+    background-color: transparent;
+    font-size: 12px;
+    padding: 0.4rem 0.6rem;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+}
+
+.so-item-block .btn-outline-danger:hover {
+    background-color: #fef2f2;
+    border-color: #dc2626;
+    color: #991b1b;
+}
+
+/* ── Grand Total Section (Full-Width at Bottom) ── */
+#soItemsContainer > div:last-child {
+    width: 100%;
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 2px solid #e2e8f0;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 1.5rem;
+}
+
+#soItemsContainer .grand-total-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
+#soGrandTotalDisplay {
+    font-size: 18px;
+    font-weight: 800;
+    color: #0f172a;
+    font-family: 'Courier New', monospace;
+    letter-spacing: -0.01em;
+}
+
+/* ── Add Jenis SO Button (Full-Width Dashed, Below Blocks) ── */
+#soItemsContainer > .wf-add-item-btn {
+    width: 100%;
+    background: #f8fafc;
+    border: 2px dashed #93c5fd;
+    border-radius: 10px;
+    color: #1e40af;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 1rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-bottom: 2rem;
+}
+
+#soItemsContainer > .wf-add-item-btn:hover {
+    background: #eff6ff;
+    border-color: #2563eb;
+    color: #1d4ed8;
+    transform: translateY(-2px);
+}
+
+/* ── Helper Text & Info Styling ── */
+.so-item-block [data-so-helper-text] {
+    font-size: 11px;
+    color: #64748b;
+    font-style: italic;
+    margin-top: 0.25rem;
+}
+
+/* ── Responsive Adjustments ── */
+@media (max-width: 1024px) {
+    .so-item-block > div:last-child {
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+    }
+
+    [data-so-jenis-so-select] {
+        min-width: 160px;
+        max-width: 100%;
+    }
+}
+
+@media (max-width: 768px) {
+    .so-block-header {
+        flex-direction: column;
+        gap: 0.75rem;
+        align-items: flex-start;
+    }
+
+    .so-block-header > div:first-child {
+        width: 100%;
+    }
+
+    .so-block-header .btn {
+        align-self: flex-end;
+    }
+
+    [data-so-jenis-so-select] {
+        width: 100%;
+        min-width: auto;
+    }
+
+    .so-item-block > div:last-child {
+        grid-template-columns: 1fr;
+    }
+
+    .so-item-block .table {
+        font-size: 11px;
+    }
+
+    .so-item-block .table th,
+    .so-item-block .table td {
+        padding: 0.5rem 0.6rem;
+    }
+
+    .so-action-bar {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    [data-so-block-footer-subtotal] {
+        font-size: 11px;
+        justify-content: flex-start;
+    }
+
+    #soItemsContainer > div:last-child {
+        flex-direction: column;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 0.75rem;
+    }
+
+    .so-item-block [data-so-orders-title] {
+        margin-bottom: 0.4rem;
+    }
+}
+

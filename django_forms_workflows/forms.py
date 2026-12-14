@@ -1288,6 +1288,236 @@ class DynamicForm(forms.Form):
 
         return ""
 
+    def _validate_rcl_nested_so_items(self, cleaned_data):
+        """
+        Validate nested SO items structure for Release Credit Limit.
+        
+        Handles both new nested format (so_items JSON) and legacy format
+        (single jenis_so, nomor_so, total_so). Syncs legacy fields from
+        nested structure for backward compatibility.
+        """
+        from django_forms_workflows.services.release_credit_limit_workflow import (
+            JENIS_SO_TO_PRODUK_MAP,
+        )
+
+        # ═══ 1. Parse so_items JSON (new nested format) ═══
+        so_items_raw = self.data.get("so_items", "[]")
+        so_items = []
+        try:
+            so_items = json.loads(so_items_raw) if isinstance(so_items_raw, str) else so_items_raw
+            if not isinstance(so_items, list):
+                so_items = []
+        except (json.JSONDecodeError, TypeError):
+            # If JSON parsing fails, attempt to build from legacy fields
+            legacy_jenis_so = str(
+                self.data.get("jenis_so")
+                if "jenis_so" in self.data
+                else (cleaned_data.get("jenis_so") or "")
+            ).strip()
+            legacy_nomor_so = str(
+                self.data.get("nomor_so")
+                if "nomor_so" in self.data
+                else (cleaned_data.get("nomor_so") or "")
+            ).strip()
+            legacy_total_so = str(
+                self.data.get("total_so")
+                if "total_so" in self.data
+                else (cleaned_data.get("total_so") or "")
+            ).strip()
+
+            if legacy_jenis_so and legacy_nomor_so:
+                total_so_int = 0
+                if legacy_total_so:
+                    digits = re.sub(r"[^\d]", "", legacy_total_so)
+                    total_so_int = int(digits) if digits else 0
+
+                so_items = [{
+                    "jenis_so": legacy_jenis_so.upper(),
+                    "orders": [{"nomor_so": legacy_nomor_so, "total_so": total_so_int}]
+                }]
+            else:
+                # No so_items and no legacy fallback
+                self.add_error(
+                    None,
+                    ValidationError(
+                        "Format data SO items tidak valid atau kosong. Silakan refresh halaman dan coba lagi.",
+                        code="invalid_so_items_format"
+                    )
+                )
+                return
+
+        # ═══ 2. Validate so_items structure - Minimal 1 block ═══
+        if len(so_items) == 0:
+            self.add_error(
+                None,
+                ValidationError(
+                    "Minimal harus ada 1 Jenis SO dengan 1 Nomor Order.",
+                    code="rcl_empty_so_items"
+                )
+            )
+            return
+
+        # Collect metadata for validation
+        all_nomor_so_seen = set()
+        all_jenis_so_values = []
+        total_so_sum = 0
+        jenis_produk_val = str(
+            self.data.get("jenis_produk")
+            if "jenis_produk" in self.data
+            else (cleaned_data.get("jenis_produk") or "")
+        ).strip()
+
+        # ═══ 3. Validate each block and row ═══
+        for block_idx, block in enumerate(so_items):
+            # Validate block structure
+            if not isinstance(block, dict):
+                self.add_error(
+                    None,
+                    ValidationError(f"Blok SO #{block_idx+1}: format data tidak valid.")
+                )
+                continue
+
+            jenis_so_val = str(block.get("jenis_so", "")).strip().upper()
+            orders = block.get("orders", [])
+
+            # Validate jenis_so presence
+            if not jenis_so_val:
+                self.add_error(
+                    None,
+                    ValidationError(f"Blok SO #{block_idx+1}: Jenis SO wajib diisi.")
+                )
+                continue
+
+            # Validate jenis_so matches jenis_produk
+            allowed_jenis_so = JENIS_SO_TO_PRODUK_MAP.get(jenis_so_val, [])
+            if jenis_produk_val and allowed_jenis_so:
+                # Check if jenis_so is in allowed list for this product
+                allowed_products = set(allowed_jenis_so)
+                if jenis_produk_val not in allowed_products:
+                    allowed_so_for_product = {k: v for k, v in JENIS_SO_TO_PRODUK_MAP.items() 
+                                               if jenis_produk_val in v}
+                    if not allowed_so_for_product:
+                        self.add_error(
+                            None,
+                            ValidationError(
+                                f"Blok SO #{block_idx+1}: Jenis SO '{jenis_so_val}' tidak sesuai dengan Jenis Produk '{jenis_produk_val}'.",
+                                code="rcl_jenis_so_mismatch"
+                            )
+                        )
+
+            # Collect jenis_so for uniqueness check
+            all_jenis_so_values.append(jenis_so_val)
+
+            # Validate orders array
+            if not isinstance(orders, list) or len(orders) == 0:
+                self.add_error(
+                    None,
+                    ValidationError(f"Blok SO #{block_idx+1}: Minimal harus ada 1 Nomor Order.")
+                )
+                continue
+
+            for row_idx, order_row in enumerate(orders):
+                if not isinstance(order_row, dict):
+                    self.add_error(
+                        None,
+                        ValidationError(f"Blok SO #{block_idx+1}, Baris #{row_idx+1}: format data tidak valid.")
+                    )
+                    continue
+
+                # Validate nomor_so
+                nomor_so_val = str(order_row.get("nomor_so", "")).strip()
+                if not nomor_so_val:
+                    self.add_error(
+                        None,
+                        ValidationError(f"Blok SO #{block_idx+1}, Baris #{row_idx+1}: Nomor Order wajib diisi.")
+                    )
+                    continue
+
+                if not re.fullmatch(r"[0-9]+", nomor_so_val):
+                    self.add_error(
+                        None,
+                        ValidationError(
+                            f"Blok SO #{block_idx+1}, Baris #{row_idx+1}: Nomor Order hanya boleh berisi digit angka.",
+                            code="rcl_nomor_so_invalid"
+                        )
+                    )
+                    continue
+
+                # Check uniqueness globally
+                if nomor_so_val in all_nomor_so_seen:
+                    self.add_error(
+                        None,
+                        ValidationError(
+                            f"Nomor Order '{nomor_so_val}' (Blok #{block_idx+1}, Baris #{row_idx+1}) duplikat dengan baris lain.",
+                            code="rcl_nomor_so_duplicate"
+                        )
+                    )
+                all_nomor_so_seen.add(nomor_so_val)
+
+                # Validate total_so
+                total_so_raw = str(order_row.get("total_so", "0")).strip()
+                if not total_so_raw:
+                    self.add_error(
+                        None,
+                        ValidationError(f"Blok SO #{block_idx+1}, Baris #{row_idx+1}: Total SO wajib diisi.")
+                    )
+                    continue
+
+                if not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)", total_so_raw):
+                    self.add_error(
+                        None,
+                        ValidationError(
+                            f"Blok SO #{block_idx+1}, Baris #{row_idx+1}: Total SO hanya boleh berisi angka.",
+                            code="rcl_total_so_invalid"
+                        )
+                    )
+                    continue
+
+                total_so_digits = total_so_raw.replace(".", "")
+                try:
+                    total_so_int = int(total_so_digits)
+                except (ValueError, TypeError):
+                    self.add_error(
+                        None,
+                        ValidationError(
+                            f"Blok SO #{block_idx+1}, Baris #{row_idx+1}: Total SO harus berupa angka valid.",
+                            code="rcl_total_so_invalid_int"
+                        )
+                    )
+                    continue
+
+                if total_so_int <= 0:
+                    self.add_error(
+                        None,
+                        ValidationError(
+                            f"Blok SO #{block_idx+1}, Baris #{row_idx+1}: Total SO harus lebih besar dari 0.",
+                            code="rcl_total_so_zero"
+                        )
+                    )
+                    continue
+
+                total_so_sum += total_so_int
+
+        # ═══ 4. Validate no duplicate jenis_so ═══
+        if len(all_jenis_so_values) != len(set(all_jenis_so_values)):
+            self.add_error(
+                None,
+                ValidationError(
+                    "Jenis SO tidak boleh duplikat di dalam pengajuan yang sama.",
+                    code="rcl_jenis_so_duplicate"
+                )
+            )
+
+        # ═══ 5. Build legacy sync fields ═══
+        # Store so_items as JSON in cleaned_data
+        cleaned_data["so_items"] = json.dumps(so_items)
+
+        # Sync legacy fields (for approval matrix & backward compatibility)
+        unique_jenis_so = sorted(set(all_jenis_so_values))
+        cleaned_data["jenis_so"] = ", ".join(unique_jenis_so)
+        cleaned_data["nomor_so"] = ", ".join(sorted(all_nomor_so_seen))
+        cleaned_data["total_so"] = str(total_so_sum)
+
     def clean(self):
         """
         Cross-field validation that respects conditional visibility rules.
@@ -1489,120 +1719,9 @@ class DynamicForm(forms.Form):
                 if not cleaned_data.get("komponen_biaya_support"):
                     cleaned_data["komponen_biaya_support"] = self.data.get("komponen_biaya_support") or "[]"
 
-        # Release Credit Limit: Strict Numeric Validation for nomor_so & total_so
+        # Release Credit Limit: Nested SO Items Validation & Legacy Field Sync
         if self.form_definition and self.form_definition.slug == "release-credit-limit":
-            raw_nomor_so = str(
-                self.data.get("nomor_so")
-                if "nomor_so" in self.data
-                else (cleaned_data.get("nomor_so") or "")
-            ).strip()
-            if raw_nomor_so:
-                if not re.fullmatch(r"[0-9]+", raw_nomor_so):
-                    if "nomor_so" not in self._errors:
-                        self.add_error(
-                            "nomor_so",
-                            ValidationError(
-                                "Nomor SO hanya boleh berisi digit angka (0-9) tanpa huruf, spasi, atau simbol.",
-                                code="invalid_numeric",
-                            ),
-                        )
-                else:
-                    cleaned_data["nomor_so"] = raw_nomor_so
-
-            raw_total_so = str(
-                self.data.get("total_so")
-                if "total_so" in self.data
-                else (cleaned_data.get("total_so") or "")
-            ).strip()
-            if raw_total_so:
-                if not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)", raw_total_so):
-                    if "total_so" not in self._errors:
-                        self.add_error(
-                            "total_so",
-                            ValidationError(
-                                "Total SO hanya boleh berisi angka (0-9) tanpa huruf atau karakter simbol.",
-                                code="invalid_numeric",
-                            ),
-                        )
-                else:
-                    digits_total_so = raw_total_so.replace(".", "")
-                    if int(digits_total_so) <= 0:
-                        self.add_error(
-                            "total_so",
-                            ValidationError(
-                                "Total SO harus lebih besar dari 0.",
-                                code="invalid_amount",
-                            ),
-                        )
-                    else:
-                        cleaned_data["total_so"] = digits_total_so
-
-            raw_address_number = str(
-                self.data.get("address_number_jde")
-                if "address_number_jde" in self.data
-                else (cleaned_data.get("address_number_jde") or "")
-            ).strip()
-            if not raw_address_number:
-                self._errors.pop("address_number_jde", None)
-                self.add_error(
-                    "address_number_jde",
-                    ValidationError(
-                        "Address Number JDE wajib terisi melalui pencarian Customer JDE.",
-                        code="required_jde_lookup",
-                    ),
-                )
-            else:
-                cleaned_data["address_number_jde"] = raw_address_number
-
-            raw_jenis_produk = str(
-                self.data.get("jenis_produk")
-                if "jenis_produk" in self.data
-                else (cleaned_data.get("jenis_produk") or "")
-            ).strip()
-            allowed_so_by_product = {
-                "Mattress": {"ZO", "SG"},
-                "Foam/Non Woven": {"ZO", "S5", "S6", "SG"},
-            }
-            if raw_jenis_produk not in allowed_so_by_product:
-                self._errors.pop("jenis_produk", None)
-                self.add_error(
-                    "jenis_produk",
-                    ValidationError(
-                        "Pilihan Jenis Produk hanya diperbolehkan: Mattress atau Foam/Non Woven.",
-                        code="invalid_choice",
-                    ),
-                )
-            else:
-                cleaned_data["jenis_produk"] = raw_jenis_produk
-
-            raw_jenis_so = str(
-                self.data.get("jenis_so")
-                if "jenis_so" in self.data
-                else (cleaned_data.get("jenis_so") or "")
-            ).strip().upper()
-            if raw_jenis_so and raw_jenis_so not in {"ZO", "S6", "S5", "SG"}:
-                self._errors.pop("jenis_so", None)
-                self.add_error(
-                    "jenis_so",
-                    ValidationError(
-                        "Pilihan Jenis SO hanya diperbolehkan: ZO, S6, S5, atau SG.",
-                        code="invalid_choice",
-                    ),
-                )
-            elif (
-                raw_jenis_produk in allowed_so_by_product
-                and raw_jenis_so
-                and raw_jenis_so not in allowed_so_by_product[raw_jenis_produk]
-            ):
-                allowed_list = ", ".join(sorted(allowed_so_by_product[raw_jenis_produk]))
-                self._errors.pop("jenis_so", None)
-                self.add_error(
-                    "jenis_so",
-                    ValidationError(
-                        f"Untuk Jenis Produk {raw_jenis_produk}, Jenis SO hanya diperbolehkan: {allowed_list}.",
-                        code="invalid_product_so_combination",
-                    ),
-                )
+            self._validate_rcl_nested_so_items(cleaned_data)
 
         return cleaned_data
 

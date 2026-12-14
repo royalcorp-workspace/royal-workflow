@@ -405,15 +405,59 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
                 form_data["no_pengajuan"] = no_gen
                 form_data["nomor_pengajuan"] = no_gen
 
-    raw_nomor = str(form_data.get("nomor_so") or "").strip()
-    if raw_nomor:
-        nomor_digits = _re.sub(r"[^0-9]", "", raw_nomor)
-        form_data["nomor_so"] = nomor_digits
+    # ═══ Process nested SO items ═══
+    so_items_raw = form_data.get("so_items", "[]")
+    so_items = []
+    try:
+        so_items = json.loads(so_items_raw) if isinstance(so_items_raw, str) else so_items_raw
+        if not isinstance(so_items, list):
+            so_items = []
+    except (json.JSONDecodeError, TypeError):
+        so_items = []
+    
+    # If so_items is populated, extract legacy fields for compatibility
+    if so_items:
+        all_jenis_so = []
+        all_nomor_so = []
+        total_sum = 0
+        
+        for block in so_items:
+            if isinstance(block, dict):
+                jenis_so_val = str(block.get("jenis_so", "")).strip().upper()
+                if jenis_so_val:
+                    all_jenis_so.append(jenis_so_val)
+                
+                orders = block.get("orders", [])
+                if isinstance(orders, list):
+                    for order in orders:
+                        if isinstance(order, dict):
+                            nomor_so_val = str(order.get("nomor_so", "")).strip()
+                            if nomor_so_val:
+                                all_nomor_so.append(nomor_so_val)
+                            
+                            total_so_val = order.get("total_so", 0)
+                            if total_so_val:
+                                try:
+                                    total_sum += int(total_so_val)
+                                except (ValueError, TypeError):
+                                    pass
+        
+        # Sync legacy fields from nested structure
+        unique_jenis_so = sorted(set(all_jenis_so))
+        form_data["jenis_so"] = ", ".join(unique_jenis_so)
+        form_data["nomor_so"] = ", ".join(sorted(set(all_nomor_so)))
+        form_data["total_so"] = str(total_sum)
+    else:
+        # Fallback: process legacy fields if so_items is empty
+        raw_nomor = str(form_data.get("nomor_so") or "").strip()
+        if raw_nomor:
+            nomor_digits = _re.sub(r"[^0-9]", "", raw_nomor)
+            form_data["nomor_so"] = nomor_digits
 
-    raw_total = str(form_data.get("total_so") or "").strip()
-    if raw_total:
-        digits = _re.sub(r"[^0-9]", "", raw_total)
-        form_data["total_so"] = digits
+        raw_total = str(form_data.get("total_so") or "").strip()
+        if raw_total:
+            digits = _re.sub(r"[^0-9]", "", raw_total)
+            form_data["total_so"] = digits
 
     raw_lampiran = form_data.get("lampiran_dokumen")
     items = []
