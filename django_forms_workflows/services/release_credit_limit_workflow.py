@@ -32,6 +32,8 @@ JENIS_PRODUK_CANONICAL_MAP = {
     "non woven": "Non Woven",
     "non-woven": "Non Woven",
     "nonwoven": "Non Woven",
+    "foam/non woven": "Foam/Non Woven",
+    "foam / non woven": "Foam/Non Woven",
 }
 
 # Stage order constants
@@ -116,7 +118,7 @@ def classify_rcl_product_category(
 ) -> tuple[str, str]:
     """Classify matrix category from Jenis Produk, then S5/S6 Jenis SO, falling back to brand."""
     norm_jp = normalize_acc_jenis_produk(jenis_produk)
-    if norm_jp in ("Foam", "Non Woven"):
+    if norm_jp in ("Foam", "Non Woven", "Foam/Non Woven"):
         return "FOAM_NON_WOVEN", "Foam / Non Woven"
     if norm_jp == "Mattress":
         return "NON_FOAM_SPRINGBED", "Non-Foam (Springbed)"
@@ -143,8 +145,9 @@ def evaluate_rcl_approval_matrix(form_data: Optional[dict]) -> dict:
     jenis_hold = normalize_jenis_hold(fd.get("jenis_hold"))
     brand = str(fd.get("brand") or "").strip()
     jenis_so = fd.get("jenis_so")
-    effective_jenis_produk = normalize_acc_jenis_produk(
-        fd.get("acc_jenis_produk")
+    effective_jenis_produk = (
+        normalize_acc_jenis_produk(fd.get("acc_jenis_produk"))
+        or normalize_acc_jenis_produk(fd.get("jenis_produk"))
     )
     cat_code, cat_label = classify_rcl_product_category(
         effective_jenis_produk, brand, jenis_so=jenis_so

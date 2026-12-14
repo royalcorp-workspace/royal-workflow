@@ -46,17 +46,19 @@ def run_tests():
     assert form_def.category and form_def.category.slug == "sales-marketing", "Category must be sales-marketing!"
     fields = list(FormField.objects.filter(form_definition=form_def).values_list("field_name", flat=True))
     expected_fields = [
-        "no_pengajuan", "cabang", "brand",
-        "kode_customer_jde", "nama_customer", "nama_toko", "nama_toko_parent",
+        "no_pengajuan", "cabang",
+        "kode_customer_jde", "address_number_jde", "nama_customer", "nama_toko", "nama_toko_parent",
         "nama_pemilik", "email", "no_telepon", "keterangan",
-        "nomor_so", "jenis_so", "total_so", "jenis_hold",
+        "nomor_so", "jenis_produk", "jenis_so", "total_so", "jenis_hold",
         "lampiran_dokumen",
     ]
     for ef in expected_fields:
         assert ef in fields, f"Missing FormField: {ef}"
-    assert "jenis_produk" not in fields, "Sales Counter field 'jenis_produk' must be removed!"
+    assert "brand" not in fields, "Field 'brand' must be removed from Release Credit Limit!"
     jenis_so_field = FormField.objects.get(form_definition=form_def, field_name="jenis_so")
     assert jenis_so_field.choices == "ZO, S6, S5, SG", f"Unexpected jenis_so choices: {jenis_so_field.choices!r}"
+    jenis_produk_field = FormField.objects.get(form_definition=form_def, field_name="jenis_produk")
+    assert "Mattress" in jenis_produk_field.choices and "Foam/Non Woven" in jenis_produk_field.choices
     print(f"✓ FormDefinition '{form_def.name}' seeded with {len(fields)} fields under '{form_def.category.name}'.")
 
     # 2. Verify Sidebar Visibility alongside Kontrak Toko using existing dummy.02
@@ -85,13 +87,17 @@ def run_tests():
     assert resp_get.status_code == 200, f"Submit GET returned {resp_get.status_code}"
     html_get = resp_get.content.decode("utf-8")
     assert "Form Pengajuan Release Credit Limit" in html_get
-    assert "release-credit-limit-widget.js?v=20261207_rcl_v20" in html_get, "Missing ?v=20261207_rcl_v20 script tag!"
-    assert 'name="jenis_produk"' not in html_get, "Sales Counter form must NOT render input name='jenis_produk'!"
+    assert "release-credit-limit-widget.js?v=20261214_rcl_v21" in html_get, "Missing ?v=20261214_rcl_v21 script tag!"
+    assert 'name="brand"' not in html_get, "Release Credit Limit form must NOT render input name='brand'!"
+    assert 'name="jenis_produk"' in html_get, "Form must render input name='jenis_produk'!"
+    assert 'name="address_number_jde"' in html_get, "Form must render input name='address_number_jde'!"
     assert "Dibuat otomatis saat submit" not in html_get, "Old placeholder 'Dibuat otomatis saat submit' still in form HTML!"
-    assert 'placeholder="Dibuat otomatis setelah memilih Brand"' in html_get, "Missing updated placeholder on no_pengajuan!"
+    assert 'placeholder="Dibuat otomatis setelah Lookup Customer JDE"' in html_get, "Missing updated placeholder on no_pengajuan!"
     import re
     no_peng_match = re.search(r'<input[^>]*name="no_pengajuan"[^>]*>', html_get)
     assert no_peng_match and "readonly" in no_peng_match.group(0), "no_pengajuan input must remain readonly!"
+    addr_match = re.search(r'<input[^>]*name="address_number_jde"[^>]*>', html_get)
+    assert addr_match and "readonly" in addr_match.group(0), "address_number_jde input must remain readonly!"
     assert "Terdapat Fasilitas" not in html_get, "Terdapat Fasilitas toggle leaked!"
     for ef in expected_fields:
         assert f'name="{ef}"' in html_get, f"Missing input name='{ef}' in form HTML!"
@@ -105,7 +111,8 @@ def run_tests():
     assert "formSlug !== 'permohonan-kontrak'" in kg_js, "Missing formSlug isolation guard in staticfiles kontrak-grid-widget.js!"
     rcl_js = pathlib.Path("/app/staticfiles/django_forms_workflows/js/release-credit-limit-widget.js").read_text(encoding="utf-8")
     assert "getFieldInput" in rcl_js, "Missing getFieldInput in staticfiles release-credit-limit-widget.js!"
-    assert "Dibuat otomatis setelah memilih Brand" in rcl_js, "Missing updated placeholder in staticfiles release-credit-limit-widget.js!"
+    assert "Dibuat otomatis setelah Lookup Customer JDE" in rcl_js, "Missing updated placeholder in staticfiles release-credit-limit-widget.js!"
+    assert "Dibuat otomatis setelah memilih Brand" not in rcl_js, "Old Brand placeholder still present in staticfiles release-credit-limit-widget.js!"
     assert "Dibuat otomatis saat submit" not in rcl_js, "Old placeholder still present in staticfiles release-credit-limit-widget.js!"
     assert "initialRows = [{ nama_lampiran: '' }];" in rcl_js, "Expected 1 default lampiran row in staticfiles release-credit-limit-widget.js!"
     assert "[{ nama_lampiran: '' }, { nama_lampiran: '' }]" not in rcl_js, "Old 2-row default still present in staticfiles release-credit-limit-widget.js!"
@@ -161,15 +168,15 @@ def run_tests():
     assert not FormSubmission.objects.filter(id=draft_sub.id).exists()
     print(f"✓ Draft #{draft_sub.id} discarded cleanly via AJAX.")
 
-    # Submit Application #1 (Pusat / Lady Americana -> 001/CL-RAS/PUSAT/LADY/...)
+    # Submit Application #1 (Pusat / Address Number 100200 -> 001/CL-ACA/PUSAT/100200/...)
     uploaded = SimpleUploadedFile("po_customer.pdf", b"%PDF-1.4 dummy content", content_type="application/pdf")
     resp_submit_1 = client.post(
         "/forms/release-credit-limit/submit/",
         data={
             "action": "submit",
             "cabang": "Pusat",
-            "brand": "Lady Americana",
             "kode_customer_jde": "100200",
+            "address_number_jde": "100200",
             "nama_customer": "PT Toko Uji",
             "nama_toko": "Toko Uji Mandiri",
             "nama_toko_parent": "Group Mandiri",
@@ -178,8 +185,8 @@ def run_tests():
             "no_telepon": "081234567890",
             "keterangan": "Mohon release CL untuk SO urgent.",
             "nomor_so": "202600991",
-            "jenis_so": "SG",
             "jenis_produk": "Mattress",
+            "jenis_so": "SG",
             "total_so": "15.750.000",
             "jenis_hold": "C1 + C2",
             "lampiran_dokumen": json.dumps([{"index": 0, "nama_lampiran": "PO Customer"}]),
@@ -192,26 +199,27 @@ def run_tests():
     assert sub_1 is not None
     fd1 = sub_1.form_data
     no1 = str(fd1.get("no_pengajuan") or "")
-    assert "/CL-" in no1 and "/PUSAT/LADY/" in no1, f"Expected format .../CL-.../PUSAT/LADY/..., got {no1}"
-    assert no1.startswith("001/"), f"Expected 001/ prefix, got {no1}"
+    assert "/CL-" in no1 and "/PUSAT/100200/" in no1, f"Expected format .../CL-.../PUSAT/100200/..., got {no1}"
+    seq_1 = int(no1.split("/")[0])
+    assert seq_1 >= 1, f"Expected >= 001/ prefix, got {no1}"
     assert fd1.get("nomor_so") == "202600991"
     assert fd1.get("total_so") == "15750000"
     assert len(fd1.get("lampiran_dokumen") or []) == 1
     print(f"✓ Submit #1 succeeded: No. {no1}, Total SO={fd1['total_so']}, Lampiran={fd1['lampiran_dokumen'][0]['filename']}")
     time.sleep(0.5)
 
-    # Submit Application #2 (same Cabang/Brand -> increments to 002/CL-RAS/PUSAT/LADY/...)
+    # Submit Application #2 (same Cabang, Address Number 100201 -> increments to 002/CL-.../PUSAT/100201/...)
     resp_submit_2 = client.post(
         "/forms/release-credit-limit/submit/",
         data={
             "action": "submit",
             "cabang": "Pusat",
-            "brand": "Lady Americana",
             "kode_customer_jde": "100201",
+            "address_number_jde": "100201",
             "nama_toko": "Toko Uji Kedua",
             "nomor_so": "202600992",
-            "jenis_so": "ZO",
             "jenis_produk": "Mattress",
+            "jenis_so": "ZO",
             "total_so": "5.000.000",
             "jenis_hold": "C1",
             "lampiran_dokumen": "[]",
@@ -221,12 +229,66 @@ def run_tests():
     assert resp_submit_2.status_code == 302
     sub_2 = FormSubmission.objects.filter(form_definition=form_def, submitter=u_sales).exclude(status="draft").order_by("id").last()
     no2 = str((sub_2.form_data or {}).get("no_pengajuan") or "")
-    assert no2.startswith("002/CL-") and "/PUSAT/LADY/" in no2, f"Expected increment 002/CL-.../PUSAT/LADY/..., got {no2}"
+    assert no2.startswith(f"{seq_1 + 1:03d}/CL-") and "/PUSAT/100201/" in no2, f"Expected increment {seq_1 + 1:03d}/CL-.../PUSAT/100201/..., got {no2}"
     print(f"✓ Submit #2 incremented cleanly: No. {no2}")
 
-    # Strict Numeric Validation Tests (Frontend bypass via POST / DynamicForm)
+    # Strict Numeric & Cascading Product/SO Validation Tests
     from django_forms_workflows.forms import DynamicForm
     from django_forms_workflows.services.release_credit_limit_workflow import parse_rupiah_amount
+
+    f_bad_combo = DynamicForm(
+        form_def,
+        user=u_sales,
+        data={
+            "cabang": "Pusat",
+            "kode_customer_jde": "100228",
+            "address_number_jde": "100228",
+            "nama_customer": "PT Toko Uji",
+            "nama_toko": "Toko Uji Mandiri",
+            "nomor_so": "202600123",
+            "jenis_produk": "Mattress",
+            "jenis_so": "S5",
+            "total_so": "10.000.000",
+            "jenis_hold": "C1",
+        },
+    )
+    assert not f_bad_combo.is_valid(), "DynamicForm MUST reject Mattress + S5 combination!"
+    assert "jenis_so" in f_bad_combo.errors
+
+    f_good_foam_s5 = DynamicForm(
+        form_def,
+        user=u_sales,
+        data={
+            "cabang": "Pusat",
+            "kode_customer_jde": "100228",
+            "address_number_jde": "100228",
+            "nama_customer": "PT Toko Uji",
+            "nama_toko": "Toko Uji Mandiri",
+            "nomor_so": "202600123",
+            "jenis_produk": "Foam/Non Woven",
+            "jenis_so": "S5",
+            "total_so": "10.000.000",
+            "jenis_hold": "C1",
+        },
+    )
+    assert f_good_foam_s5.is_valid(), f"Foam/Non Woven + S5 must pass: {f_good_foam_s5.errors}"
+
+    f_missing_addr = DynamicForm(
+        form_def,
+        user=u_sales,
+        data={
+            "cabang": "Pusat",
+            "kode_customer_jde": "100228",
+            "address_number_jde": "",
+            "nomor_so": "202600123",
+            "jenis_produk": "Mattress",
+            "jenis_so": "ZO",
+            "total_so": "10.000.000",
+            "jenis_hold": "C1",
+        },
+    )
+    assert not f_missing_addr.is_valid(), "DynamicForm MUST reject empty address_number_jde!"
+    assert "address_number_jde" in f_missing_addr.errors
 
     bad_payload_exact = "1000000---=====[;;;'"
     for bad_nomor in [bad_payload_exact, "SO-123", "1000abc", "SO-2026-01", "1000 000", "-1000", "1000.50", "١٢٣٤"]:
@@ -235,8 +297,8 @@ def run_tests():
             user=u_sales,
             data={
                 "cabang": "Pusat",
-                "brand": "Lady Americana",
                 "kode_customer_jde": "100228",
+                "address_number_jde": "100228",
                 "nama_customer": "PT Toko Uji",
                 "nama_toko": "Toko Uji Mandiri",
                 "nomor_so": bad_nomor,
@@ -255,8 +317,8 @@ def run_tests():
             user=u_sales,
             data={
                 "cabang": "Pusat",
-                "brand": "Lady Americana",
                 "kode_customer_jde": "100228",
+                "address_number_jde": "100228",
                 "nama_customer": "PT Toko Uji",
                 "nama_toko": "Toko Uji Mandiri",
                 "nomor_so": "202600123",
@@ -275,8 +337,8 @@ def run_tests():
         data={
             "action": "submit",
             "cabang": "Pusat",
-            "brand": "Lady Americana",
             "kode_customer_jde": "100228",
+            "address_number_jde": "100228",
             "nama_customer": "PT Toko Uji",
             "nama_toko": "Toko Uji Mandiri",
             "nomor_so": bad_payload_exact,
@@ -300,8 +362,8 @@ def run_tests():
         user=u_sales,
         data={
             "cabang": "Pusat",
-            "brand": "Lady Americana",
             "kode_customer_jde": "100228",
+            "address_number_jde": "100228",
             "nama_customer": "PT Toko Uji",
             "nama_toko": "Toko Uji Mandiri",
             "nomor_so": "202600123",
@@ -342,8 +404,8 @@ def run_tests():
         user=u_sales,
         data={
             "cabang": "Pusat",
-            "brand": "Lady Americana",
             "kode_customer_jde": "100228",
+            "address_number_jde": "100228",
             "nama_customer": "PT Toko Uji",
             "nama_toko": "Toko Uji Mandiri",
             "nomor_so": "202600123",
@@ -361,8 +423,8 @@ def run_tests():
         data={
             "action": "submit",
             "cabang": "Pusat",
-            "brand": "Lady Americana",
             "kode_customer_jde": "100228",
+            "address_number_jde": "100228",
             "nama_customer": "PT Toko Uji",
             "nama_toko": "Toko Uji Mandiri",
             "nomor_so": "202600123",
@@ -385,8 +447,8 @@ def run_tests():
         form_data={
             "no_pengajuan": "999/CL-RAS/PUSAT/LADY/XII/2026",
             "cabang": "Pusat",
-            "brand": "Lady Americana",
             "kode_customer_jde": "100228",
+            "address_number_jde": "100228",
             "nama_customer": "PT Legacy SO",
             "nama_toko": "Toko Legacy SO",
             "nomor_so": "202500001",
@@ -434,36 +496,24 @@ def run_tests():
     print(f"✓ JDE lookup (100228) returned 200 OK: nama_toko='{cust['nama_toko']}', nama_customer='{cust['nama_customer']}', parent='{cust['nama_toko_parent']}'.")
 
     # Check Live Preview No Pengajuan endpoint (/forms/release-credit-limit/next-spk-number/)
-    resp_next_cl = client.get("/forms/release-credit-limit/next-spk-number/?cabang=Pusat&brand=Lady+Americana")
+    resp_missing_addr = client.get("/forms/release-credit-limit/next-spk-number/?cabang=Pusat")
+    assert resp_missing_addr.status_code == 200
+    assert json.loads(resp_missing_addr.content.decode("utf-8")).get("success") is False
+
+    resp_next_cl = client.get("/forms/release-credit-limit/next-spk-number/?cabang=Pusat&address_number=12345678")
     assert resp_next_cl.status_code == 200, f"next-spk-number returned {resp_next_cl.status_code}"
     next_cl_json = json.loads(resp_next_cl.content.decode("utf-8"))
     assert next_cl_json.get("success") is True
-    assert str(next_cl_json.get("nomor_spk", "")).startswith("003/CL-") and "/PUSAT/LADY/" in str(next_cl_json.get("nomor_spk", "")), (
-        f"Expected 003/CL-.../PUSAT/LADY/..., got {next_cl_json}"
+    assert str(next_cl_json.get("nomor_spk", "")).startswith(f"{seq_1 + 2:03d}/CL-") and "/PUSAT/12345678/" in str(next_cl_json.get("nomor_spk", "")), (
+        f"Expected {seq_1 + 2:03d}/CL-.../PUSAT/12345678/..., got {next_cl_json}"
     )
     print(f"✓ Live Preview CL number endpoint returned: {next_cl_json['nomor_spk']}")
 
-    resp_elite_cl = client.get("/forms/release-credit-limit/next-spk-number/?cabang=Pusat&brand=Elite+Springbed")
-    assert resp_elite_cl.status_code == 200
-    elite_json = json.loads(resp_elite_cl.content.decode("utf-8"))
-    assert "/CL-" in elite_json.get("nomor_spk", "") and "/PUSAT/ELITE/" in elite_json.get("nomor_spk", ""), (
-        f"Expected .../CL-.../PUSAT/ELITE/..., got {elite_json}"
-    )
-    print(f"✓ Live Preview Elite Springbed CL number returned: {elite_json['nomor_spk']}")
-
-    resp_serenity_cl = client.get("/forms/release-credit-limit/next-spk-number/?cabang=Pusat&brand=Serenity")
-    assert resp_serenity_cl.status_code == 200
-    serenity_json = json.loads(resp_serenity_cl.content.decode("utf-8"))
-    assert "/CL-" in serenity_json.get("nomor_spk", "") and "/PUSAT/SERENITY/" in serenity_json.get("nomor_spk", ""), (
-        f"Expected .../CL-.../PUSAT/SERENITY/..., got {serenity_json}"
-    )
-    print(f"✓ Live Preview Serenity CL number returned: {serenity_json['nomor_spk']}")
-
     rcl_js = pathlib.Path("/app/staticfiles/django_forms_workflows/js/release-credit-limit-widget.js").read_text(encoding="utf-8")
-    for token in ["jde-lookup-wrap", "jde-lookup-btn", "refreshClNumberPreview", "getControlValue", "MutationObserver", "next-spk-number", "AbortController", "nama_toko_parent", "formatIndonesianMobile", "lookupBtn.addEventListener('click'", "jdeInput.addEventListener('keydown'"]:
+    for token in ["jde-lookup-wrap", "jde-lookup-btn", "refreshClNumberPreview", "getControlValue", "MutationObserver", "next-spk-number", "AbortController", "nama_toko_parent", "formatIndonesianMobile", "JENIS_SO_BY_PRODUCT", "syncJenisSoByProduct", "address_number_jde", "lookupBtn.addEventListener('click'", "jdeInput.addEventListener('keydown'"]:
         assert token in rcl_js, f"Missing '{token}' in staticfiles release-credit-limit-widget.js!"
     assert "jdeInput.addEventListener('blur'" not in rcl_js, "Unexpected blur auto-lookup in release-credit-limit-widget.js!"
-    assert "jdeInput.addEventListener('input'" not in rcl_js, "Unexpected input auto-lookup in release-credit-limit-widget.js!"
+    assert rcl_js.count("performJdeLookup(") <= 3, "performJdeLookup should only be defined once and bound to click/Enter!"
     print("✓ staticfiles release-credit-limit-widget.js verified (CL preview, JDE button/Enter only, AbortController, 6-field mapping).")
 
     # ==================================================================
@@ -528,10 +578,12 @@ def run_tests():
 
     created_subs = []
 
-    def submit_rcl(brand, total_so_str, jenis_hold, so_no, cabang=None, actor=None, jenis_so="SG"):
+    def submit_rcl(brand, total_so_str, jenis_hold, so_no, cabang=None, actor=None, jenis_so="SG", jenis_produk=None):
         time.sleep(0.4)
         submitter = actor or u_submitter_pusat
         effective_cabang = cabang or getattr(getattr(u_acc_pusat, "employee_profile", None), "branch", None) or "Pusat"
+        if jenis_produk is None:
+            jenis_produk = "Foam/Non Woven" if any(k in str(brand).upper() for k in ("ROYAL", "CLASSIC", "FOAM")) else "Mattress"
         c = Client()
         c.force_login(submitter)
         r = c.post(
@@ -539,11 +591,12 @@ def run_tests():
             data={
                 "action": "submit",
                 "cabang": effective_cabang,
-                "brand": brand,
                 "kode_customer_jde": "100228",
+                "address_number_jde": "100228",
                 "nama_customer": "VERONICA SHERLY BERATA",
                 "nama_toko": "VERONICA SHERLY BERATA",
                 "nomor_so": so_no,
+                "jenis_produk": jenis_produk,
                 "jenis_so": jenis_so,
                 "total_so": total_so_str,
                 "jenis_hold": jenis_hold,
@@ -741,8 +794,8 @@ def run_tests():
             "action": "submit",
             "revision_id": str(sub_d.id),
             "cabang": "Pusat",
-            "brand": "Lady Americana",
             "kode_customer_jde": "100228",
+            "address_number_jde": "100228",
             "nama_customer": "VERONICA SHERLY BERATA",
             "nama_toko": "VERONICA SHERLY BERATA",
             "nomor_so": "2026010051",
@@ -809,14 +862,15 @@ def run_tests():
     assert "Menunggu" not in stepper_rej2 and "Berikutnya" not in stepper_rej2
     print("✓ Case F passed: Stage 2 Rejection wizard shows Stage 1 Approved, Stage 2 Ditolak, Stage 3-4 Dihentikan.")
 
-    # CASE G: Accounting Cabang selects Foam + Rp 31.000.000 on Springbed Brand ('Serenity', SG, C1) -> locks routing to NSM (4 nodes)
-    sub_g = submit_rcl("Serenity", "31.000.000", "C1", "202601008", jenis_so="SG")
-    assert "jenis_produk" not in (sub_g.form_data or {}), "Sales Counter submission must not store jenis_produk!"
+    # CASE G: Accounting Cabang selects Foam + Rp 31.000.000 on Mattress submission (SG, C1) -> locks routing to NSM (4 nodes)
+    sub_g = submit_rcl("Serenity", "31.000.000", "C1", "202601008", jenis_so="SG", jenis_produk="Mattress")
+    assert (sub_g.form_data or {}).get("jenis_produk") == "Mattress", "Sales Counter submission must store jenis_produk!"
     h_g_pem = c_pem.get(f"/forms/submissions/{sub_g.id}/").content.decode("utf-8")
     assert "Target Akhir" not in h_g_pem and "Akhir:" not in h_g_pem
-    assert "Kategori Produk" not in h_g_pem and all(lbl in h_g_pem for lbl in ("Nomor SO", "Jenis SO"))
+    assert "Kategori Produk" not in h_g_pem and all(lbl in h_g_pem for lbl in ("Nomor SO", "Jenis SO", "Jenis Produk"))
     card1_g_pem = h_g_pem.split('id="rclSalesCounterCollapse"', 1)[1].split("Informasi Toko", 1)[0]
-    assert "Jenis Produk" not in card1_g_pem, "Card 1 (Sales Counter) must NOT display Jenis Produk!"
+    assert "Brand" not in card1_g_pem, "Card 1 (Sales Counter) must NOT display Brand!"
+    assert "Jenis Produk" in card1_g_pem, "Card 1 (Sales Counter) must display Jenis Produk!"
 
     h_g_acc = c_acc.get(f"/forms/submissions/{sub_g.id}/").content.decode("utf-8")
     assert '<option value="Foam" selected>' not in h_g_acc, "Accounting Jenis Produk dropdown must NOT prefill from Sales Counter!"

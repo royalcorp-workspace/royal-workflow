@@ -83,13 +83,11 @@
         // 01 — Informasi Dasar
         const p1 = createPanel('01', 'Informasi Dasar', '* Field wajib');
         appendRow(p1.body, [
-            { name: 'no_pengajuan', colClass: 'col-12 col-md-5' },
-            { name: 'cabang', colClass: 'col-12 col-md-3' },
-            { name: 'brand', colClass: 'col-12 col-md-4' },
+            { name: 'no_pengajuan', colClass: 'col-12 col-md-7' },
+            { name: 'cabang', colClass: 'col-12 col-md-5' },
         ]);
         const noPengajuanInput = getFieldInput('no_pengajuan');
         const cabangSelect = getFieldInput('cabang');
-        const brandSelect = getFieldInput('brand');
         if (noPengajuanInput) {
             noPengajuanInput.readOnly = true;
             noPengajuanInput.classList.add('bg-light', 'fw-semibold', 'font-monospace');
@@ -99,11 +97,11 @@
             if (noPengajuanInput.value) {
                 noPengajuanInput.title = noPengajuanInput.value;
             } else {
-                noPengajuanInput.placeholder = 'Dibuat otomatis setelah memilih Brand';
+                noPengajuanInput.placeholder = 'Dibuat otomatis setelah Lookup Customer JDE';
             }
         }
 
-        // Live Preview No Pengajuan ({NNN}/CL-{PT}/{CABANG}/{BRAND}/{ROMAWI}/{TAHUN})
+        // Live Preview No Pengajuan ({NNN}/CL-{PT}/{CABANG}/{ADDRESS_NUMBER_JDE}/{ROMAWI}/{TAHUN})
         function getControlValue(el) {
             if (!el) return '';
             if (el.tagName === 'SELECT') {
@@ -115,25 +113,17 @@
             return (el.value || '').trim();
         }
 
-        function getCanonicalBrandCode(brd) {
-            const b = String(brd || '').trim().toUpperCase();
-            if (!b) return '';
-            if (b.includes('LADY')) return 'LADY';
-            if (b.includes('ROYAL') || b.includes('FOAM')) return 'ROYAL';
-            if (b.includes('SERENITY')) return 'SERENITY';
-            if (b.includes('ELITE')) return 'ELITE';
-            if (b.includes('CLASSIC')) return 'CLASSIC';
-            if (b.includes('GRAND')) return 'GRAND';
-            return b.split(/\s+/)[0] || '';
+        function normalizeAddrCode(addr) {
+            return String(addr || '').trim().replace(/[^A-Za-z0-9_-]/g, '').toUpperCase();
         }
 
-        function matchesCurrentSelection(curVal, cab, brd) {
+        function matchesCurrentSelection(curVal, cab, addr) {
             const valUpper = String(curVal || '').trim().toUpperCase();
             if (!valUpper || valUpper.indexOf('/CL-') === -1) return false;
             const cabCode = String(cab || '').trim().toUpperCase().replace(/\s+/g, '');
-            const brdCode = getCanonicalBrandCode(brd);
-            if (!cabCode || !brdCode) return false;
-            return valUpper.includes(`/${cabCode}/`) && valUpper.includes(`/${brdCode}/`);
+            const addrCode = normalizeAddrCode(addr);
+            if (!cabCode || !addrCode) return false;
+            return valUpper.includes(`/${cabCode}/`) && valUpper.includes(`/${addrCode}/`);
         }
 
         let clAbortController = null;
@@ -151,24 +141,24 @@
                 noEl.title = '';
                 lastPreviewKey = '';
             }
-            noEl.placeholder = 'Dibuat otomatis setelah memilih Brand';
+            noEl.placeholder = 'Dibuat otomatis setelah Lookup Customer JDE';
         }
 
         async function refreshClNumberPreview(force = false) {
             const noEl = getFieldInput('no_pengajuan');
             const cabEl = getFieldInput('cabang');
-            const brdEl = getFieldInput('brand');
-            if (!noEl || !cabEl || !brdEl) return;
+            const addrEl = getFieldInput('address_number_jde');
+            if (!noEl || !cabEl || !addrEl) return;
             const cab = getControlValue(cabEl);
-            const brd = getControlValue(brdEl);
-            if (!cab || !brd) {
+            const addr = normalizeAddrCode(getControlValue(addrEl));
+            if (!cab || !addr) {
                 resetClNumberPreview(noEl);
                 return;
             }
 
-            const key = `${cab}||${brd}`;
+            const key = `${cab}||${addr}`;
             const curVal = (noEl.value || '').trim();
-            if (!force && matchesCurrentSelection(curVal, cab, brd) && lastPreviewKey === key) {
+            if (!force && matchesCurrentSelection(curVal, cab, addr) && lastPreviewKey === key) {
                 return;
             }
 
@@ -178,7 +168,7 @@
             const seq = ++clLatestSeq;
             const clTimeoutTimer = setTimeout(() => myClController.abort(), 10000);
 
-            const params = new URLSearchParams({ cabang: cab, brand: brd });
+            const params = new URLSearchParams({ cabang: cab, address_number: addr });
             const draftIdInput = formEl.querySelector('input[name="draft_id"]');
             const serverDraftMeta = document.getElementById('activeServerDraftMeta');
             const activeDraftId = (draftIdInput && draftIdInput.value)
@@ -213,28 +203,28 @@
         function refreshClNumberPreviewIfNeeded() {
             const noEl = getFieldInput('no_pengajuan');
             const cabEl = getFieldInput('cabang');
-            const brdEl = getFieldInput('brand');
+            const addrEl = getFieldInput('address_number_jde');
             const cab = getControlValue(cabEl);
-            const brd = getControlValue(brdEl);
-            if (!cab || !brd) {
+            const addr = normalizeAddrCode(getControlValue(addrEl));
+            if (!cab || !addr) {
                 resetClNumberPreview(noEl);
                 return;
             }
             const curVal = ((noEl && noEl.value) || '').trim();
-            const key = `${cab}||${brd}`;
-            if (!curVal || !matchesCurrentSelection(curVal, cab, brd) || (lastPreviewKey && lastPreviewKey !== key)) {
+            const key = `${cab}||${addr}`;
+            if (!curVal || !matchesCurrentSelection(curVal, cab, addr) || (lastPreviewKey && lastPreviewKey !== key)) {
                 refreshClNumberPreview(true);
             }
         }
 
-        // Delegated listeners on formEl so brand/cabang changes always trigger live preview
+        // Delegated listeners on formEl so cabang / address_number_jde changes trigger live preview
         formEl.addEventListener('change', function (e) {
-            if (e.target && e.target.matches('[name="brand"], [name="cabang"]')) {
+            if (e.target && e.target.matches('[name="cabang"], [name="address_number_jde"]')) {
                 refreshClNumberPreview(true);
             }
         });
         formEl.addEventListener('input', function (e) {
-            if (e.target && e.target.matches('[name="brand"], [name="cabang"]')) {
+            if (e.target && e.target.matches('[name="cabang"], [name="address_number_jde"]')) {
                 refreshClNumberPreview(true);
             }
         });
@@ -260,8 +250,8 @@
             refreshClNumberPreviewIfNeeded();
             const curNo = ((noPengajuanInput && noPengajuanInput.value) || '').trim();
             const curCab = getControlValue(getFieldInput('cabang'));
-            const curBrd = getControlValue(getFieldInput('brand'));
-            if (matchesCurrentSelection(curNo, curCab, curBrd) || pollTicks >= 12) {
+            const curAddr = getControlValue(getFieldInput('address_number_jde'));
+            if (matchesCurrentSelection(curNo, curCab, curAddr) || pollTicks >= 12) {
                 clearInterval(clPollTimer);
             }
         }, 250);
@@ -270,8 +260,17 @@
         // 02 — Informasi Toko
         const p2 = createPanel('02', 'Informasi Toko', 'Data customer dari JDE dapat diisi otomatis');
         appendRow(p2.body, [
-            { name: 'kode_customer_jde', colClass: 'col-12' },
+            { name: 'kode_customer_jde', colClass: 'col-12 col-md-6' },
+            { name: 'address_number_jde', colClass: 'col-12 col-md-6' },
         ]);
+        const addrInputEl = getFieldInput('address_number_jde');
+        if (addrInputEl) {
+            addrInputEl.readOnly = true;
+            addrInputEl.classList.add('bg-light', 'fw-semibold', 'font-monospace');
+            if (!addrInputEl.placeholder) {
+                addrInputEl.placeholder = 'Otomatis dari Lookup Customer JDE';
+            }
+        }
         appendRow(p2.body, [
             { name: 'nama_customer', colClass: 'col-12 col-md-6' },
             { name: 'nama_toko', colClass: 'col-12 col-md-6' },
@@ -380,6 +379,8 @@
 
                     if (resp.ok && data.success && data.customer) {
                         const c = data.customer;
+                        const addrVal = String(c.address_number || c.customer_code || c.kode_customer || code).trim();
+                        setFieldVal('address_number_jde', addrVal);
                         setFieldVal('nama_customer', c.nama_customer || c.nama_toko);
                         setFieldVal('nama_toko', c.nama_toko);
                         setFieldVal('nama_toko_parent', c.nama_toko_parent);
@@ -390,7 +391,10 @@
                         }
                         statusEl.className = 'jde-lookup-alert alert alert-success small mt-2 mb-0 py-1.5 px-2.5';
                         statusEl.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> Data JDE ditemukan: <strong>${c.nama_toko || code}</strong>${c.kota ? ' (' + c.kota + ')' : ''}`;
+                        refreshClNumberPreview(true);
                     } else {
+                        if (addrInputEl) addrInputEl.value = '';
+                        resetClNumberPreview(noPengajuanInput);
                         statusEl.className = 'jde-lookup-alert alert alert-warning small mt-2 mb-0 py-1.5 px-2.5';
                         statusEl.innerHTML = `<i class="bi bi-info-circle me-1"></i> ${data.message || 'Customer tidak ditemukan di JDE, silakan isi manual.'}`;
                     }
@@ -398,6 +402,8 @@
                     clearTimeout(jdeTimeoutTimer);
                     if (err && err.name === 'AbortError' && !timedOut) return;
                     if (activeJdeAbort !== myJdeController || seq !== latestJdeSeq) return;
+                    if (addrInputEl) addrInputEl.value = '';
+                    resetClNumberPreview(noPengajuanInput);
                     statusEl.className = 'jde-lookup-alert alert alert-danger small mt-2 mb-0 py-1.5 px-2.5';
                     statusEl.innerHTML = timedOut
                         ? '<i class="bi bi-clock-history me-1"></i> Permintaan ke layanan JDE timeout (&gt; 15 detik). Silakan coba lagi atau isi manual.'
@@ -410,6 +416,18 @@
                     }
                 }
             }
+
+            if (addrInputEl && addrInputEl.value && (jdeInput.value || '').trim()) {
+                lastLookedUpCode = (jdeInput.value || '').trim();
+            }
+
+            jdeInput.addEventListener('input', function () {
+                const curCode = (jdeInput.value || '').trim();
+                if (curCode !== lastLookedUpCode) {
+                    if (addrInputEl) addrInputEl.value = '';
+                    resetClNumberPreview(noPengajuanInput);
+                }
+            });
 
             lookupBtn.addEventListener('click', function () {
                 performJdeLookup(true);
@@ -426,13 +444,66 @@
         // 03 — Informasi Sales Order
         const p3 = createPanel('03', 'Informasi Sales Order', '');
         appendRow(p3.body, [
-            { name: 'nomor_so', colClass: 'col-12 col-md-6' },
+            { name: 'jenis_produk', colClass: 'col-12 col-md-6' },
             { name: 'jenis_so', colClass: 'col-12 col-md-6' },
         ]);
         appendRow(p3.body, [
+            { name: 'nomor_so', colClass: 'col-12 col-md-6' },
             { name: 'total_so', colClass: 'col-12 col-md-6' },
-            { name: 'jenis_hold', colClass: 'col-12 col-md-6' },
         ]);
+        appendRow(p3.body, [
+            { name: 'jenis_hold', colClass: 'col-12' },
+        ]);
+
+        const JENIS_SO_BY_PRODUCT = {
+            'Mattress': ['ZO', 'SG'],
+            'Foam/Non Woven': ['ZO', 'S5', 'S6', 'SG'],
+        };
+        const jenisProdukSelect = getFieldInput('jenis_produk');
+        const jenisSoSelect = getFieldInput('jenis_so');
+        const allJenisSoOptions = jenisSoSelect
+            ? Array.from(jenisSoSelect.options).map((o) => ({ value: o.value, text: o.text }))
+            : [];
+
+        function syncJenisSoByProduct() {
+            if (!jenisProdukSelect || !jenisSoSelect) return;
+            const prod = (jenisProdukSelect.value || '').trim();
+            const allowed = JENIS_SO_BY_PRODUCT[prod] || null;
+            const prevVal = (jenisSoSelect.value || '').trim().toUpperCase();
+
+            jenisSoSelect.innerHTML = '';
+            const emptyOpt = allJenisSoOptions.find((o) => !o.value) || { value: '', text: '---------' };
+            const placeholderOpt = document.createElement('option');
+            placeholderOpt.value = emptyOpt.value;
+            placeholderOpt.textContent = emptyOpt.text;
+            jenisSoSelect.appendChild(placeholderOpt);
+
+            if (!allowed) {
+                jenisSoSelect.disabled = true;
+                jenisSoSelect.value = '';
+                return;
+            }
+
+            jenisSoSelect.disabled = false;
+            allowed.forEach((code) => {
+                const match = allJenisSoOptions.find((o) => String(o.value || '').trim().toUpperCase() === code);
+                const opt = document.createElement('option');
+                opt.value = match ? match.value : code;
+                opt.textContent = match ? match.text : code;
+                jenisSoSelect.appendChild(opt);
+            });
+
+            if (allowed.includes(prevVal)) {
+                jenisSoSelect.value = prevVal;
+            } else {
+                jenisSoSelect.value = '';
+            }
+        }
+
+        if (jenisProdukSelect && jenisSoSelect) {
+            syncJenisSoByProduct();
+            jenisProdukSelect.addEventListener('change', syncJenisSoByProduct);
+        }
 
         function createInlineFeedback(anchorEl, clsName) {
             if (!anchorEl || !anchorEl.parentNode) return null;

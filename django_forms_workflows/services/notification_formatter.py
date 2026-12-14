@@ -186,14 +186,15 @@ def extract_document_info(submission, task=None) -> dict[str, str]:
         )
         kode_jde = form_data.get("kode_customer_jde") or "-"
         jenis_hold = form_data.get("jenis_hold") or "C1"
-        brand = form_data.get("brand") or "-"
+        jenis_produk = form_data.get("jenis_produk") or form_data.get("acc_jenis_produk") or ""
         nomor_so = form_data.get("nomor_so") or "-"
         raw_total_so = str(form_data.get("total_so") or "0")
         digits_so = re.sub(r"[^\d]", "", raw_total_so)
         total_so_fmt = f"Rp {int(digits_so):,}".replace(",", ".") if digits_so else "Rp 0"
+        produk_part = f"Jenis Produk {jenis_produk}, " if jenis_produk else ""
         tujuan_pengajuan = (
             f"Release Credit Limit ({jenis_hold}) untuk {nama_toko} (Kode JDE: {kode_jde}) "
-            f"— Brand {brand}, No. SO {nomor_so}, Total SO {total_so_fmt}"
+            f"— {produk_part}No. SO {nomor_so}, Total SO {total_so_fmt}"
         )
         ket = str(form_data.get("keterangan") or "").strip()
         if ket and ket not in ("-", "—"):

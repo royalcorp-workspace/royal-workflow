@@ -361,15 +361,25 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
     now = timezone.now()
     if is_submit:
         curr_no = str(form_data.get("no_pengajuan") or "").strip()
-        if not curr_no or "otomatis" in curr_no.lower() or "/CL-" not in curr_no.upper():
+        cabang = form_data.get("cabang") or "PUSAT"
+        cab_clean = str(cabang).strip().upper().replace(" ", "") or "PUSAT"
+        addr_raw = str(form_data.get("address_number_jde") or "").strip()
+        addr_clean = _re.sub(r"[^A-Za-z0-9_-]", "", addr_raw).upper()
+
+        needs_regen = (
+            not curr_no
+            or "otomatis" in curr_no.lower()
+            or "/CL-" not in curr_no.upper()
+            or (addr_clean and f"/{addr_clean}/" not in curr_no.upper())
+            or f"/{cab_clean}/" not in curr_no.upper()
+        )
+        if addr_clean and needs_regen:
             from .company_profiles import (
                 format_official_cl_number,
                 get_next_spk_sequence,
                 resolve_company_profile,
             )
 
-            cabang = form_data.get("cabang") or "PUSAT"
-            brand = form_data.get("brand") or "LADY"
             req_user = getattr(request, "user", None)
             from django.db import transaction as _rcl_tx
             with _rcl_tx.atomic():
@@ -379,7 +389,7 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
                 c_prof = resolve_company_profile(form_data=form_data, user=req_user)
                 seq = get_next_spk_sequence(
                     cabang=cabang,
-                    brand=brand,
+                    brand=None,
                     year=now.year,
                     form_slug="release-credit-limit",
                     exclude_submission_id=submission_pk,
@@ -387,8 +397,8 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
                 )
                 no_gen = format_official_cl_number(
                     nomor=seq,
-                    brand=brand,
                     cabang=cabang,
+                    address_number=addr_clean,
                     date_val=now,
                     company_profile=c_prof,
                 )
@@ -3020,7 +3030,8 @@ def release_credit_limit_evaluate_matrix(request):
             "jenis_hold": request.GET.get("jenis_hold", "C1"),
             "brand": request.GET.get("brand", ""),
             "jenis_so": request.GET.get("jenis_so", ""),
-            "acc_jenis_produk": request.GET.get("acc_jenis_produk") or request.GET.get("jenis_produk", ""),
+            "jenis_produk": request.GET.get("jenis_produk", ""),
+            "acc_jenis_produk": request.GET.get("acc_jenis_produk", ""),
             "total_so": request.GET.get("total_so", 0),
             "acc_rata_rata_omzet": request.GET.get("rata_rata_omzet", 0),
         }
@@ -5923,14 +5934,6 @@ def form_next_spk_number(request, slug):
     user_company = ep.company if ep and ep.company else None
 
     cabang = request.GET.get("cabang") or user_branch
-    brand = request.GET.get("brand")
-    if not brand or str(brand).strip() in ("", "-- Select --", "—"):
-        return JsonResponse({
-            "success": False,
-            "error": "Brand Produk wajib dipilih terlebih dahulu.",
-            "nomor_spk": "",
-            "sequence": None,
-        })
     perusahaan = request.GET.get("perusahaan") or user_company
     year_str = request.GET.get("year")
     try:
@@ -5938,15 +5941,6 @@ def form_next_spk_number(request, slug):
     except (ValueError, TypeError):
         year = timezone.now().year
 
-    comp_prof = resolve_company_profile(
-        form_data={"cabang": cabang, "brand": brand, "perusahaan": perusahaan},
-        user=request.user,
-    )
-    if not perusahaan or str(perusahaan).strip() in ("", "-- Select --", "—"):
-        perusahaan = user_company or comp_prof.get("display_name", "PT Anugrah Cemerlang Abadi")
-
-    # Idempotency guard: nomor dikunci permanen jika submission bukan draft,
-    # atau jika masih draft namun cabang, brand, dan kode PT masih sama persis.
     draft_id_param = (
         request.GET.get("draft_id")
         or request.GET.get("draft")
@@ -5959,7 +5953,119 @@ def form_next_spk_number(request, slug):
         except (ValueError, TypeError):
             exclude_id = None
 
-    doc_prefix = "CL" if form_def.slug == "release-credit-limit" else "SK"
+    if form_def.slug == "release-credit-limit":
+        import re as _re_cl
+        from .company_profiles import format_official_cl_number
+
+        address_number = (
+            request.GET.get("address_number")
+            or request.GET.get("address_number_jde")
+            or ""
+        ).strip()
+        addr_clean = _re_cl.sub(r"[^A-Za-z0-9_-]", "", address_number).upper()
+        if not addr_clean:
+            return JsonResponse({
+                "success": False,
+                "error": "Lookup Customer JDE wajib dilakukan terlebih dahulu.",
+                "nomor_spk": "",
+                "sequence": None,
+            })
+
+        comp_prof = resolve_company_profile(
+            form_data={"cabang": cabang, "perusahaan": perusahaan},
+            user=request.user,
+        )
+        if not perusahaan or str(perusahaan).strip() in ("", "-- Select --", "—"):
+            perusahaan = user_company or comp_prof.get("display_name", "PT Anugrah Cemerlang Abadi")
+
+        if exclude_id:
+            existing_draft = FormSubmission.objects.filter(id=exclude_id, form_definition=form_def).first()
+            if existing_draft and existing_draft.form_data:
+                existing_cl = str(
+                    existing_draft.form_data.get("no_pengajuan")
+                    or existing_draft.form_data.get("nomor_pengajuan")
+                    or ""
+                ).strip()
+                if existing_cl and not any(x in existing_cl.upper() for x in ["OTOMATIS", "AUTO-", "____", "{"]):
+                    if existing_draft.status != "draft":
+                        return JsonResponse({
+                            "success": True,
+                            "sequence": None,
+                            "sequence_str": "",
+                            "nomor_spk": existing_cl,
+                            "cabang": cabang,
+                            "address_number": addr_clean,
+                            "perusahaan": perusahaan,
+                            "year": year,
+                            "is_locked_draft": True,
+                        })
+                    req_cab = str(cabang or "PUSAT").strip().upper().replace(" ", "")
+                    saved_cab = str(existing_draft.form_data.get("cabang") or "").strip().upper().replace(" ", "")
+                    saved_addr = _re_cl.sub(
+                        r"[^A-Za-z0-9_-]",
+                        "",
+                        str(existing_draft.form_data.get("address_number_jde") or "").strip(),
+                    ).upper()
+                    cab_ok = f"/{req_cab}/" in existing_cl.upper() and (not saved_cab or saved_cab == req_cab)
+                    addr_ok = f"/{addr_clean}/" in existing_cl.upper() and (not saved_addr or saved_addr == addr_clean)
+                    if cab_ok and addr_ok:
+                        return JsonResponse({
+                            "success": True,
+                            "sequence": None,
+                            "sequence_str": "",
+                            "nomor_spk": existing_cl,
+                            "cabang": cabang,
+                            "address_number": addr_clean,
+                            "perusahaan": perusahaan,
+                            "year": year,
+                            "is_locked_draft": True,
+                        })
+
+        next_seq = get_next_spk_sequence(
+            cabang=cabang,
+            brand=None,
+            perusahaan=perusahaan,
+            year=year,
+            form_slug=form_def.slug,
+            exclude_submission_id=exclude_id,
+            company_profile=comp_prof,
+        )
+        nomor_cl = format_official_cl_number(
+            nomor=next_seq,
+            cabang=cabang,
+            address_number=addr_clean,
+            date_val=timezone.now().date(),
+            company_profile=comp_prof,
+            perusahaan=perusahaan,
+        )
+        return JsonResponse({
+            "success": True,
+            "sequence": next_seq,
+            "sequence_str": f"{next_seq:03d}",
+            "nomor_spk": nomor_cl,
+            "cabang": cabang,
+            "address_number": addr_clean,
+            "perusahaan": perusahaan,
+            "year": year,
+        })
+
+    brand = request.GET.get("brand")
+    if not brand or str(brand).strip() in ("", "-- Select --", "—"):
+        return JsonResponse({
+            "success": False,
+            "error": "Brand Produk wajib dipilih terlebih dahulu.",
+            "nomor_spk": "",
+            "sequence": None,
+        })
+
+    comp_prof = resolve_company_profile(
+        form_data={"cabang": cabang, "brand": brand, "perusahaan": perusahaan},
+        user=request.user,
+    )
+    if not perusahaan or str(perusahaan).strip() in ("", "-- Select --", "—"):
+        perusahaan = user_company or comp_prof.get("display_name", "PT Anugrah Cemerlang Abadi")
+
+    doc_prefix = "SK"
 
     if exclude_id:
         existing_draft = FormSubmission.objects.filter(id=exclude_id, form_definition=form_def).first()

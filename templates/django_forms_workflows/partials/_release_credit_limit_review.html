@@ -35,8 +35,8 @@
               <div class="fw-semibold text-dark">{{ form_data.cabang|default:"—" }}</div>
             </div>
             <div class="col-12 col-md-4">
-              <div class="text-muted" style="font-size: 11.5px;">Brand</div>
-              <div class="fw-semibold text-dark">{{ form_data.brand|default:"—" }}</div>
+              <div class="text-muted" style="font-size: 11.5px;">Jenis Produk</div>
+              <div class="fw-semibold text-dark">{% if form_data.jenis_produk %}{{ form_data.jenis_produk }}{% elif form_data.acc_jenis_produk %}{{ form_data.acc_jenis_produk }}{% else %}—{% endif %}</div>
             </div>
             <div class="col-12 col-md-4">
               <div class="text-muted" style="font-size: 11.5px;">Nomor SO</div>
@@ -68,8 +68,8 @@
           </div>
           <div class="row g-3 small">
             <div class="col-12 col-md-4">
-              <div class="text-muted" style="font-size: 11.5px;">Kode Customer (JDE)</div>
-              <div class="fw-semibold font-monospace text-dark">{{ form_data.kode_customer_jde|default:"—" }}</div>
+              <div class="text-muted" style="font-size: 11.5px;">Address Number (JDE)</div>
+              <div class="fw-semibold font-monospace text-dark">{% if form_data.address_number_jde %}{{ form_data.address_number_jde }}{% elif form_data.kode_customer_jde %}{{ form_data.kode_customer_jde }}{% else %}—{% endif %}</div>
             </div>
             <div class="col-12 col-md-4">
               <div class="text-muted" style="font-size: 11.5px;">Nama Customer</div>
@@ -790,9 +790,8 @@
     if (!nextStageLabelEl) return;
     const params = new URLSearchParams({
       jenis_hold: '{{ form_data.jenis_hold|default:"C1"|escapejs }}',
-      brand: '{{ form_data.brand|default:""|escapejs }}',
       jenis_so: '{{ form_data.jenis_so|default:""|escapejs }}',
-      jenis_produk: jenisProdukSelect ? (jenisProdukSelect.value || '') : '',
+      jenis_produk: jenisProdukSelect ? (jenisProdukSelect.value || '') : '{{ form_data.jenis_produk|default:""|escapejs }}',
       total_so: '{{ form_data.total_so|default:"0"|escapejs }}',
       rata_rata_omzet: omzetInput ? String(omzetInput.value || '').replace(/[^\d]/g, '') : '0',
     });

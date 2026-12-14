@@ -1537,6 +1537,44 @@ class DynamicForm(forms.Form):
                     else:
                         cleaned_data["total_so"] = digits_total_so
 
+            raw_address_number = str(
+                self.data.get("address_number_jde")
+                if "address_number_jde" in self.data
+                else (cleaned_data.get("address_number_jde") or "")
+            ).strip()
+            if not raw_address_number:
+                self._errors.pop("address_number_jde", None)
+                self.add_error(
+                    "address_number_jde",
+                    ValidationError(
+                        "Address Number JDE wajib terisi melalui pencarian Customer JDE.",
+                        code="required_jde_lookup",
+                    ),
+                )
+            else:
+                cleaned_data["address_number_jde"] = raw_address_number
+
+            raw_jenis_produk = str(
+                self.data.get("jenis_produk")
+                if "jenis_produk" in self.data
+                else (cleaned_data.get("jenis_produk") or "")
+            ).strip()
+            allowed_so_by_product = {
+                "Mattress": {"ZO", "SG"},
+                "Foam/Non Woven": {"ZO", "S5", "S6", "SG"},
+            }
+            if raw_jenis_produk not in allowed_so_by_product:
+                self._errors.pop("jenis_produk", None)
+                self.add_error(
+                    "jenis_produk",
+                    ValidationError(
+                        "Pilihan Jenis Produk hanya diperbolehkan: Mattress atau Foam/Non Woven.",
+                        code="invalid_choice",
+                    ),
+                )
+            else:
+                cleaned_data["jenis_produk"] = raw_jenis_produk
+
             raw_jenis_so = str(
                 self.data.get("jenis_so")
                 if "jenis_so" in self.data
@@ -1549,6 +1587,20 @@ class DynamicForm(forms.Form):
                     ValidationError(
                         "Pilihan Jenis SO hanya diperbolehkan: ZO, S6, S5, atau SG.",
                         code="invalid_choice",
+                    ),
+                )
+            elif (
+                raw_jenis_produk in allowed_so_by_product
+                and raw_jenis_so
+                and raw_jenis_so not in allowed_so_by_product[raw_jenis_produk]
+            ):
+                allowed_list = ", ".join(sorted(allowed_so_by_product[raw_jenis_produk]))
+                self._errors.pop("jenis_so", None)
+                self.add_error(
+                    "jenis_so",
+                    ValidationError(
+                        f"Untuk Jenis Produk {raw_jenis_produk}, Jenis SO hanya diperbolehkan: {allowed_list}.",
+                        code="invalid_product_so_combination",
                     ),
                 )
 

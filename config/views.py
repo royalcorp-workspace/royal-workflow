@@ -621,9 +621,17 @@ def jde_customer_lookup(request):
             ).strip()
             nama_toko_parent = "" if raw_nama_parent in ("", "-", "—") else raw_nama_parent
 
+            raw_address_number = str(
+                jde_data.get("address_number")
+                or jde_data.get("an8")
+                or jde_data.get("kode_customer")
+                or code
+            ).strip()
+
             customer = {
                 "customer_code": jde_data.get("kode_customer") or code,
                 "kode_customer": jde_data.get("kode_customer") or code,
+                "address_number": raw_address_number,
                 "nama_customer": jde_data.get("nama_customer") or jde_data.get("nama_toko") or "",
                 "nama_toko": jde_data.get("nama_toko") or "",
                 "nama_toko_parent": nama_toko_parent,
