@@ -2324,51 +2324,9 @@ def form_submission_hub(request, slug):
         queryset=ContractSigningToken.objects.order_by("-id"),
     )
 
-    # ═══ SORTING LOGIC ═══
-    # Parse sort parameter: "field:direction" (e.g., "created_at:desc", "spk_no:asc")
-    sort_param = request.GET.get("sort", "").strip().lower()
-    current_sort = "created_at:desc"  # default
-    order_field = "-created_at"  # Django ORM: minus prefix for DESC
-    
-    if sort_param:
-        # Validate sort parameter format and whitelist for Release Credit Limit
-        sortable_fields_by_form = {
-            "release-credit-limit": {
-                "created_at:desc": "-created_at",
-                "created_at:asc": "created_at",
-                "spk_no:asc": "id",  # Will use custom sorting in post-processing if form_data.no_pengajuan exists
-                "spk_no:desc": "-id",
-                "customer:asc": "id",  # Will use custom sorting for customer names
-                "customer:desc": "-id",
-                "total_so:asc": "id",  # Will use custom sorting for total_so
-                "total_so:desc": "-id",
-            },
-            "pengajuan-biaya": {
-                "created_at:desc": "-created_at",
-                "created_at:asc": "created_at",
-            },
-            "permohonan-kontrak": {
-                "created_at:desc": "-created_at",
-                "created_at:asc": "created_at",
-                "stage_filter:asc": "id",  # Custom stage-based sorting (not standard)
-            },
-        }
-        
-        sortable_map = sortable_fields_by_form.get(form_def.slug, {})
-        if sort_param in sortable_map:
-            current_sort = sort_param
-            order_field = sortable_map[sort_param]
-        # If invalid sort param, ignore and use default
-    
-    # Apply ORM-level sorting (for database fields)
-    if order_field.startswith("-"):
-        submissions_qs = submissions_qs.order_by(order_field)
-    else:
-        submissions_qs = submissions_qs.order_by(order_field)
-    
-    # Fallback: ensure secondary sort by created_at (newest first) for consistency
-    if order_field not in ["-created_at", "created_at"]:
-        submissions_qs = submissions_qs.order_by(order_field, "-created_at")
+    # ═══ DEFAULT SORTING: Newest First (created_at DESC) ═══
+    # Always sort by newest first (-created_at) for consistent ordering
+    submissions_qs = submissions_qs.order_by("-created_at")
 
     submissions_qs = (
         submissions_qs.select_related(
@@ -2408,12 +2366,11 @@ def form_submission_hub(request, slug):
         del query_params["page"]
     query_params_no_page = query_params.urlencode()
     
-    # Detect if any filters/search/sort are active (non-default)
+    # Detect if any filters/search are active (non-default)
     has_active_filters = bool(
         search_query or 
         (status_filter and status_filter != "all") or 
         stage_filter or
-        (sort_param and sort_param != "created_at:desc") or
         (per_page != DEFAULT_PER_PAGE)
     )
 
@@ -2655,28 +2612,6 @@ def form_submission_hub(request, slug):
             "action_is_review": action_is_review,
         })
 
-    # Build sortable fields config for form-specific rendering in template
-    sortable_fields_config = {
-        "release-credit-limit": [
-            ("created_at:desc", "Tanggal Diajukan (Terbaru)", current_sort == "created_at:desc"),
-            ("created_at:asc", "Tanggal Diajukan (Terlama)", current_sort == "created_at:asc"),
-            ("spk_no:asc", "Nomor Pengajuan (A→Z)", current_sort == "spk_no:asc"),
-            ("spk_no:desc", "Nomor Pengajuan (Z→A)", current_sort == "spk_no:desc"),
-            ("customer:asc", "Toko / Customer (A→Z)", current_sort == "customer:asc"),
-            ("total_so:desc", "Nominal Total SO (Tertinggi)", current_sort == "total_so:desc"),
-            ("total_so:asc", "Nominal Total SO (Terendah)", current_sort == "total_so:asc"),
-        ],
-        "pengajuan-biaya": [
-            ("created_at:desc", "Tanggal Diajukan (Terbaru)", current_sort == "created_at:desc"),
-            ("created_at:asc", "Tanggal Diajukan (Terlama)", current_sort == "created_at:asc"),
-        ],
-        "permohonan-kontrak": [
-            ("created_at:desc", "Tanggal Diajukan (Terbaru)", current_sort == "created_at:desc"),
-            ("created_at:asc", "Tanggal Diajukan (Terlama)", current_sort == "created_at:asc"),
-        ],
-    }
-    sortable_fields = sortable_fields_config.get(form_def.slug, [])
-    
     # Build pagination info text (Bahasa Indonesia)
     if paginator.count > 0:
         pagination_info = f"Menampilkan {page_obj.start_index()}–{page_obj.end_index()} dari {paginator.count} data"
@@ -2699,9 +2634,6 @@ def form_submission_hub(request, slug):
             "search_query": search_query,
             "status_filter": status_filter,
             "stage_filter": stage_filter,
-            "sort_param": sort_param,
-            "current_sort": current_sort,
-            "sortable_fields": sortable_fields,
             "has_active_filters": has_active_filters,
             "pagination_info": pagination_info,
             "submit_url": reverse("forms_workflows:form_submit", kwargs={"slug": form_def.slug}),

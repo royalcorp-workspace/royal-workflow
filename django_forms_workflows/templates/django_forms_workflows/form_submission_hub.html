@@ -641,15 +641,6 @@
         </select>
         {% endif %}
 
-        {# ═══ SORT DROPDOWN (Release Credit Limit & Others) ═══ #}
-        {% if sortable_fields %}
-        <select name="sort" id="hubSortSelect" class="form-select filter-status-select" aria-label="Urutkan">
-          {% for sort_value, sort_label, is_current in sortable_fields %}
-          <option value="{{ sort_value }}" {% if is_current %}selected{% endif %}>{{ sort_label }}</option>
-          {% endfor %}
-        </select>
-        {% endif %}
-
         {# ═══ RESET FILTER BUTTON (Conditional) ═══ #}
         {% if has_active_filters %}
         <a href="?" class="btn-filter-reset" title="Hapus semua filter dan urutkan" aria-label="Reset filter">
@@ -806,10 +797,10 @@
                   <div class="empty-icon-minimal">
                     <i class="bi bi-file-earmark-text"></i>
                   </div>
-                  {% if search_query or status_filter != 'all' and status_filter or stage_filter or sort_param %}
+                  {% if search_query or status_filter != 'all' and status_filter or stage_filter %}
                   <h6 class="empty-title">Data tidak ditemukan</h6>
                   <p class="text-muted text-sm mt-1 mb-0">
-                    Tidak ditemukan riwayat pengajuan yang sesuai dengan kriteria filter, pencarian, atau urutan Anda.
+                    Tidak ditemukan riwayat pengajuan yang sesuai dengan kriteria filter atau pencarian Anda.
                   </p>
                   {% else %}
                   <h6 class="empty-title">Belum ada data pengajuan</h6>
@@ -823,7 +814,7 @@
                     {% endif %}
                   </p>
                   {% endif %}
-                  {% if search_query or status_filter != 'all' and status_filter or stage_filter or sort_param %}
+                  {% if search_query or status_filter != 'all' and status_filter or stage_filter %}
                   <div class="mt-3">
                     <a href="?" class="btn btn-sm btn-filter-reset d-inline-flex">
                       <i class="bi bi-arrow-counterclockwise"></i>
