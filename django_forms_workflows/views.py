@@ -537,13 +537,13 @@ def _get_pengajuan_biaya_master_config(cabang=None, exclude_submission_id=None):
     from .models import SharedOptionList
 
     default_kategori_map = {
-        "ATK": {"pic": "Rina Kartika"},
-        "Perlengkapan Kantor & RT": {"pic": "Rina Kartika"},
-        "IT & Komunikasi": {"pic": "Andi Wijaya"},
-        "Pemeliharaan & Gedung (Maintenance)": {"pic": "Budi Santoso"},
-        "Operasional Kendaraan & Transportasi": {"pic": "Hendra Gunawan"},
-        "Sales, Marketing & Promosi": {"pic": "Sari Wulandari"},
-        "Bahan Baku": {"pic": "Budi Santoso"},
+        "ATK": {"pic": "Rina Kartika", "tipe": "Barang"},
+        "Perlengkapan Kantor & RT": {"pic": "Rina Kartika", "tipe": "Barang"},
+        "IT & Komunikasi": {"pic": "Andi Wijaya", "tipe": "Barang"},
+        "Bahan Baku": {"pic": "Budi Santoso", "tipe": "Barang"},
+        "Pemeliharaan & Gedung (Maintenance)": {"pic": "Budi Santoso", "tipe": "Non-Barang"},
+        "Operasional Kendaraan & Transportasi": {"pic": "Hendra Gunawan", "tipe": "Non-Barang"},
+        "Sales, Marketing & Promosi": {"pic": "Sari Wulandari", "tipe": "Non-Barang"},
     }
     kategori_map = {}
     sol_kat = SharedOptionList.objects.filter(slug="kategori-barang-pic", is_active=True).first()
@@ -552,13 +552,20 @@ def _get_pengajuan_biaya_master_config(cabang=None, exclude_submission_id=None):
             if isinstance(item, dict):
                 val = str(item.get("value") or item.get("label") or "").strip()
                 pic_val = str(item.get("pic") or "").strip()
+                tipe_val = str(item.get("tipe") or "").strip()
                 if val:
+                    def_entry = default_kategori_map.get(val, {})
                     kategori_map[val] = {
-                        "pic": pic_val or default_kategori_map.get(val, {}).get("pic", "Rina Kartika"),
+                        "pic": pic_val or def_entry.get("pic", "Rina Kartika"),
+                        "tipe": tipe_val if tipe_val in ("Barang", "Non-Barang") else def_entry.get("tipe", "Barang"),
                     }
             elif isinstance(item, str) and item.strip():
                 val = item.strip()
-                kategori_map[val] = {"pic": default_kategori_map.get(val, {}).get("pic", "Rina Kartika")}
+                def_entry = default_kategori_map.get(val, {})
+                kategori_map[val] = {
+                    "pic": def_entry.get("pic", "Rina Kartika"),
+                    "tipe": def_entry.get("tipe", "Barang"),
+                }
     if not kategori_map:
         kategori_map = default_kategori_map
 
@@ -864,9 +871,24 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
     calc_total = 0
     rincian_lines = []
     norm_items = []
+    unique_kats = []
+    unique_pics = []
+    unique_tipes = []
     for idx, it in enumerate(items_list, 1):
         if isinstance(it, dict):
             desc = it.get("deskripsi") or it.get("nama") or it.get("Nama Item") or f"Item {idx}"
+            it_kat = str(it.get("kategori") or it.get("kategori_barang") or kategori).strip()
+            kat_info = kat_map.get(it_kat) or {}
+            it_tipe = str(it.get("tipe") or kat_info.get("tipe") or "Barang").strip()
+            if it_tipe not in ("Barang", "Non-Barang"):
+                it_tipe = "Barang"
+            it_pic = str(kat_info.get("pic") or it.get("pic") or pic).strip()
+            if it_kat and it_kat not in unique_kats:
+                unique_kats.append(it_kat)
+            if it_pic and it_pic not in unique_pics:
+                unique_pics.append(it_pic)
+            if it_tipe and it_tipe not in unique_tipes:
+                unique_tipes.append(it_tipe)
             try:
                 qty = int(it.get("qty") or it.get("Qty") or 1)
             except (ValueError, TypeError):
@@ -879,6 +901,9 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
             subtotal = qty * harga
             norm_items.append({
                 "no": idx,
+                "tipe": it_tipe,
+                "kategori": it_kat,
+                "pic": it_pic,
                 "deskripsi": desc,
                 "nama": desc,
                 "qty": qty,
@@ -888,7 +913,22 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
                 "subtotal": subtotal,
             })
             calc_total += subtotal
-            rincian_lines.append(f"{idx}. {desc} ({qty} {satuan} @ Rp {harga:,}) = Rp {subtotal:,}".replace(",", "."))
+            rincian_lines.append(
+                f"{idx}. [{it_tipe} - {it_kat} | PIC: {it_pic}] {desc} ({qty} {satuan} @ Rp {harga:,}) = Rp {subtotal:,}".replace(",", ".")
+            )
+
+    if unique_kats:
+        form_data["kategori_barang"] = ", ".join(unique_kats)
+        form_data["kategori_biaya"] = form_data["kategori_barang"]
+    if unique_pics:
+        form_data["pic"] = ", ".join(unique_pics)
+        form_data["nama_pic"] = form_data["pic"]
+    if len(unique_tipes) > 1:
+        form_data["jenis_pengajuan"] = "Barang & Non-Barang"
+    elif len(unique_tipes) == 1:
+        form_data["jenis_pengajuan"] = unique_tipes[0]
+    else:
+        form_data["jenis_pengajuan"] = str(form_data.get("jenis_pengajuan") or "Barang")
 
     if calc_total > 0 or not form_data.get("total_nominal"):
         form_data["total_nominal"] = calc_total
@@ -2307,6 +2347,19 @@ def form_submission_hub(request, slug):
         elif status_filter in ["draft"]:
             submissions_qs = submissions_qs.filter(status="draft")
 
+    date_from = request.GET.get("date_from", "").strip()
+    date_to = request.GET.get("date_to", "").strip()
+    if date_from:
+        try:
+            submissions_qs = submissions_qs.filter(created_at__date__gte=date.fromisoformat(date_from))
+        except ValueError:
+            date_from = ""
+    if date_to:
+        try:
+            submissions_qs = submissions_qs.filter(created_at__date__lte=date.fromisoformat(date_to))
+        except ValueError:
+            date_to = ""
+
     if has_joined_filter:
         submissions_qs = submissions_qs.distinct()
 
@@ -2634,8 +2687,11 @@ def form_submission_hub(request, slug):
             "search_query": search_query,
             "status_filter": status_filter,
             "stage_filter": stage_filter,
-            "has_active_filters": has_active_filters,
-            "pagination_info": pagination_info,
+            "date_from": date_from,
+            "date_to": date_to,
+            "can_export_pengajuan_biaya": (
+                form_def.slug == "pengajuan-biaya" and _user_can_export_pengajuan_biaya(user)
+            ),
             "submit_url": reverse("forms_workflows:form_submit", kwargs={"slug": form_def.slug}),
         },
     )
@@ -4143,6 +4199,7 @@ def approval_inbox(request):
             "any_exportable": any_exportable,
             "any_pdf_exportable": any_pdf_exportable,
             "can_push_notifications": can_push_notifications,
+            "can_export_pengajuan_biaya": _user_can_export_pengajuan_biaya(request.user),
             "default_sort_col": default_sort_col,
             # Role-scope filter (None or "reviewing" or "overseeing");
             # available_role_filters is the set the user has access to so
@@ -5928,6 +5985,222 @@ def submit_realisasi_biaya(request, submission_id):
     return redirect("forms_workflows:submission_detail", submission_id=submission_id)
 
 
+def _user_can_export_pengajuan_biaya(user) -> bool:
+    """Return True if user belongs to a Finance group or is superuser."""
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    return user.groups.filter(name__icontains="finance").exists()
+
+
+@login_required
+def export_pengajuan_biaya_excel(request):
+    """Export Pengajuan Biaya submissions to Excel (.xlsx) for Finance monitoring & reconciliation."""
+    if not _user_can_export_pengajuan_biaya(request.user):
+        return HttpResponseForbidden("Hanya role Finance atau Administrator yang berhak mengekspor data Pengajuan Biaya.")
+
+    import io
+    import openpyxl
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+
+    form_def = get_object_or_404(FormDefinition, slug="pengajuan-biaya")
+    qs = FormSubmission.objects.filter(form_definition=form_def).select_related("submitter").prefetch_related(
+        "approval_tasks__workflow_stage"
+    ).order_by("-created_at")
+
+    search_query = request.GET.get("q", "").strip()
+    if search_query:
+        qs = qs.filter(
+            _build_submission_search_q(search_query, "pengajuan-biaya", active_pic_only=True)
+        ).distinct()
+
+    status_filter = request.GET.get("status", "all").strip().lower()
+    if status_filter in ("menunggu", "pending", "pending_approval"):
+        qs = qs.filter(status__in=["pending_approval", "submitted"])
+    elif status_filter in ("needs_revision", "revisi"):
+        qs = qs.filter(status="needs_revision")
+    elif status_filter in ("disetujui", "approved"):
+        qs = qs.filter(status="approved")
+    elif status_filter in ("ditolak", "rejected"):
+        qs = qs.filter(status="rejected")
+    elif status_filter == "draft":
+        qs = qs.filter(status="draft")
+    elif status_filter == "withdrawn":
+        qs = qs.filter(status="withdrawn")
+    else:
+        qs = qs.exclude(status="draft")
+
+    date_from = request.GET.get("date_from", "").strip()
+    date_to = request.GET.get("date_to", "").strip()
+    if date_from:
+        try:
+            qs = qs.filter(created_at__date__gte=date.fromisoformat(date_from))
+        except ValueError:
+            pass
+    if date_to:
+        try:
+            qs = qs.filter(created_at__date__lte=date.fromisoformat(date_to))
+        except ValueError:
+            pass
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Pengajuan Biaya"
+
+    headers = [
+        "No",
+        "No. Pengajuan",
+        "Tanggal Pengajuan",
+        "Cabang",
+        "Pemohon",
+        "Jenis Pengajuan",
+        "Kategori",
+        "PIC Pusat",
+        "Rincian Item",
+        "Total Pengajuan (Rp)",
+        "Metode Pembayaran",
+        "Nama Bank / Provider VA",
+        "No. Rekening / VA",
+        "Status",
+        "Stage Saat Ini",
+        "Status Transfer Dana",
+        "Tanggal Transfer (Finance)",
+        "Nominal Transfer (Rp)",
+        "No. Referensi Transfer",
+        "No. PWVM (JDE)",
+        "Tanggal Input PWVM",
+    ]
+    ws.append(headers)
+
+    header_fill = PatternFill(start_color="0F172A", end_color="0F172A", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF", size=10)
+    thin_side = Side(border_style="thin", color="CBD5E1")
+    cell_border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
+
+    for col_idx in range(1, len(headers) + 1):
+        c = ws.cell(row=1, column=col_idx)
+        c.fill = header_fill
+        c.font = header_font
+        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        c.border = cell_border
+    ws.row_dimensions[1].height = 24
+    ws.freeze_panes = "A2"
+
+    status_labels = {
+        "pending_approval": "Pending Approval",
+        "submitted": "Submitted",
+        "approved": "Disetujui / Selesai",
+        "rejected": "Ditolak",
+        "needs_revision": "Perlu Revisi",
+        "draft": "Draft",
+        "withdrawn": "Dibatalkan",
+    }
+
+    for idx, sub in enumerate(qs, start=1):
+        fd = sub.form_data or {}
+        pending_t = next((t for t in sub.approval_tasks.all() if t.status == "pending"), None)
+        stage_name = (
+            pending_t.workflow_stage.name
+            if (pending_t and pending_t.workflow_stage)
+            else ("Selesai" if sub.status == "approved" else status_labels.get(sub.status, sub.status))
+        )
+        pemohon = (
+            (sub.submitter.get_full_name() or sub.submitter.username)
+            if sub.submitter
+            else "-"
+        )
+        tgl_str = (
+            fd.get("tanggal_pengajuan")
+            or (timezone.localtime(sub.created_at).strftime("%Y-%m-%d") if sub.created_at else "-")
+        )
+        try:
+            tot_nom = int(float(str(fd.get("total_nominal") or 0).replace(",", "")))
+        except (ValueError, TypeError):
+            tot_nom = 0
+        try:
+            nom_trf = int(float(str(fd.get("nominal_transfer") or 0).replace(",", "")))
+        except (ValueError, TypeError):
+            nom_trf = 0
+
+        raw_st_trf = str(fd.get("status_transfer_dana") or "").strip().lower()
+        is_transferred = (
+            "sudah" in raw_st_trf
+            or "berhasil" in raw_st_trf
+            or sub.status == "approved"
+            or sub.current_stage_order > 4
+            or nom_trf > 0
+            or bool(str(fd.get("tanggal_transfer_dana") or "").strip())
+        )
+        transfer_status_label = "Sudah Ditransfer" if is_transferred else "Belum Ditransfer"
+
+        row_vals = [
+            idx,
+            fd.get("nomor_pengajuan") or f"#{sub.id}",
+            tgl_str,
+            fd.get("cabang") or "-",
+            pemohon,
+            fd.get("jenis_pengajuan") or "Barang",
+            fd.get("kategori_barang") or "-",
+            fd.get("pic") or "-",
+            fd.get("rincian_item") or "-",
+            tot_nom,
+            fd.get("metode_pembayaran") or "-",
+            fd.get("nama_bank") or "-",
+            fd.get("nomor_rekening") or "-",
+            status_labels.get(sub.status, sub.status),
+            stage_name,
+            transfer_status_label,
+            fd.get("tanggal_transfer_dana") or "-",
+            nom_trf,
+            fd.get("nomor_referensi_transfer") or "-",
+            fd.get("nomor_pwvm") or fd.get("nomor_ppvm") or "-",
+            fd.get("realisasi_submitted_at") or "-",
+        ]
+        ws.append(row_vals)
+        r_num = idx + 1
+        for col_idx in range(1, len(headers) + 1):
+            cell = ws.cell(row=r_num, column=col_idx)
+            cell.border = cell_border
+            if col_idx in (10, 18):
+                cell.number_format = "#,##0"
+                cell.alignment = Alignment(horizontal="right", vertical="top")
+            elif col_idx in (1, 3, 17):
+                cell.alignment = Alignment(horizontal="center", vertical="top")
+            else:
+                cell.alignment = Alignment(horizontal="left", vertical="top", wrap_text=(col_idx == 9))
+
+    col_widths = [6, 26, 15, 22, 20, 18, 28, 24, 42, 18, 22, 22, 20, 18, 32, 20, 18, 18, 22, 20, 20]
+    for i, w in enumerate(col_widths, start=1):
+        ws.column_dimensions[openpyxl.utils.get_column_letter(i)].width = w
+
+    AuditLog.objects.create(
+        action="export_biaya",
+        object_type="FormDefinition",
+        object_id=form_def.id,
+        user=request.user,
+        user_ip=get_client_ip(request),
+        changes={
+            "status_filter": status_filter,
+            "date_from": date_from,
+            "date_to": date_to,
+            "search": search_query,
+            "row_count": qs.count(),
+        },
+    )
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    ts = timezone.localtime(timezone.now()).strftime("%Y%m%d_%H%M")
+    resp = HttpResponse(
+        buf.getvalue(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    resp["Content-Disposition"] = f'attachment; filename="Export_Pengajuan_Biaya_{ts}.xlsx"'
+    return resp
+
+
 def _resolve_spk_pdf_filename(submission_or_data, submission_id=None, suffix="") -> str:
     """
     Generate an official, sanitized PDF filename based on the submission's official SPK number.
@@ -6482,6 +6755,9 @@ def submission_pdf(request, submission_id, filename=None):
         for it in items_list:
             if isinstance(it, dict):
                 norm_items.append({
+                    "tipe": it.get("tipe") or "Barang",
+                    "kategori": it.get("kategori") or form_data.get("kategori_barang") or "-",
+                    "pic": it.get("pic") or form_data.get("pic") or "-",
                     "nama": it.get("nama") or it.get("Nama Item") or it.get("deskripsi") or "Item Kebutuhan",
                     "tujuan": it.get("tujuan") or it.get("Tujuan") or "Kebutuhan operasional kantor",
                     "qty": it.get("qty") or it.get("Qty") or 1,

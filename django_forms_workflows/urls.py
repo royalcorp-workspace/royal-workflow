@@ -100,6 +100,11 @@ urlpatterns = [
         name="resubmit_submission",
     ),
     path(
+        "pengajuan-biaya/export-excel/",
+        views.export_pengajuan_biaya_excel,
+        name="export_pengajuan_biaya_excel",
+    ),
+    path(
         "submissions/<int:submission_id>/submit-realisasi-biaya/",
         views.submit_realisasi_biaya,
         name="submit_realisasi_biaya",

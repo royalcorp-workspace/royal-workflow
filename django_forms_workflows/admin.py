@@ -2636,8 +2636,10 @@ class SharedOptionListItemsWidget(forms.Widget):
           var addBtn = root.querySelector(".sol-add-btn");
 
           if (mode === "kategori_pic") {{
-            col1.textContent = "Kategori Barang";
-            col2.textContent = "Nama PIC";
+            col1.textContent = "Kategori Barang / Jasa";
+            col2.textContent = "Nama PIC Pusat";
+            col3.style.display = "";
+            col3.textContent = "Tipe (Barang / Non-Barang)";
             addBtn.textContent = "+ Tambah Kategori & PIC";
           }} else if (mode === "plafon_limit") {{
             col1.textContent = "Cabang / Unit Kerja";
@@ -2692,7 +2694,8 @@ class SharedOptionListItemsWidget(forms.Widget):
               if (!v1) return;
               if (mode === "kategori_pic") {{
                 var pic = i2 ? i2.value.trim() : "";
-                out.push({{ value: v1, label: v1, pic: pic }});
+                var tipe = i3 ? i3.value.trim() : "Barang";
+                out.push({{ value: v1, label: v1, pic: pic, tipe: tipe || "Barang" }});
               }} else if (mode === "plafon_limit") {{
                 var lim = parseNum(i2 ? i2.value : "0");
                 var per = i3 ? i3.value.trim() : "mingguan";
@@ -2733,7 +2736,10 @@ class SharedOptionListItemsWidget(forms.Widget):
                 v3 = item.nomor_va || "";
               }} else {{
                 v1 = item.value || item.label || "";
-                if (mode === "kategori_pic") v2 = item.pic || "";
+                if (mode === "kategori_pic") {{
+                  v2 = item.pic || "";
+                  v3 = item.tipe || "Barang";
+                }}
                 else if (mode === "plafon_limit") {{
                   v2 = fmtDots(item.limit_anggaran !== undefined ? item.limit_anggaran : (item.limit || 0));
                   v3 = item.periode || "mingguan";
@@ -2749,7 +2755,20 @@ class SharedOptionListItemsWidget(forms.Widget):
             var td3Html = "";
             if (mode === "provider_va") {{
               td3Html = '<td style="padding:6px 8px; border-bottom:1px solid #e5e7eb;"><input type="text" class="vTextField sol-in-3" style="width:100%; box-sizing:border-box;" value="' + String(v3).replace(/"/g, "&quot;") + '" placeholder="Contoh: 889081234567890"></td>';
+            }} else if (mode === "kategori_pic") {{
+              var tVal = String(v3 || "Barang");
+              td3Html = '<td style="padding:6px 8px; border-bottom:1px solid #e5e7eb;"><select class="sol-in-3" style="width:100%; box-sizing:border-box; padding:5px 8px;">'
+                + '<option value="Barang"' + (tVal === "Barang" ? ' selected' : '') + '>Barang</option>'
+                + '<option value="Non-Barang"' + (tVal === "Non-Barang" ? ' selected' : '') + '>Non-Barang</option>'
+                + '</select></td>';
             }} else if (mode === "plafon_limit") {{
+              var pVal = String(v3 || "mingguan").toLowerCase();
+              td3Html = '<td style="padding:6px 8px; border-bottom:1px solid #e5e7eb;"><select class="sol-in-3" style="width:100%; box-sizing:border-box; padding:5px 8px;">'
+                + '<option value="mingguan"' + (pVal === "mingguan" ? ' selected' : '') + '>Mingguan (Senin-Minggu)</option>'
+                + '<option value="bulanan"' + (pVal === "bulanan" ? ' selected' : '') + '>Bulanan</option>'
+                + '<option value="harian"' + (pVal === "harian" ? ' selected' : '') + '>Harian</option>'
+                + '</select></td>';
+            }}
               var pVal = String(v3 || "mingguan").toLowerCase();
               td3Html = '<td style="padding:6px 8px; border-bottom:1px solid #e5e7eb;"><select class="sol-in-3" style="width:100%; box-sizing:border-box; padding:5px 8px;">'
                 + '<option value="mingguan"' + (pVal === "mingguan" ? ' selected' : '') + '>Mingguan (Senin-Minggu)</option>'

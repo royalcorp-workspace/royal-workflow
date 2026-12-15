@@ -246,8 +246,8 @@
     <tr>
       <td class="info-lbl">Cabang / Unit</td>
       <td class="info-val"><strong>{{ form_data.cabang|default:"-" }}</strong></td>
-      <td class="info-lbl">Kategori Barang</td>
-      <td class="info-val">{{ form_data.kategori_barang|default:"-" }}</td>
+      <td class="info-lbl">Jenis &amp; Kategori</td>
+      <td class="info-val">{% if form_data.jenis_pengajuan %}{{ form_data.jenis_pengajuan }} — {% endif %}{{ form_data.kategori_barang|default:"-" }}</td>
     </tr>
     <tr>
       <td class="info-lbl">Pemohon</td>
@@ -282,12 +282,15 @@
   <table class="items-table">
     <thead>
       <tr>
-        <th style="width: 6%;" class="text-center">No</th>
-        <th style="width: 44%;">Deskripsi Barang / Jasa</th>
-        <th style="width: 10%;" class="text-center">Qty</th>
-        <th style="width: 10%;" class="text-center">Satuan</th>
-        <th style="width: 15%;" class="text-right">Harga Satuan</th>
-        <th style="width: 15%;" class="text-right">Subtotal</th>
+        <th style="width: 5%;" class="text-center">No</th>
+        <th style="width: 11%;">Tipe</th>
+        <th style="width: 16%;">Kategori</th>
+        <th style="width: 13%;">PIC Pusat</th>
+        <th style="width: 23%;">Deskripsi Barang / Jasa</th>
+        <th style="width: 6%;" class="text-center">Qty</th>
+        <th style="width: 8%;" class="text-center">Satuan</th>
+        <th style="width: 9%;" class="text-right">Harga Satuan</th>
+        <th style="width: 9%;" class="text-right">Subtotal</th>
       </tr>
     </thead>
     <tbody>
@@ -295,6 +298,9 @@
         {% for item in items_list %}
         <tr>
           <td class="text-center">{{ forloop.counter }}</td>
+          <td>{{ item.tipe|default:"Barang" }}</td>
+          <td>{{ item.kategori|default:form_data.kategori_barang|default:"-" }}</td>
+          <td>{{ item.pic|default:form_data.pic|default:"-" }}</td>
           <td>{{ item.nama }}</td>
           <td class="text-center mono">{{ item.qty }}</td>
           <td class="text-center">{{ item.satuan }}</td>
@@ -305,6 +311,9 @@
       {% else %}
         <tr>
           <td class="text-center">1</td>
+          <td>{{ form_data.jenis_pengajuan|default:"Barang" }}</td>
+          <td>{{ form_data.kategori_barang|default:"-" }}</td>
+          <td>{{ form_data.pic|default:"-" }}</td>
           <td>{{ form_data.rincian_item|default:"Pengajuan Biaya Operasional" }}</td>
           <td class="text-center mono">1</td>
           <td class="text-center">Paket</td>
@@ -315,7 +324,7 @@
     </tbody>
     <tfoot>
       <tr>
-        <td colspan="5" class="text-right">TOTAL PENGAJUAN BIAYA</td>
+        <td colspan="8" class="text-right">TOTAL PENGAJUAN BIAYA</td>
         <td class="text-right mono">{{ form_data.total_nominal|default:0|rupiah_format }}</td>
       </tr>
     </tfoot>

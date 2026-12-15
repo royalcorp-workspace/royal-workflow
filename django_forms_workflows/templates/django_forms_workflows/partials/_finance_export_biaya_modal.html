@@ -1,0 +1,54 @@
+{% if can_export_pengajuan_biaya %}
+<div class="modal fade" id="financeExportBiayaModal" tabindex="-1" aria-labelledby="financeExportBiayaModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border: 1px solid #cbd5e1; border-radius: 10px;">
+      <div class="modal-header bg-light border-bottom py-2.5">
+        <h6 class="modal-title fw-bold text-dark mb-0 d-flex align-items-center gap-2" id="financeExportBiayaModalLabel">
+          <i class="bi bi-file-earmark-spreadsheet"></i>
+          <span>Export Data Pengajuan Biaya (.xlsx)</span>
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <form method="get" action="{% url 'forms_workflows:export_pengajuan_biaya_excel' %}">
+        <div class="modal-body small text-dark">
+          <p class="text-muted mb-3" style="font-size: 12px;">
+            Unduh rekapitulasi Pengajuan Biaya (seluruh status &amp; tahapan) untuk kebutuhan monitoring dan rekonsiliasi Finance.
+          </p>
+          <div class="mb-2.5">
+            <label for="exportStatusSelect" class="form-label fw-semibold mb-1">Status Pengajuan</label>
+            <select name="status" id="exportStatusSelect" class="form-select form-select-sm">
+              <option value="all" {% if not status_filter or status_filter == 'all' %}selected{% endif %}>Semua Status (Non-Draft)</option>
+              <option value="pending_approval" {% if status_filter == 'pending_approval' or status_filter == 'menunggu' or status_filter == 'pending' %}selected{% endif %}>Pending Approval</option>
+              <option value="approved" {% if status_filter == 'approved' or status_filter == 'disetujui' %}selected{% endif %}>Disetujui / Selesai</option>
+              <option value="needs_revision" {% if status_filter == 'needs_revision' or status_filter == 'revisi' %}selected{% endif %}>Perlu Revisi</option>
+              <option value="rejected" {% if status_filter == 'rejected' or status_filter == 'ditolak' %}selected{% endif %}>Ditolak</option>
+              <option value="draft" {% if status_filter == 'draft' %}selected{% endif %}>Draft</option>
+            </select>
+          </div>
+          <div class="row g-2 mb-2.5">
+            <div class="col-6">
+              <label for="exportDateFrom" class="form-label fw-semibold mb-1">Dari Tanggal</label>
+              <input type="date" name="date_from" id="exportDateFrom" class="form-control form-control-sm" value="{{ date_from|default:'' }}">
+            </div>
+            <div class="col-6">
+              <label for="exportDateTo" class="form-label fw-semibold mb-1">Sampai Tanggal</label>
+              <input type="date" name="date_to" id="exportDateTo" class="form-control form-control-sm" value="{{ date_to|default:'' }}">
+            </div>
+          </div>
+          <div class="mb-1">
+            <label for="exportSearchQ" class="form-label fw-semibold mb-1">Kata Kunci / Pencarian (Opsional)</label>
+            <input type="text" name="q" id="exportSearchQ" class="form-control form-control-sm" placeholder="No. pengajuan, cabang, kategori, pemohon..." value="{{ search_query|default:'' }}">
+          </div>
+        </div>
+        <div class="modal-footer bg-light border-top py-2">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="submit" class="btn btn-sm btn-dark fw-semibold d-inline-flex align-items-center gap-1.5">
+            <i class="bi bi-download"></i>
+            <span>Download Excel (.xlsx)</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}

@@ -585,12 +585,25 @@
       </p>
     </div>
     {% endif %}
-    {% if can_submit %}
-    <div class="align-self-stretch align-self-md-auto">
-      <a href="{{ submit_url }}" class="btn-create-submission w-100 justify-content-center" id="btnCreateNewSubmission">
+    {% if can_submit or can_export_pengajuan_biaya %}
+    <div class="d-flex align-items-center justify-content-md-end gap-2 flex-nowrap ms-md-auto">
+      {% if can_export_pengajuan_biaya %}
+      <button type="button"
+              id="btnFinanceExportBiaya"
+              class="btn btn-sm btn-outline-dark fw-semibold d-inline-flex align-items-center gap-1.5 text-nowrap"
+              style="height: 38px; padding: 0 14px; border-radius: 8px; font-size: 13px;"
+              data-bs-toggle="modal"
+              data-bs-target="#financeExportBiayaModal">
+        <i class="bi bi-file-earmark-spreadsheet"></i>
+        <span>Export Data</span>
+      </button>
+      {% endif %}
+      {% if can_submit %}
+      <a href="{{ submit_url }}" class="btn-create-submission text-nowrap" style="height: 38px; padding: 0 16px;" id="btnCreateNewSubmission">
         <i class="bi bi-plus-lg"></i>
         <span>{% if form_def.slug == 'release-credit-limit' %}Ajukan Release Credit Limit{% else %}Buat Pengajuan Baru{% endif %}</span>
       </a>
+      {% endif %}
     </div>
     {% endif %}
   </div>
@@ -1256,4 +1269,5 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
+{% include 'django_forms_workflows/partials/_finance_export_biaya_modal.html' %}
 {% endblock %}

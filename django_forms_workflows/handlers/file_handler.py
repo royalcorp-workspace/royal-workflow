@@ -156,17 +156,18 @@ class FileOperationHandler:
             old_path = self.managed_file.file_path
 
             if self.storage.exists(old_path):
-                # Ensure directory exists
+                # Ensure local directory exists only when using local FileSystemStorage
                 directory = os.path.dirname(new_path)
-                if directory and not self.storage.exists(directory):
+                if directory and not getattr(settings, "USE_S3", False) and not self.storage.exists(directory):
                     os.makedirs(
                         os.path.join(settings.MEDIA_ROOT, directory), exist_ok=True
                     )
 
                 # Read and write to new location
+                from django.core.files.base import ContentFile
                 with self.storage.open(old_path, "rb") as f:
                     content = f.read()
-                self.storage.save(new_path, content)
+                self.storage.save(new_path, ContentFile(content))
                 self.storage.delete(old_path)
 
                 # Update managed file
@@ -192,17 +193,18 @@ class FileOperationHandler:
             old_path = self.managed_file.file_path
 
             if self.storage.exists(old_path):
-                # Ensure directory exists
+                # Ensure local directory exists only when using local FileSystemStorage
                 directory = os.path.dirname(new_path)
-                if directory and not self.storage.exists(directory):
+                if directory and not getattr(settings, "USE_S3", False) and not self.storage.exists(directory):
                     os.makedirs(
                         os.path.join(settings.MEDIA_ROOT, directory), exist_ok=True
                     )
 
                 # Read and write to new location
+                from django.core.files.base import ContentFile
                 with self.storage.open(old_path, "rb") as f:
                     content = f.read()
-                self.storage.save(new_path, content)
+                self.storage.save(new_path, ContentFile(content))
 
                 logger.info("Copied managed file id=%s", self.managed_file.id)
                 return {"success": True, "message": f"Copied to {new_path}"}

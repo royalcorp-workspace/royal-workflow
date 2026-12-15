@@ -173,15 +173,53 @@ STATICFILES_DIRS = [
     BASE_DIR / 'static',
 ]
 
-# WhiteNoise storage for compressed static files
-STORAGES = {
-    "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
-    },
-    "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
-    },
-}
+# Storage configuration: S3 / MinIO (when USE_S3=True) or local FileSystemStorage
+USE_S3 = os.getenv('USE_S3', 'False').lower() in ('true', '1', 'yes')
+if USE_S3:
+    from urllib.parse import urlparse
+
+    AWS_ACCESS_KEY_ID = os.getenv('AWS_ACCESS_KEY_ID', '')
+    AWS_SECRET_ACCESS_KEY = os.getenv('AWS_SECRET_ACCESS_KEY', '')
+    AWS_STORAGE_BUCKET_NAME = os.getenv('AWS_BUCKET') or os.getenv('AWS_STORAGE_BUCKET_NAME', '')
+    AWS_S3_REGION_NAME = os.getenv('AWS_DEFAULT_REGION') or os.getenv('AWS_S3_REGION_NAME', 'us-east-1')
+    AWS_S3_ENDPOINT_URL = os.getenv('AWS_ENDPOINT') or os.getenv('AWS_S3_ENDPOINT_URL') or None
+    AWS_S3_ADDRESSING_STYLE = (
+        'path'
+        if os.getenv('AWS_USE_PATH_STYLE_ENDPOINT', 'true').lower() in ('true', '1', 'yes')
+        else 'virtual'
+    )
+    AWS_QUERYSTRING_AUTH = os.getenv('AWS_QUERYSTRING_AUTH', 'false').lower() in ('true', '1', 'yes')
+    AWS_DEFAULT_ACL = None
+    AWS_S3_FILE_OVERWRITE = False
+
+    _aws_url = (os.getenv('AWS_URL') or '').strip()
+    if _aws_url and not AWS_QUERYSTRING_AUTH:
+        _parsed_aws_url = urlparse(_aws_url)
+        _custom_path = _parsed_aws_url.path.strip('/')
+        if _parsed_aws_url.netloc:
+            AWS_S3_CUSTOM_DOMAIN = (
+                f"{_parsed_aws_url.netloc}/{_custom_path}" if _custom_path else _parsed_aws_url.netloc
+            )
+            AWS_S3_URL_PROTOCOL = f"{_parsed_aws_url.scheme}:" if _parsed_aws_url.scheme else 'https:'
+            MEDIA_URL = _aws_url.rstrip('/') + '/'
+
+    STORAGES = {
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+        },
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+        },
+    }
+else:
+    STORAGES = {
+        "default": {
+            "BACKEND": "django.core.files.storage.FileSystemStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+        },
+    }
 
 
 # Local-memory cache (per-worker; used for short-TTL role-isolated UI metadata)
@@ -243,7 +281,8 @@ HRIS_API_TIMEOUT = int(os.getenv('HRIS_API_TIMEOUT', '30'))
 HRIS_DEFAULT_PASSWORD = os.getenv('HRIS_DEFAULT_PASSWORD', 'Bandung*123#')
 
 # Media storage configuration
-MEDIA_URL = '/media/'
+if not USE_S3:
+    MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 # e-Meterai Single Stamping Provider Configuration
