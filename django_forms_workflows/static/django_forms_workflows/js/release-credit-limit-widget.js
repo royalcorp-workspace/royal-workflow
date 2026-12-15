@@ -83,13 +83,11 @@
         // 01 — Informasi Dasar
         const p1 = createPanel('01', 'Informasi Dasar', '* Field wajib');
         appendRow(p1.body, [
-            { name: 'no_pengajuan', colClass: 'col-12 col-md-5' },
-            { name: 'cabang', colClass: 'col-12 col-md-3' },
-            { name: 'brand', colClass: 'col-12 col-md-4' },
+            { name: 'no_pengajuan', colClass: 'col-12 col-md-7' },
+            { name: 'cabang', colClass: 'col-12 col-md-5' },
         ]);
         const noPengajuanInput = getFieldInput('no_pengajuan');
         const cabangSelect = getFieldInput('cabang');
-        const brandSelect = getFieldInput('brand');
         if (noPengajuanInput) {
             noPengajuanInput.readOnly = true;
             noPengajuanInput.classList.add('bg-light', 'fw-semibold', 'font-monospace');
@@ -99,11 +97,11 @@
             if (noPengajuanInput.value) {
                 noPengajuanInput.title = noPengajuanInput.value;
             } else {
-                noPengajuanInput.placeholder = 'Dibuat otomatis setelah memilih Brand';
+                noPengajuanInput.placeholder = 'Dibuat otomatis setelah Lookup Customer JDE';
             }
         }
 
-        // Live Preview No Pengajuan ({NNN}/CL-{PT}/{CABANG}/{BRAND}/{ROMAWI}/{TAHUN})
+        // Live Preview No Pengajuan ({NNN}/CL-{PT}/{CABANG}/{ADDRESS_NUMBER_JDE}/{ROMAWI}/{TAHUN})
         function getControlValue(el) {
             if (!el) return '';
             if (el.tagName === 'SELECT') {
@@ -115,25 +113,17 @@
             return (el.value || '').trim();
         }
 
-        function getCanonicalBrandCode(brd) {
-            const b = String(brd || '').trim().toUpperCase();
-            if (!b) return '';
-            if (b.includes('LADY')) return 'LADY';
-            if (b.includes('ROYAL') || b.includes('FOAM')) return 'ROYAL';
-            if (b.includes('SERENITY')) return 'SERENITY';
-            if (b.includes('ELITE')) return 'ELITE';
-            if (b.includes('CLASSIC')) return 'CLASSIC';
-            if (b.includes('GRAND')) return 'GRAND';
-            return b.split(/\s+/)[0] || '';
+        function normalizeAddrCode(addr) {
+            return String(addr || '').trim().replace(/[^A-Za-z0-9_-]/g, '').toUpperCase();
         }
 
-        function matchesCurrentSelection(curVal, cab, brd) {
+        function matchesCurrentSelection(curVal, cab, addr) {
             const valUpper = String(curVal || '').trim().toUpperCase();
             if (!valUpper || valUpper.indexOf('/CL-') === -1) return false;
             const cabCode = String(cab || '').trim().toUpperCase().replace(/\s+/g, '');
-            const brdCode = getCanonicalBrandCode(brd);
-            if (!cabCode || !brdCode) return false;
-            return valUpper.includes(`/${cabCode}/`) && valUpper.includes(`/${brdCode}/`);
+            const addrCode = normalizeAddrCode(addr);
+            if (!cabCode || !addrCode) return false;
+            return valUpper.includes(`/${cabCode}/`) && valUpper.includes(`/${addrCode}/`);
         }
 
         let clAbortController = null;
@@ -151,24 +141,24 @@
                 noEl.title = '';
                 lastPreviewKey = '';
             }
-            noEl.placeholder = 'Dibuat otomatis setelah memilih Brand';
+            noEl.placeholder = 'Dibuat otomatis setelah Lookup Customer JDE';
         }
 
         async function refreshClNumberPreview(force = false) {
             const noEl = getFieldInput('no_pengajuan');
             const cabEl = getFieldInput('cabang');
-            const brdEl = getFieldInput('brand');
-            if (!noEl || !cabEl || !brdEl) return;
+            const addrEl = getFieldInput('address_number_jde');
+            if (!noEl || !cabEl || !addrEl) return;
             const cab = getControlValue(cabEl);
-            const brd = getControlValue(brdEl);
-            if (!cab || !brd) {
+            const addr = normalizeAddrCode(getControlValue(addrEl));
+            if (!cab || !addr) {
                 resetClNumberPreview(noEl);
                 return;
             }
 
-            const key = `${cab}||${brd}`;
+            const key = `${cab}||${addr}`;
             const curVal = (noEl.value || '').trim();
-            if (!force && matchesCurrentSelection(curVal, cab, brd) && lastPreviewKey === key) {
+            if (!force && matchesCurrentSelection(curVal, cab, addr) && lastPreviewKey === key) {
                 return;
             }
 
@@ -178,7 +168,7 @@
             const seq = ++clLatestSeq;
             const clTimeoutTimer = setTimeout(() => myClController.abort(), 10000);
 
-            const params = new URLSearchParams({ cabang: cab, brand: brd });
+            const params = new URLSearchParams({ cabang: cab, address_number: addr });
             const draftIdInput = formEl.querySelector('input[name="draft_id"]');
             const serverDraftMeta = document.getElementById('activeServerDraftMeta');
             const activeDraftId = (draftIdInput && draftIdInput.value)
@@ -213,28 +203,28 @@
         function refreshClNumberPreviewIfNeeded() {
             const noEl = getFieldInput('no_pengajuan');
             const cabEl = getFieldInput('cabang');
-            const brdEl = getFieldInput('brand');
+            const addrEl = getFieldInput('address_number_jde');
             const cab = getControlValue(cabEl);
-            const brd = getControlValue(brdEl);
-            if (!cab || !brd) {
+            const addr = normalizeAddrCode(getControlValue(addrEl));
+            if (!cab || !addr) {
                 resetClNumberPreview(noEl);
                 return;
             }
             const curVal = ((noEl && noEl.value) || '').trim();
-            const key = `${cab}||${brd}`;
-            if (!curVal || !matchesCurrentSelection(curVal, cab, brd) || (lastPreviewKey && lastPreviewKey !== key)) {
+            const key = `${cab}||${addr}`;
+            if (!curVal || !matchesCurrentSelection(curVal, cab, addr) || (lastPreviewKey && lastPreviewKey !== key)) {
                 refreshClNumberPreview(true);
             }
         }
 
-        // Delegated listeners on formEl so brand/cabang changes always trigger live preview
+        // Delegated listeners on formEl so cabang / address_number_jde changes trigger live preview
         formEl.addEventListener('change', function (e) {
-            if (e.target && e.target.matches('[name="brand"], [name="cabang"]')) {
+            if (e.target && e.target.matches('[name="cabang"], [name="address_number_jde"]')) {
                 refreshClNumberPreview(true);
             }
         });
         formEl.addEventListener('input', function (e) {
-            if (e.target && e.target.matches('[name="brand"], [name="cabang"]')) {
+            if (e.target && e.target.matches('[name="cabang"], [name="address_number_jde"]')) {
                 refreshClNumberPreview(true);
             }
         });
@@ -260,8 +250,8 @@
             refreshClNumberPreviewIfNeeded();
             const curNo = ((noPengajuanInput && noPengajuanInput.value) || '').trim();
             const curCab = getControlValue(getFieldInput('cabang'));
-            const curBrd = getControlValue(getFieldInput('brand'));
-            if (matchesCurrentSelection(curNo, curCab, curBrd) || pollTicks >= 12) {
+            const curAddr = getControlValue(getFieldInput('address_number_jde'));
+            if (matchesCurrentSelection(curNo, curCab, curAddr) || pollTicks >= 12) {
                 clearInterval(clPollTimer);
             }
         }, 250);
@@ -270,8 +260,17 @@
         // 02 — Informasi Toko
         const p2 = createPanel('02', 'Informasi Toko', 'Data customer dari JDE dapat diisi otomatis');
         appendRow(p2.body, [
-            { name: 'kode_customer_jde', colClass: 'col-12' },
+            { name: 'kode_customer_jde', colClass: 'col-12 col-md-6' },
+            { name: 'address_number_jde', colClass: 'col-12 col-md-6' },
         ]);
+        const addrInputEl = getFieldInput('address_number_jde');
+        if (addrInputEl) {
+            addrInputEl.readOnly = true;
+            addrInputEl.classList.add('bg-light', 'fw-semibold', 'font-monospace');
+            if (!addrInputEl.placeholder) {
+                addrInputEl.placeholder = 'Otomatis dari Lookup Customer JDE';
+            }
+        }
         appendRow(p2.body, [
             { name: 'nama_customer', colClass: 'col-12 col-md-6' },
             { name: 'nama_toko', colClass: 'col-12 col-md-6' },
@@ -380,6 +379,8 @@
 
                     if (resp.ok && data.success && data.customer) {
                         const c = data.customer;
+                        const addrVal = String(c.address_number || c.customer_code || c.kode_customer || code).trim();
+                        setFieldVal('address_number_jde', addrVal);
                         setFieldVal('nama_customer', c.nama_customer || c.nama_toko);
                         setFieldVal('nama_toko', c.nama_toko);
                         setFieldVal('nama_toko_parent', c.nama_toko_parent);
@@ -390,7 +391,10 @@
                         }
                         statusEl.className = 'jde-lookup-alert alert alert-success small mt-2 mb-0 py-1.5 px-2.5';
                         statusEl.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> Data JDE ditemukan: <strong>${c.nama_toko || code}</strong>${c.kota ? ' (' + c.kota + ')' : ''}`;
+                        refreshClNumberPreview(true);
                     } else {
+                        if (addrInputEl) addrInputEl.value = '';
+                        resetClNumberPreview(noPengajuanInput);
                         statusEl.className = 'jde-lookup-alert alert alert-warning small mt-2 mb-0 py-1.5 px-2.5';
                         statusEl.innerHTML = `<i class="bi bi-info-circle me-1"></i> ${data.message || 'Customer tidak ditemukan di JDE, silakan isi manual.'}`;
                     }
@@ -398,6 +402,8 @@
                     clearTimeout(jdeTimeoutTimer);
                     if (err && err.name === 'AbortError' && !timedOut) return;
                     if (activeJdeAbort !== myJdeController || seq !== latestJdeSeq) return;
+                    if (addrInputEl) addrInputEl.value = '';
+                    resetClNumberPreview(noPengajuanInput);
                     statusEl.className = 'jde-lookup-alert alert alert-danger small mt-2 mb-0 py-1.5 px-2.5';
                     statusEl.innerHTML = timedOut
                         ? '<i class="bi bi-clock-history me-1"></i> Permintaan ke layanan JDE timeout (&gt; 15 detik). Silakan coba lagi atau isi manual.'
@@ -410,6 +416,18 @@
                     }
                 }
             }
+
+            if (addrInputEl && addrInputEl.value && (jdeInput.value || '').trim()) {
+                lastLookedUpCode = (jdeInput.value || '').trim();
+            }
+
+            jdeInput.addEventListener('input', function () {
+                const curCode = (jdeInput.value || '').trim();
+                if (curCode !== lastLookedUpCode) {
+                    if (addrInputEl) addrInputEl.value = '';
+                    resetClNumberPreview(noPengajuanInput);
+                }
+            });
 
             lookupBtn.addEventListener('click', function () {
                 performJdeLookup(true);
@@ -425,14 +443,82 @@
 
         // 03 — Informasi Sales Order
         const p3 = createPanel('03', 'Informasi Sales Order', '');
+        
+        // Baris 1: Jenis Produk (kiri) + Jenis Hold (kanan)
         appendRow(p3.body, [
-            { name: 'nomor_so', colClass: 'col-12 col-md-6' },
-            { name: 'jenis_so', colClass: 'col-12 col-md-6' },
-        ]);
-        appendRow(p3.body, [
-            { name: 'total_so', colClass: 'col-12 col-md-6' },
+            { name: 'jenis_produk', colClass: 'col-12 col-md-6' },
             { name: 'jenis_hold', colClass: 'col-12 col-md-6' },
         ]);
+
+        // Add helper text untuk Jenis Produk
+        const jenisProdukGroup = getFieldGroup('jenis_produk');
+        if (jenisProdukGroup) {
+            const helperText = document.createElement('small');
+            helperText.className = 'text-muted d-block mt-1';
+            helperText.style.fontSize = '11px';
+            helperText.style.fontStyle = 'italic';
+            helperText.textContent = 'Pilihan Jenis SO mengikuti Jenis Produk yang dipilih.';
+            jenisProdukGroup.appendChild(helperText);
+        }
+
+        // Hide legacy fields (akan dimunculkan sebagai repeater di bawah)
+        const jenisSoGroup = getFieldGroup('jenis_so');
+        const nomorSoGroup = getFieldGroup('nomor_so');
+        const totalSoGroup = getFieldGroup('total_so');
+        
+        if (jenisSoGroup) jenisSoGroup.style.display = 'none';
+        if (nomorSoGroup) nomorSoGroup.style.display = 'none';
+        if (totalSoGroup) totalSoGroup.style.display = 'none';
+
+        const JENIS_SO_BY_PRODUCT = {
+            'Mattress': ['ZO', 'SG'],
+            'Foam/Non Woven': ['ZO', 'S5', 'S6', 'SG'],
+        };
+        const jenisProdukSelect = getFieldInput('jenis_produk');
+        const jenisSoSelect = getFieldInput('jenis_so');
+        const allJenisSoOptions = jenisSoSelect
+            ? Array.from(jenisSoSelect.options).map((o) => ({ value: o.value, text: o.text }))
+            : [];
+
+        function syncJenisSoByProduct() {
+            if (!jenisProdukSelect || !jenisSoSelect) return;
+            const prod = (jenisProdukSelect.value || '').trim();
+            const allowed = JENIS_SO_BY_PRODUCT[prod] || null;
+            const prevVal = (jenisSoSelect.value || '').trim().toUpperCase();
+
+            jenisSoSelect.innerHTML = '';
+            const emptyOpt = allJenisSoOptions.find((o) => !o.value) || { value: '', text: '---------' };
+            const placeholderOpt = document.createElement('option');
+            placeholderOpt.value = emptyOpt.value;
+            placeholderOpt.textContent = emptyOpt.text;
+            jenisSoSelect.appendChild(placeholderOpt);
+
+            if (!allowed) {
+                jenisSoSelect.disabled = true;
+                jenisSoSelect.value = '';
+                return;
+            }
+
+            jenisSoSelect.disabled = false;
+            allowed.forEach((code) => {
+                const match = allJenisSoOptions.find((o) => String(o.value || '').trim().toUpperCase() === code);
+                const opt = document.createElement('option');
+                opt.value = match ? match.value : code;
+                opt.textContent = match ? match.text : code;
+                jenisSoSelect.appendChild(opt);
+            });
+
+            if (allowed.includes(prevVal)) {
+                jenisSoSelect.value = prevVal;
+            } else {
+                jenisSoSelect.value = '';
+            }
+        }
+
+        if (jenisProdukSelect && jenisSoSelect) {
+            syncJenisSoByProduct();
+            jenisProdukSelect.addEventListener('change', syncJenisSoByProduct);
+        }
 
         function createInlineFeedback(anchorEl, clsName) {
             if (!anchorEl || !anchorEl.parentNode) return null;
@@ -616,31 +702,40 @@
             let nomorBlockedTimer = null;
 
             validateNomorSo = function (showErrorIfEmpty = false) {
-                const raw = (nomorSoInput.value || '').trim();
+                // ✅ FIX: Use so_items JSON data from repeater instead of hidden legacy field
+                const soItemsField = getFieldInput('so_items');
+                let hasSoData = false;
+                
+                if (soItemsField && soItemsField.value) {
+                    try {
+                        const soItems = JSON.parse(soItemsField.value);
+                        if (Array.isArray(soItems) && soItems.length > 0) {
+                            // Check if any block has at least one order with nomor_so
+                            hasSoData = soItems.some(block => 
+                                block.orders && Array.isArray(block.orders) && block.orders.length > 0
+                            );
+                        }
+                    } catch (e) {
+                        // Ignore parse errors
+                    }
+                }
+                
                 nomorSoInput.classList.remove('is-valid', 'is-invalid');
-                if (!raw) {
+                
+                if (!hasSoData) {
                     if (showErrorIfEmpty) {
                         nomorSoInput.classList.add('is-invalid');
                         setInlineFeedback(
                             nomorSoFeedback,
                             'danger',
-                            '<i class="bi bi-exclamation-circle me-1"></i> Nomor SO wajib diisi dengan digit angka (0-9).'
+                            '<i class="bi bi-exclamation-circle me-1"></i> Minimal harus ada 1 Nomor Order di dalam blok Jenis SO.'
                         );
                         return false;
                     }
                     setInlineFeedback(nomorSoFeedback, '', '');
                     return true;
                 }
-                if (!/^[0-9]+$/.test(raw)) {
-                    nomorSoInput.classList.add('is-invalid');
-                    setInlineFeedback(
-                        nomorSoFeedback,
-                        'danger',
-                        '<i class="bi bi-exclamation-triangle me-1"></i> Nomor SO hanya boleh berisi digit angka (0-9).'
-                    );
-                    return false;
-                }
-                nomorSoInput.value = raw;
+                
                 nomorSoInput.classList.add('is-valid');
                 setInlineFeedback(nomorSoFeedback, '', '');
                 return true;
@@ -653,7 +748,7 @@
                     setInlineFeedback(
                         nomorSoFeedback,
                         'danger',
-                        '<i class="bi bi-shield-exclamation me-1"></i> Hanya digit angka 0-9 yang diperbolehkan pada Nomor SO.'
+                        '<i class="bi bi-shield-exclamation me-1"></i> Hanya digit angka 0-9 yang diperbolehkan. Data diisi otomatis dari Nomor Order pada repeater.'
                     );
                     nomorBlockedTimer = setTimeout(() => {
                         if (!nomorSoInput.classList.contains('is-invalid')) {
@@ -663,15 +758,18 @@
                 },
                 onSanitized: function () {
                     clearTimeout(nomorBlockedTimer);
-                    validateNomorSo(false);
+                    // Don't validate on sanitize since this field is read-only during form entry
                 },
             });
 
             if (nomorSoInput.value) {
                 nomorSoInput.value = String(nomorSoInput.value).replace(/[^\d]/g, '');
-                validateNomorSo(false);
             }
-            nomorSoInput.addEventListener('blur', () => validateNomorSo(true));
+            // Don't bind blur event since field is synchronized from repeater
+            nomorSoInput.addEventListener('blur', () => {
+                // Field is auto-synced by repeater, just ensure it's clean
+                nomorSoInput.value = String(nomorSoInput.value || '').replace(/[^0-9]/g, '');
+            });
         }
 
         // Rp prefix, cursor-safe thousand separator, & strict numeric guard for total_so
@@ -693,42 +791,43 @@
             let totalBlockedTimer = null;
 
             validateTotalSo = function (showErrorIfEmpty = false) {
-                const rawVal = (totalSoInput.value || '').trim();
+                // ✅ FIX: Use so_items JSON data from repeater to validate total value
+                const soItemsField = getFieldInput('so_items');
+                let totalFromRepeater = 0;
+                
+                if (soItemsField && soItemsField.value) {
+                    try {
+                        const soItems = JSON.parse(soItemsField.value);
+                        if (Array.isArray(soItems)) {
+                            soItems.forEach(block => {
+                                if (block.orders && Array.isArray(block.orders)) {
+                                    block.orders.forEach(order => {
+                                        totalFromRepeater += (order.total_so || 0);
+                                    });
+                                }
+                            });
+                        }
+                    } catch (e) {
+                        // Ignore parse errors
+                    }
+                }
+                
                 totalSoInput.classList.remove('is-valid', 'is-invalid');
-                if (!rawVal) {
+                
+                if (totalFromRepeater <= 0) {
                     if (showErrorIfEmpty) {
                         totalSoInput.classList.add('is-invalid');
                         setInlineFeedback(
                             totalSoFeedback,
                             'danger',
-                            '<i class="bi bi-exclamation-circle me-1"></i> Total SO wajib diisi dengan nominal angka (0-9).'
+                            '<i class="bi bi-exclamation-circle me-1"></i> Total SO harus lebih besar dari 0. Pastikan sudah mengisi Nomor Order dan Total SO di setiap blok Jenis SO.'
                         );
                         return false;
                     }
                     setInlineFeedback(totalSoFeedback, '', '');
                     return true;
                 }
-                if (!/^(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)$/.test(rawVal)) {
-                    totalSoInput.classList.add('is-invalid');
-                    setInlineFeedback(
-                        totalSoFeedback,
-                        'danger',
-                        '<i class="bi bi-exclamation-triangle me-1"></i> Total SO hanya boleh berisi angka (0-9) tanpa huruf atau karakter simbol.'
-                    );
-                    return false;
-                }
-                const formatted = formatRupiahDigits(rawVal);
-                if (totalSoInput.value !== formatted) totalSoInput.value = formatted;
-                const digits = formatted.replace(/[^0-9]/g, '');
-                if (parseInt(digits, 10) <= 0) {
-                    totalSoInput.classList.add('is-invalid');
-                    setInlineFeedback(
-                        totalSoFeedback,
-                        'danger',
-                        '<i class="bi bi-exclamation-triangle me-1"></i> Total SO harus lebih besar dari 0.'
-                    );
-                    return false;
-                }
+                
                 totalSoInput.classList.add('is-valid');
                 setInlineFeedback(totalSoFeedback, '', '');
                 return true;
@@ -741,7 +840,7 @@
                     setInlineFeedback(
                         totalSoFeedback,
                         'danger',
-                        '<i class="bi bi-shield-exclamation me-1"></i> Hanya digit angka 0-9 yang diperbolehkan pada Total SO.'
+                        '<i class="bi bi-shield-exclamation me-1"></i> Hanya digit angka 0-9 yang diperbolehkan. Data diisi otomatis dari Total SO pada repeater.'
                     );
                     totalBlockedTimer = setTimeout(() => {
                         if (!totalSoInput.classList.contains('is-invalid')) {
@@ -751,15 +850,21 @@
                 },
                 onSanitized: function () {
                     clearTimeout(totalBlockedTimer);
-                    validateTotalSo(false);
+                    // Don't validate on sanitize since this field is read-only during form entry
                 },
             });
 
             if (totalSoInput.value) {
                 totalSoInput.value = formatRupiahDigits(totalSoInput.value);
-                validateTotalSo(false);
             }
-            totalSoInput.addEventListener('blur', () => validateTotalSo(true));
+            // Don't bind blur event since field is synchronized from repeater
+            totalSoInput.addEventListener('blur', () => {
+                // Field is auto-synced by repeater, just ensure it's formatted
+                const rawVal = (totalSoInput.value || '').trim();
+                if (rawVal) {
+                    totalSoInput.value = formatRupiahDigits(rawVal);
+                }
+            });
         }
 
         if (p3.body.lastElementChild) {
@@ -904,6 +1009,39 @@
         addBtn.addEventListener('click', () => addLampiranRow({}));
 
         formEl.addEventListener('submit', function (e) {
+            // ✅ FIX #1: Trigger sync from repeater BEFORE validation
+            // With proper error handling and retry logic
+            let syncSucceeded = false;
+            
+            if (window.rclRepeaterSync && typeof window.rclRepeaterSync === 'function') {
+                try {
+                    window.rclRepeaterSync();
+                    syncSucceeded = true;
+                } catch (err) {
+                    console.error('Error calling rclRepeaterSync:', err);
+                    // If sync fails, attempt to reinitialize repeater and retry
+                    if (window.rclRepeaterInit && typeof window.rclRepeaterInit === 'function') {
+                        try {
+                            window.rclRepeaterInit();
+                            window.rclRepeaterSync();
+                            syncSucceeded = true;
+                        } catch (err2) {
+                            console.error('Failed to reinitialize repeater:', err2);
+                        }
+                    }
+                }
+            } else if (window.rclRepeaterReady) {
+                // Repeater is marked ready but sync function not available - try to restore it
+                console.warn('rclRepeaterSync not found but rclRepeaterReady=true');
+            } else {
+                console.warn('Repeater not yet initialized (rclRepeaterReady not set)');
+            }
+            
+            // If still no sync, log warning but continue (backend validation will catch it)
+            if (!syncSucceeded) {
+                console.warn('Could not sync legacy fields from repeater - backend validation will check so_items');
+            }
+            
             syncLampiranJson();
 
             const submitter = e.submitter || document.activeElement;
@@ -915,15 +1053,52 @@
             );
 
             if (!isDraftAction) {
+                // ✅ FIX #2: Use improved validation logic that checks so_items repeater data
                 const isNomorValid = validateNomorSo(true);
                 const isTotalValid = validateTotalSo(true);
+                
                 if (!isNomorValid || !isTotalValid) {
                     e.preventDefault();
-                    const firstInvalid = !isNomorValid ? nomorSoInput : totalSoInput;
-                    if (firstInvalid) {
-                        firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        setTimeout(() => firstInvalid.focus(), 120);
+                    
+                    // ✅ FIX #3: Show alert banner above repeater
+                    const soContainer = document.getElementById('soItemsContainer');
+                    if (soContainer) {
+                        // Remove existing alert if any
+                        const existingAlert = soContainer.querySelector('.rcl-validation-alert');
+                        if (existingAlert) existingAlert.remove();
+                        
+                        // Create alert banner
+                        const alertDiv = document.createElement('div');
+                        alertDiv.className = 'alert alert-danger alert-dismissible fade show rcl-validation-alert';
+                        alertDiv.style.marginBottom = '1rem';
+                        alertDiv.innerHTML = `
+                            <strong><i class="bi bi-exclamation-triangle-fill me-2"></i>Validasi Gagal</strong>
+                            <p class="mb-0 mt-1">Pastikan minimal ada 1 Jenis SO dengan 1 Nomor Order yang terisi lengkap (Nomor SO dan Total SO harus diisi).</p>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        `;
+                        
+                        // Insert at top of container
+                        soContainer.insertBefore(alertDiv, soContainer.firstChild);
+                        
+                        // Scroll to alert
+                        alertDiv.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        
+                        // Auto-dismiss after 8 seconds
+                        setTimeout(() => {
+                            if (alertDiv.parentNode) {
+                                alertDiv.classList.remove('show');
+                                setTimeout(() => alertDiv.remove(), 150);
+                            }
+                        }, 8000);
+                    } else {
+                        // Fallback: scroll to first input in repeater
+                        const firstInput = document.querySelector('[data-so-nomor-so-input]');
+                        if (firstInput) {
+                            firstInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            setTimeout(() => firstInput.focus(), 300);
+                        }
                     }
+                    
                     return;
                 }
             }

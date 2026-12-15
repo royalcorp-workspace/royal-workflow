@@ -178,6 +178,8 @@ def extract_document_info(submission, task=None) -> dict[str, str]:
     extra_rows: list[tuple[str, str]] = []
 
     if form_slug == "release-credit-limit":
+        import json
+        
         nama_toko = (
             form_data.get("nama_toko")
             or form_data.get("nama_customer")
@@ -186,14 +188,41 @@ def extract_document_info(submission, task=None) -> dict[str, str]:
         )
         kode_jde = form_data.get("kode_customer_jde") or "-"
         jenis_hold = form_data.get("jenis_hold") or "C1"
-        brand = form_data.get("brand") or "-"
-        nomor_so = form_data.get("nomor_so") or "-"
+        jenis_produk = form_data.get("jenis_produk") or form_data.get("acc_jenis_produk") or ""
+        
+        # ═══ Build SO summary from nested so_items (new) or fallback to legacy ═══
+        so_summary = ""
+        so_items = form_data.get("so_items", [])
+        if isinstance(so_items, str):
+            try:
+                so_items = json.loads(so_items) if so_items.strip() else []
+            except (json.JSONDecodeError, TypeError):
+                so_items = []
+        
+        if so_items and isinstance(so_items, list):
+            # New nested format - build summary
+            so_parts = []
+            for block in so_items:
+                if isinstance(block, dict):
+                    jenis_so = block.get("jenis_so", "")
+                    orders_count = len(block.get("orders", []))
+                    if jenis_so:
+                        so_parts.append(f"{jenis_so} ({orders_count} Order)")
+            so_summary = "; ".join(so_parts) if so_parts else ""
+        
+        # Fallback to legacy if no nested items
+        if not so_summary:
+            nomor_so = form_data.get("nomor_so") or "-"
+            jenis_so_legacy = form_data.get("jenis_so") or "—"
+            so_summary = f"{jenis_so_legacy} - {nomor_so}"
+        
         raw_total_so = str(form_data.get("total_so") or "0")
         digits_so = re.sub(r"[^\d]", "", raw_total_so)
         total_so_fmt = f"Rp {int(digits_so):,}".replace(",", ".") if digits_so else "Rp 0"
+        produk_part = f"Jenis Produk {jenis_produk}, " if jenis_produk else ""
         tujuan_pengajuan = (
             f"Release Credit Limit ({jenis_hold}) untuk {nama_toko} (Kode JDE: {kode_jde}) "
-            f"— Brand {brand}, No. SO {nomor_so}, Total SO {total_so_fmt}"
+            f"— {produk_part}SO Items {so_summary}, Total SO {total_so_fmt}"
         )
         ket = str(form_data.get("keterangan") or "").strip()
         if ket and ket not in ("-", "—"):

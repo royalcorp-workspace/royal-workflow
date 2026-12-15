@@ -640,6 +640,14 @@
           <option value="draft" {% if status_filter == 'draft' %}selected{% endif %}>Draft</option>
         </select>
         {% endif %}
+
+        {# ═══ RESET FILTER BUTTON (Conditional) ═══ #}
+        {% if has_active_filters %}
+        <a href="?" class="btn-filter-reset" title="Hapus semua filter dan urutkan" aria-label="Reset filter">
+          <i class="bi bi-arrow-counterclockwise"></i>
+          <span>Reset Filter</span>
+        </a>
+        {% endif %}
       </form>
       <div id="hubSearchHint" class="text-muted mt-1" style="display: none; font-size: 11.5px; padding-left: 2px;">
         <i class="bi bi-info-circle me-1"></i>Ketik minimal 3 huruf untuk mencari...
@@ -789,14 +797,23 @@
                   <div class="empty-icon-minimal">
                     <i class="bi bi-file-earmark-text"></i>
                   </div>
-                  <h6 class="empty-title">Belum Ada Pengajuan</h6>
+                  {% if search_query or status_filter != 'all' and status_filter or stage_filter %}
+                  <h6 class="empty-title">Data tidak ditemukan</h6>
                   <p class="text-muted text-sm mt-1 mb-0">
-                    {% if search_query or status_filter != 'all' and status_filter or stage_filter %}
-                      Tidak ditemukan riwayat kontrak yang sesuai dengan kriteria filter pencarian Anda.
+                    Tidak ditemukan riwayat pengajuan yang sesuai dengan kriteria filter atau pencarian Anda.
+                  </p>
+                  {% else %}
+                  <h6 class="empty-title">Belum ada data pengajuan</h6>
+                  <p class="text-muted text-sm mt-1 mb-0">
+                    {% if form_def.slug == 'release-credit-limit' %}
+                      Belum ada riwayat pengajuan Release Credit Limit. Klik tombol di kanan atas untuk memulai pengajuan baru.
+                    {% elif form_def.slug == 'pengajuan-biaya' %}
+                      Belum ada riwayat pengajuan biaya. Klik tombol di kanan atas untuk memulai pengajuan baru.
                     {% else %}
-                      Belum ada riwayat pengajuan kontrak kerjasama. Klik tombol di kanan atas untuk memulai.
+                      Belum ada riwayat pengajuan kontrak. Klik tombol di kanan atas untuk memulai pengajuan baru.
                     {% endif %}
                   </p>
+                  {% endif %}
                   {% if search_query or status_filter != 'all' and status_filter or stage_filter %}
                   <div class="mt-3">
                     <a href="?" class="btn btn-sm btn-filter-reset d-inline-flex">
@@ -818,20 +835,16 @@
       {# Sisi Kiri: Hanya Info Teks Ringkasan Data #}
       <div class="d-flex align-items-center">
         <span class="pagination-info-text">
-          {% if paginator.count > 0 %}
-            Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ paginator.count }} submissions
-          {% else %}
-            Showing 0 submissions
-          {% endif %}
+          {{ pagination_info }}
         </span>
       </div>
 
       {# Sisi Kanan: Kontrol Dropdown Show + Navigasi Numerik Berjajar #}
       <div class="d-flex align-items-center gap-3">
         <div class="d-flex align-items-center gap-2">
-          <label for="perPageSelect" class="pagination-perpage-label mb-0">Show:</label>
-          <select id="perPageSelect" class="form-select form-select-sm page-len-select" aria-label="Show entries per page">
-            <option value="10" {% if per_page == 10 %}selected{% endif %}>10</option>
+          <label for="perPageSelect" class="pagination-perpage-label mb-0">Tampilkan:</label>
+          <select id="perPageSelect" class="form-select form-select-sm page-len-select" aria-label="Tampilkan entries per page">
+            <option value="15" {% if per_page == 15 %}selected{% endif %}>15</option>
             <option value="25" {% if per_page == 25 %}selected{% endif %}>25</option>
             <option value="50" {% if per_page == 50 %}selected{% endif %}>50</option>
             <option value="100" {% if per_page == 100 %}selected{% endif %}>100</option>
@@ -841,14 +854,14 @@
         {% if page_obj.has_other_pages %}
         <nav aria-label="Navigasi Halaman Pengajuan" class="d-flex align-items-center">
           <ul class="pagination pagination-sm mb-0 align-items-center">
-            {# Tombol Previous #}
+            {# Tombol Sebelumnya #}
             {% if page_obj.has_previous %}
               <li class="page-item">
-                <a class="page-link" href="?{% if query_params_no_page %}{{ query_params_no_page }}&{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Previous" title="Previous Page">&lsaquo;</a>
+                <a class="page-link" href="?{% if query_params_no_page %}{{ query_params_no_page }}&{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Sebelumnya" title="Halaman Sebelumnya"><i class="bi bi-chevron-left"></i> Sebelumnya</a>
               </li>
             {% else %}
               <li class="page-item disabled">
-                <span class="page-link" aria-hidden="true">&lsaquo;</span>
+                <span class="page-link" aria-hidden="true"><i class="bi bi-chevron-left"></i> Sebelumnya</span>
               </li>
             {% endif %}
 
@@ -865,14 +878,14 @@
               {% endif %}
             {% endfor %}
 
-            {# Tombol Next #}
+            {# Tombol Berikutnya #}
             {% if page_obj.has_next %}
               <li class="page-item">
-                <a class="page-link" href="?{% if query_params_no_page %}{{ query_params_no_page }}&{% endif %}page={{ page_obj.next_page_number }}" aria-label="Next" title="Next Page">&rsaquo;</a>
+                <a class="page-link" href="?{% if query_params_no_page %}{{ query_params_no_page }}&{% endif %}page={{ page_obj.next_page_number }}" aria-label="Berikutnya" title="Halaman Berikutnya">Berikutnya <i class="bi bi-chevron-right"></i></a>
               </li>
             {% else %}
               <li class="page-item disabled">
-                <span class="page-link" aria-hidden="true">&rsaquo;</span>
+                <span class="page-link" aria-hidden="true">Berikutnya <i class="bi bi-chevron-right"></i></span>
               </li>
             {% endif %}
           </ul>

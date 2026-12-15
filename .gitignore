@@ -50,3 +50,8 @@ scratch/
 backups/
 *.sql
 *.dump*
+
+# Kiro IDE & temporary planning docs
+.kiro/
+IMPLEMENTATION_VERIFICATION.md
+TECHNICAL_IMPLEMENTATION_PLAN_RCL_MULTIPLE_SO.md

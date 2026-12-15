@@ -43,7 +43,7 @@ class Command(BaseCommand):
             },
         )
 
-        # 2. SharedOptionLists (reuse existing cabang-list and brand-list)
+        # 2. SharedOptionList (reuse existing cabang-list)
         sol_cabang = SharedOptionList.objects.filter(slug="cabang-list").first()
         if not sol_cabang:
             sol_cabang = SharedOptionList.objects.create(
@@ -54,14 +54,6 @@ class Command(BaseCommand):
                     "Lampung", "Makassar", "Manado", "Medan", "Palembang", "Pekanbaru",
                     "Pontianak", "Pusat", "Samarinda", "Semarang", "Surabaya", "Yogyakarta",
                 ],
-            )
-
-        sol_brand = SharedOptionList.objects.filter(slug="brand-list").first()
-        if not sol_brand:
-            sol_brand = SharedOptionList.objects.create(
-                slug="brand-list",
-                name="Daftar Brand Royal",
-                items=["ELITE", "LADY", "ROYAL", "SERENITY", "CLASSIC"],
             )
 
         # 3. FormDefinition
@@ -114,8 +106,8 @@ class Command(BaseCommand):
                 "field_type": "text",
                 "required": False,
                 "readonly": True,
-                "placeholder": "Dibuat otomatis setelah memilih Brand",
-                "width": "third",
+                "placeholder": "Dibuat otomatis setelah Lookup Customer JDE",
+                "width": "half",
                 "section_name": "01. Informasi Dasar",
                 "order": 10,
             },
@@ -126,20 +118,9 @@ class Command(BaseCommand):
                 "required": True,
                 "placeholder": "Pilih Cabang",
                 "shared_option_list": sol_cabang,
-                "width": "third",
+                "width": "half",
                 "section_name": "01. Informasi Dasar",
                 "order": 20,
-            },
-            {
-                "field_name": "brand",
-                "field_label": "Brand",
-                "field_type": "select",
-                "required": True,
-                "placeholder": "Pilih Brand",
-                "shared_option_list": sol_brand,
-                "width": "third",
-                "section_name": "01. Informasi Dasar",
-                "order": 30,
             },
             # Section 02 — Informasi Toko
             {
@@ -151,6 +132,17 @@ class Command(BaseCommand):
                 "width": "half",
                 "section_name": "02. Informasi Toko",
                 "order": 40,
+            },
+            {
+                "field_name": "address_number_jde",
+                "field_label": "Address Number (JDE)",
+                "field_type": "text",
+                "required": True,
+                "readonly": True,
+                "placeholder": "Otomatis dari Lookup Customer JDE",
+                "width": "half",
+                "section_name": "02. Informasi Toko",
+                "order": 45,
             },
             {
                 "field_name": "nama_customer",
@@ -227,20 +219,32 @@ class Command(BaseCommand):
                 "field_name": "nomor_so",
                 "field_label": "Nomor SO",
                 "field_type": "text",
-                "required": True,
-                "placeholder": "Masukkan angka Nomor SO (0-9)",
+                "required": False,  # ✅ Changed to False - auto-synced from so_items repeater
+                "placeholder": "[DEPRECATED - Diisi otomatis dari Repeater SO Items]",
                 "regex_validation": r"^[0-9]+$",
                 "regex_error_message": "Nomor SO hanya boleh berisi digit angka (0-9) tanpa huruf, spasi, atau simbol.",
+                "help_text": "[DEPRECATED] Field ini tidak lagi digunakan untuk entry. Nomor SO diinput melalui Repeater 'Daftar Jenis SO & Nomor Order' (Level 1-2).",
                 "width": "half",
                 "section_name": "03. Informasi Sales Order",
                 "order": 120,
             },
             {
+                "field_name": "jenis_produk",
+                "field_label": "Jenis Produk",
+                "field_type": "select",
+                "required": True,
+                "choices": "Mattress\nFoam/Non Woven",
+                "width": "half",
+                "section_name": "03. Informasi Sales Order",
+                "order": 125,
+            },
+            {
                 "field_name": "jenis_so",
                 "field_label": "Jenis SO",
                 "field_type": "select",
-                "required": True,
+                "required": False,  # ✅ Changed to False - auto-synced from so_items repeater
                 "choices": "ZO, S6, S5, SG",
+                "help_text": "[DEPRECATED] Field ini tidak lagi digunakan untuk entry. Jenis SO diinput melalui Repeater 'Daftar Jenis SO & Nomor Order' (Level 1). Format pilihan: Mattress (ZO/SG) atau Foam/Non Woven (ZO/S5/S6/SG).",
                 "width": "half",
                 "section_name": "03. Informasi Sales Order",
                 "order": 130,
@@ -249,10 +253,11 @@ class Command(BaseCommand):
                 "field_name": "total_so",
                 "field_label": "Total SO",
                 "field_type": "text",
-                "required": True,
-                "placeholder": "0",
+                "required": False,  # ✅ Changed to False - auto-synced from so_items repeater
+                "placeholder": "[DEPRECATED - Dihitung otomatis dari Repeater SO Items]",
                 "regex_validation": r"^(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)$",
                 "regex_error_message": "Total SO hanya boleh berisi angka (0-9) tanpa huruf atau karakter simbol.",
+                "help_text": "[DEPRECATED] Field ini dihitung otomatis dari total semua No Order di dalam Repeater SO Items (Level 2 rows). Gunakan repeater untuk mengisi data SO.",
                 "width": "half",
                 "section_name": "03. Informasi Sales Order",
                 "order": 140,

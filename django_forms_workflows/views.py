@@ -361,15 +361,25 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
     now = timezone.now()
     if is_submit:
         curr_no = str(form_data.get("no_pengajuan") or "").strip()
-        if not curr_no or "otomatis" in curr_no.lower() or "/CL-" not in curr_no.upper():
+        cabang = form_data.get("cabang") or "PUSAT"
+        cab_clean = str(cabang).strip().upper().replace(" ", "") or "PUSAT"
+        addr_raw = str(form_data.get("address_number_jde") or "").strip()
+        addr_clean = _re.sub(r"[^A-Za-z0-9_-]", "", addr_raw).upper()
+
+        needs_regen = (
+            not curr_no
+            or "otomatis" in curr_no.lower()
+            or "/CL-" not in curr_no.upper()
+            or (addr_clean and f"/{addr_clean}/" not in curr_no.upper())
+            or f"/{cab_clean}/" not in curr_no.upper()
+        )
+        if addr_clean and needs_regen:
             from .company_profiles import (
                 format_official_cl_number,
                 get_next_spk_sequence,
                 resolve_company_profile,
             )
 
-            cabang = form_data.get("cabang") or "PUSAT"
-            brand = form_data.get("brand") or "LADY"
             req_user = getattr(request, "user", None)
             from django.db import transaction as _rcl_tx
             with _rcl_tx.atomic():
@@ -379,7 +389,7 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
                 c_prof = resolve_company_profile(form_data=form_data, user=req_user)
                 seq = get_next_spk_sequence(
                     cabang=cabang,
-                    brand=brand,
+                    brand=None,
                     year=now.year,
                     form_slug="release-credit-limit",
                     exclude_submission_id=submission_pk,
@@ -387,23 +397,67 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
                 )
                 no_gen = format_official_cl_number(
                     nomor=seq,
-                    brand=brand,
                     cabang=cabang,
+                    address_number=addr_clean,
                     date_val=now,
                     company_profile=c_prof,
                 )
                 form_data["no_pengajuan"] = no_gen
                 form_data["nomor_pengajuan"] = no_gen
 
-    raw_nomor = str(form_data.get("nomor_so") or "").strip()
-    if raw_nomor:
-        nomor_digits = _re.sub(r"[^0-9]", "", raw_nomor)
-        form_data["nomor_so"] = nomor_digits
+    # ═══ Process nested SO items ═══
+    so_items_raw = form_data.get("so_items", "[]")
+    so_items = []
+    try:
+        so_items = json.loads(so_items_raw) if isinstance(so_items_raw, str) else so_items_raw
+        if not isinstance(so_items, list):
+            so_items = []
+    except (json.JSONDecodeError, TypeError):
+        so_items = []
+    
+    # If so_items is populated, extract legacy fields for compatibility
+    if so_items:
+        all_jenis_so = []
+        all_nomor_so = []
+        total_sum = 0
+        
+        for block in so_items:
+            if isinstance(block, dict):
+                jenis_so_val = str(block.get("jenis_so", "")).strip().upper()
+                if jenis_so_val:
+                    all_jenis_so.append(jenis_so_val)
+                
+                orders = block.get("orders", [])
+                if isinstance(orders, list):
+                    for order in orders:
+                        if isinstance(order, dict):
+                            nomor_so_val = str(order.get("nomor_so", "")).strip()
+                            if nomor_so_val:
+                                all_nomor_so.append(nomor_so_val)
+                            
+                            total_so_val = order.get("total_so", 0)
+                            if total_so_val:
+                                try:
+                                    total_sum += int(total_so_val)
+                                except (ValueError, TypeError):
+                                    pass
+        
+        # Sync legacy fields from nested structure
+        unique_jenis_so = sorted(set(all_jenis_so))
+        form_data["jenis_so"] = ", ".join(unique_jenis_so)
+        form_data["nomor_so"] = ", ".join(sorted(set(all_nomor_so)))
+        form_data["total_so"] = str(total_sum)
+    else:
+        # Fallback: process legacy fields if so_items is empty
+        raw_nomor = str(form_data.get("nomor_so") or "").strip()
+        if raw_nomor:
+            nomor_digits = _re.sub(r"[^0-9]", "", raw_nomor)
+            form_data["nomor_so"] = nomor_digits
 
-    raw_total = str(form_data.get("total_so") or "").strip()
-    if raw_total:
-        digits = _re.sub(r"[^0-9]", "", raw_total)
-        form_data["total_so"] = digits
+        raw_total = str(form_data.get("total_so") or "").strip()
+        if raw_total:
+            digits = _re.sub(r"[^0-9]", "", raw_total)
+            form_data["total_so"] = digits
 
     raw_lampiran = form_data.get("lampiran_dokumen")
     items = []
@@ -462,9 +516,13 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
 
     from .services.release_credit_limit_workflow import (
         evaluate_rcl_approval_matrix,
+        sync_rcl_total_so_from_nested,
     )
 
     if is_submit:
+        # === SYNC total_so from nested so_items ===
+        form_data = sync_rcl_total_so_from_nested(form_data)
+        
         matrix = evaluate_rcl_approval_matrix(form_data)
         form_data["rcl_target_final_level"] = matrix["target_final_level"]
         form_data["rcl_target_final_label"] = matrix["target_final_label"]
@@ -950,15 +1008,15 @@ def form_submit(request, slug):
     else:
         # Authenticated permission checks for new submissions
         if not user_can_view_form(request.user, form_def):
-            messages.error(request, "You don't have permission to access this form.")
+            messages.error(request, "Anda tidak memiliki izin untuk mengakses formulir ini.")
             return redirect("forms_workflows:form_list")
         if not user_can_submit_form(request.user, form_def):
-            messages.error(request, "You don't have permission to submit this form.")
+            messages.error(request, "Anda tidak memiliki izin untuk mengirimkan formulir ini.")
             return redirect("forms_workflows:form_list")
 
     # ── Submission controls ─────────────────────────────────────────────
     if form_def.close_date and timezone.now() >= form_def.close_date:
-        messages.error(request, "This form is no longer accepting submissions.")
+        messages.error(request, "Formulir ini tidak lagi menerima pengajuan baru.")
         return redirect("forms_workflows:form_list")
 
     if not revision_submission:
@@ -970,7 +1028,7 @@ def form_submit(request, slug):
             )
             if submitted_count >= form_def.max_submissions:
                 messages.error(
-                    request, "This form has reached its maximum number of submissions."
+                    request, "Formulir ini telah mencapai jumlah maksimum pengajuan."
                 )
                 return redirect("forms_workflows:form_list")
 
@@ -983,7 +1041,7 @@ def form_submit(request, slug):
                 .exists()
             )
             if existing:
-                messages.error(request, "You have already submitted this form.")
+                messages.error(request, "Anda sudah mengirimkan formulir ini sebelumnya.")
                 return redirect("forms_workflows:form_submission_hub", slug=form_def.slug)
 
     # Drafts are only loaded when explicitly requested via draft_id / draft parameter
@@ -1410,7 +1468,7 @@ def form_submit(request, slug):
                     "forms_workflows:public_submission_confirmation",
                 )
 
-            messages.success(request, "Form submitted successfully.")
+            messages.success(request, "Formulir berhasil dikirimkan.")
             return redirect("forms_workflows:form_submission_hub", slug=form_def.slug)
     else:
         if revision_submission:
@@ -2171,7 +2229,7 @@ def form_submission_hub(request, slug):
     """
     Direct Form Submission Hub view.
     Renders a unified submissions table for a specific form definition,
-    with header CTA to create a new submission, search bar, and status filtering.
+    with header CTA to create a new submission, search bar, status filtering, and sorting.
     """
     form_def = get_object_or_404(FormDefinition, slug=slug, is_active=True)
     user = request.user
@@ -2266,18 +2324,20 @@ def form_submission_hub(request, slug):
         queryset=ContractSigningToken.objects.order_by("-id"),
     )
 
-    # Order newest first
+    # ═══ DEFAULT SORTING: Newest First (created_at DESC) ═══
+    # Always sort by newest first (-created_at) for consistent ordering
+    submissions_qs = submissions_qs.order_by("-created_at")
+
     submissions_qs = (
         submissions_qs.select_related(
             "submitter", "form_definition", "form_definition__category"
         )
         .prefetch_related(tasks_prefetch, tokens_prefetch)
-        .order_by("-created_at")
     )
 
-    # Whitelist & parse per_page (default 25, options [10, 25, 50, 100])
-    PER_PAGE_CHOICES = [10, 25, 50, 100]
-    DEFAULT_PER_PAGE = 25
+    # Whitelist & parse per_page (default 15, options [15, 25, 50, 100])
+    PER_PAGE_CHOICES = [15, 25, 50, 100]
+    DEFAULT_PER_PAGE = 15
     try:
         per_page = int(request.GET.get("per_page", DEFAULT_PER_PAGE))
         if per_page not in PER_PAGE_CHOICES:
@@ -2305,6 +2365,14 @@ def form_submission_hub(request, slug):
     if "page" in query_params:
         del query_params["page"]
     query_params_no_page = query_params.urlencode()
+    
+    # Detect if any filters/search are active (non-default)
+    has_active_filters = bool(
+        search_query or 
+        (status_filter and status_filter != "all") or 
+        stage_filter or
+        (per_page != DEFAULT_PER_PAGE)
+    )
 
     user_id = user.id
     user_group_ids = set(user.groups.values_list("id", flat=True))
@@ -2439,7 +2507,7 @@ def form_submission_hub(request, slug):
                 elif bool(sub.form_definition and sub.form_definition.slug == "pengajuan-biaya"):
                     stage_desc = active_task.workflow_stage.name or "Menunggu Review"
                     pic_name = pic_user_name or "-"
-                    status_label = "Pending Approval"
+                    status_label = "Menunggu Review"
                     status_subtext = stage_desc
                     badge_class = "badge-status-menunggu"
                 else:
@@ -2544,6 +2612,12 @@ def form_submission_hub(request, slug):
             "action_is_review": action_is_review,
         })
 
+    # Build pagination info text (Bahasa Indonesia)
+    if paginator.count > 0:
+        pagination_info = f"Menampilkan {page_obj.start_index()}–{page_obj.end_index()} dari {paginator.count} data"
+    else:
+        pagination_info = "Menampilkan 0 dari 0 data"
+
     return render(
         request,
         "django_forms_workflows/form_submission_hub.html",
@@ -2560,6 +2634,8 @@ def form_submission_hub(request, slug):
             "search_query": search_query,
             "status_filter": status_filter,
             "stage_filter": stage_filter,
+            "has_active_filters": has_active_filters,
+            "pagination_info": pagination_info,
             "submit_url": reverse("forms_workflows:form_submit", kwargs={"slug": form_def.slug}),
         },
     )
@@ -3020,7 +3096,8 @@ def release_credit_limit_evaluate_matrix(request):
             "jenis_hold": request.GET.get("jenis_hold", "C1"),
             "brand": request.GET.get("brand", ""),
             "jenis_so": request.GET.get("jenis_so", ""),
-            "acc_jenis_produk": request.GET.get("acc_jenis_produk") or request.GET.get("jenis_produk", ""),
+            "jenis_produk": request.GET.get("jenis_produk", ""),
+            "acc_jenis_produk": request.GET.get("acc_jenis_produk", ""),
             "total_so": request.GET.get("total_so", 0),
             "acc_rata_rata_omzet": request.GET.get("rata_rata_omzet", 0),
         }
@@ -3054,6 +3131,7 @@ def release_credit_limit_review_action(request, submission_id):
         get_pending_rcl_task,
         normalize_acc_jenis_produk,
         parse_rupiah_amount,
+        sync_rcl_total_so_from_nested,
         user_can_act_on_rcl_task,
     )
     from .workflow_engine import handle_approval, handle_rejection, handle_request_revision
@@ -3108,6 +3186,9 @@ def release_credit_limit_review_action(request, submission_id):
             fd["acc_jenis_produk"] = norm_jp
         elif "acc_jenis_produk" in request.POST:
             fd["acc_jenis_produk"] = ""
+
+        # === SYNC total_so from nested so_items before re-evaluating matrix ===
+        fd = sync_rcl_total_so_from_nested(fd)
 
         matrix = evaluate_rcl_approval_matrix(fd)
         fd["rcl_target_final_level"] = matrix["target_final_level"]
@@ -3250,6 +3331,9 @@ def release_credit_limit_review_action(request, submission_id):
         fd["acc_jenis_produk"] = norm_jp
         fd["acc_reviewed_by"] = request.user.get_full_name() or request.user.username
         fd["acc_reviewed_at"] = timezone.now().strftime("%d %b %Y, %H:%M WIB")
+
+        # === SYNC total_so from nested so_items before re-evaluating matrix ===
+        fd = sync_rcl_total_so_from_nested(fd)
 
         matrix = evaluate_rcl_approval_matrix(fd)
         fd["rcl_target_final_level"] = matrix["target_final_level"]
@@ -5983,14 +6067,6 @@ def form_next_spk_number(request, slug):
     user_company = ep.company if ep and ep.company else None
 
     cabang = request.GET.get("cabang") or user_branch
-    brand = request.GET.get("brand")
-    if not brand or str(brand).strip() in ("", "-- Select --", "—"):
-        return JsonResponse({
-            "success": False,
-            "error": "Brand Produk wajib dipilih terlebih dahulu.",
-            "nomor_spk": "",
-            "sequence": None,
-        })
     perusahaan = request.GET.get("perusahaan") or user_company
     year_str = request.GET.get("year")
     try:
@@ -5998,15 +6074,6 @@ def form_next_spk_number(request, slug):
     except (ValueError, TypeError):
         year = timezone.now().year
 
-    comp_prof = resolve_company_profile(
-        form_data={"cabang": cabang, "brand": brand, "perusahaan": perusahaan},
-        user=request.user,
-    )
-    if not perusahaan or str(perusahaan).strip() in ("", "-- Select --", "—"):
-        perusahaan = user_company or comp_prof.get("display_name", "PT Anugrah Cemerlang Abadi")
-
-    # Idempotency guard: nomor dikunci permanen jika submission bukan draft,
-    # atau jika masih draft namun cabang, brand, dan kode PT masih sama persis.
     draft_id_param = (
         request.GET.get("draft_id")
         or request.GET.get("draft")
@@ -6019,7 +6086,119 @@ def form_next_spk_number(request, slug):
         except (ValueError, TypeError):
             exclude_id = None
 
-    doc_prefix = "CL" if form_def.slug == "release-credit-limit" else "SK"
+    if form_def.slug == "release-credit-limit":
+        import re as _re_cl
+        from .company_profiles import format_official_cl_number
+
+        address_number = (
+            request.GET.get("address_number")
+            or request.GET.get("address_number_jde")
+            or ""
+        ).strip()
+        addr_clean = _re_cl.sub(r"[^A-Za-z0-9_-]", "", address_number).upper()
+        if not addr_clean:
+            return JsonResponse({
+                "success": False,
+                "error": "Lookup Customer JDE wajib dilakukan terlebih dahulu.",
+                "nomor_spk": "",
+                "sequence": None,
+            })
+
+        comp_prof = resolve_company_profile(
+            form_data={"cabang": cabang, "perusahaan": perusahaan},
+            user=request.user,
+        )
+        if not perusahaan or str(perusahaan).strip() in ("", "-- Select --", "—"):
+            perusahaan = user_company or comp_prof.get("display_name", "PT Anugrah Cemerlang Abadi")
+
+        if exclude_id:
+            existing_draft = FormSubmission.objects.filter(id=exclude_id, form_definition=form_def).first()
+            if existing_draft and existing_draft.form_data:
+                existing_cl = str(
+                    existing_draft.form_data.get("no_pengajuan")
+                    or existing_draft.form_data.get("nomor_pengajuan")
+                    or ""
+                ).strip()
+                if existing_cl and not any(x in existing_cl.upper() for x in ["OTOMATIS", "AUTO-", "____", "{"]):
+                    if existing_draft.status != "draft":
+                        return JsonResponse({
+                            "success": True,
+                            "sequence": None,
+                            "sequence_str": "",
+                            "nomor_spk": existing_cl,
+                            "cabang": cabang,
+                            "address_number": addr_clean,
+                            "perusahaan": perusahaan,
+                            "year": year,
+                            "is_locked_draft": True,
+                        })
+                    req_cab = str(cabang or "PUSAT").strip().upper().replace(" ", "")
+                    saved_cab = str(existing_draft.form_data.get("cabang") or "").strip().upper().replace(" ", "")
+                    saved_addr = _re_cl.sub(
+                        r"[^A-Za-z0-9_-]",
+                        "",
+                        str(existing_draft.form_data.get("address_number_jde") or "").strip(),
+                    ).upper()
+                    cab_ok = f"/{req_cab}/" in existing_cl.upper() and (not saved_cab or saved_cab == req_cab)
+                    addr_ok = f"/{addr_clean}/" in existing_cl.upper() and (not saved_addr or saved_addr == addr_clean)
+                    if cab_ok and addr_ok:
+                        return JsonResponse({
+                            "success": True,
+                            "sequence": None,
+                            "sequence_str": "",
+                            "nomor_spk": existing_cl,
+                            "cabang": cabang,
+                            "address_number": addr_clean,
+                            "perusahaan": perusahaan,
+                            "year": year,
+                            "is_locked_draft": True,
+                        })
+
+        next_seq = get_next_spk_sequence(
+            cabang=cabang,
+            brand=None,
+            perusahaan=perusahaan,
+            year=year,
+            form_slug=form_def.slug,
+            exclude_submission_id=exclude_id,
+            company_profile=comp_prof,
+        )
+        nomor_cl = format_official_cl_number(
+            nomor=next_seq,
+            cabang=cabang,
+            address_number=addr_clean,
+            date_val=timezone.now().date(),
+            company_profile=comp_prof,
+            perusahaan=perusahaan,
+        )
+        return JsonResponse({
+            "success": True,
+            "sequence": next_seq,
+            "sequence_str": f"{next_seq:03d}",
+            "nomor_spk": nomor_cl,
+            "cabang": cabang,
+            "address_number": addr_clean,
+            "perusahaan": perusahaan,
+            "year": year,
+        })
+
+    brand = request.GET.get("brand")
+    if not brand or str(brand).strip() in ("", "-- Select --", "—"):
+        return JsonResponse({
+            "success": False,
+            "error": "Brand Produk wajib dipilih terlebih dahulu.",
+            "nomor_spk": "",
+            "sequence": None,
+        })
+
+    comp_prof = resolve_company_profile(
+        form_data={"cabang": cabang, "brand": brand, "perusahaan": perusahaan},
+        user=request.user,
+    )
+    if not perusahaan or str(perusahaan).strip() in ("", "-- Select --", "—"):
+        perusahaan = user_company or comp_prof.get("display_name", "PT Anugrah Cemerlang Abadi")
+
+    doc_prefix = "SK"
 
     if exclude_id:
         existing_draft = FormSubmission.objects.filter(id=exclude_id, form_definition=form_def).first()

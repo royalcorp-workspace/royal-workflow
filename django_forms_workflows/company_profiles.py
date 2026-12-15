@@ -826,13 +826,53 @@ def format_official_cl_number(
     company_profile=None,
     perusahaan=None,
     submission_id=None,
+    address_number=None,
     **kwargs,
 ) -> str:
     """
     Format official Release Credit Limit number:
-    {SEQ:3}/CL-{KODE_PT}/{CABANG}/{BRAND}/{BULAN_ROMAWI}/{TAHUN}
-    Example: 001/CL-RAS/PUSAT/LADY/XI/2026
+    {SEQ:3}/CL-{KODE_PT}/{CABANG}/{ADDRESS_NUMBER_JDE}/{BULAN_ROMAWI}/{TAHUN}
+    Example: 013/CL-ACA/PUSAT/12345678/XII/2026
     """
+    import datetime as _dt
+    import re as _re
+
+    if address_number is not None and str(address_number).strip():
+        if date_val is None:
+            date_val = _dt.date.today()
+        elif isinstance(date_val, _dt.datetime):
+            date_val = date_val.date()
+
+        try:
+            nomor_int = int(nomor)
+        except (ValueError, TypeError):
+            nomor_int = 1
+        nomor_str = f"{nomor_int:03d}"
+
+        prof = company_profile
+        if not prof:
+            f_data = {}
+            if perusahaan:
+                f_data["perusahaan"] = perusahaan
+            if cabang:
+                f_data["cabang"] = cabang
+            prof = resolve_company_profile(form_data=f_data)
+
+        pt_code = prof.get("short_code", "ACA") if isinstance(prof, dict) else "ACA"
+
+        cabang_str = str(cabang or "PUSAT").strip().upper().replace(" ", "")
+        if not cabang_str or cabang_str in ("—", "-"):
+            cabang_str = "PUSAT"
+
+        addr_clean = _re.sub(r"[^A-Za-z0-9_-]", "", str(address_number).strip()).upper()
+        if not addr_clean:
+            addr_clean = "0"
+
+        m_int = date_val.month if 1 <= date_val.month <= 12 else 1
+        m_roman = ROMAN_MONTHS[m_int] if m_int < len(ROMAN_MONTHS) else "X"
+        y_str = str(date_val.year)
+        return f"{nomor_str}/CL-{pt_code}/{cabang_str}/{addr_clean}/{m_roman}/{y_str}"
+
     return format_official_spk_number(
         nomor=nomor,
         brand=brand,
