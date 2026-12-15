@@ -35,6 +35,7 @@
 
     var KATEGORI_MAPPING = {
         'ATK': {
+            tipe: 'Barang',
             pic: 'Rina Kartika',
             items: [
                 'Kertas HVS A4 75/80 gr',
@@ -52,6 +53,7 @@
             defaultSatuan: 'Rim'
         },
         'Perlengkapan Kantor & RT': {
+            tipe: 'Barang',
             pic: 'Rina Kartika',
             items: [
                 'Air Minum Galon',
@@ -68,6 +70,7 @@
             defaultSatuan: 'Galon'
         },
         'IT & Komunikasi': {
+            tipe: 'Barang',
             pic: 'Andi Wijaya',
             items: [
                 'Kabel LAN Cat6 + RJ45',
@@ -84,6 +87,7 @@
             defaultSatuan: 'Unit'
         },
         'Pemeliharaan & Gedung (Maintenance)': {
+            tipe: 'Non-Barang',
             pic: 'Budi Santoso',
             items: [
                 'Cuci & Servis Berkala AC Cabang',
@@ -99,6 +103,7 @@
             defaultSatuan: 'Unit'
         },
         'Operasional Kendaraan & Transportasi': {
+            tipe: 'Non-Barang',
             pic: 'Hendra Gunawan',
             items: [
                 'BBM Operasional Kendaraan',
@@ -112,6 +117,7 @@
             defaultSatuan: 'Liter'
         },
         'Sales, Marketing & Promosi': {
+            tipe: 'Non-Barang',
             pic: 'Sari Wulandari',
             items: [
                 'Cetak Spanduk / Banner / X-Banner',
@@ -126,6 +132,7 @@
             defaultSatuan: 'Pcs'
         },
         'Bahan Baku': {
+            tipe: 'Barang',
             pic: 'Budi Santoso',
             items: [
                 'Bahan Baku Produksi Utama',
@@ -426,19 +433,22 @@
                     '<table class="table table-bordered table-hover align-middle mb-2" id="table_item_pengajuan">' +
                         '<thead class="table-light">' +
                             '<tr>' +
-                                '<th style="width: 48px;" class="text-center">No</th>' +
-                                '<th style="min-width: 260px;">Deskripsi</th>' +
-                                '<th style="min-width: 90px; width: 95px;">Qty</th>' +
-                                '<th style="min-width: 155px; width: 160px;">Satuan</th>' +
-                                '<th style="min-width: 175px; width: 185px;">Harga Satuan</th>' +
-                                '<th style="min-width: 155px; width: 165px;">Subtotal</th>' +
-                                '<th style="width: 56px;" class="text-center">Aksi</th>' +
+                                '<th style="width: 42px;" class="text-center">No</th>' +
+                                '<th style="min-width: 120px; width: 125px;">Tipe</th>' +
+                                '<th style="min-width: 185px; width: 195px;">Kategori</th>' +
+                                '<th style="min-width: 135px; width: 145px;">PIC Pusat</th>' +
+                                '<th style="min-width: 210px;">Deskripsi Item / Jasa</th>' +
+                                '<th style="min-width: 75px; width: 80px;">Qty</th>' +
+                                '<th style="min-width: 130px; width: 135px;">Satuan</th>' +
+                                '<th style="min-width: 155px; width: 165px;">Harga Satuan</th>' +
+                                '<th style="min-width: 145px; width: 155px;">Subtotal</th>' +
+                                '<th style="width: 50px;" class="text-center">Aksi</th>' +
                             '</tr>' +
                         '</thead>' +
                         '<tbody id="tbody_item_pengajuan"></tbody>' +
                         '<tfoot class="table-light fw-bold">' +
                             '<tr>' +
-                                '<td colspan="5" class="text-end py-2.5">Total Pengajuan:</td>' +
+                                '<td colspan="8" class="text-end py-2.5">Total Pengajuan:</td>' +
                                 '<td class="text-primary fs-5 font-monospace py-2.5" id="table_total_nominal">Rp 0</td>' +
                                 '<td></td>' +
                             '</tr>' +
@@ -527,16 +537,27 @@
             fCabang.className = 'col-md-6 mb-3';
             row1_2.appendChild(fCabang);
         }
-        if (fKategori) {
-            fKategori.className = 'col-md-6 mb-3';
-            row1_2.appendChild(fKategori);
-        }
+        var fJenisWrap = document.createElement('div');
+        fJenisWrap.className = 'col-md-6 mb-3';
+        fJenisWrap.innerHTML =
+            '<label for="select_jenis_pengajuan" class="form-label fw-semibold">Jenis Pengajuan <span class="text-danger">*</span></label>' +
+            '<select id="select_jenis_pengajuan" class="form-select">' +
+                '<option value="Barang">Barang</option>' +
+                '<option value="Non-Barang">Non-Barang</option>' +
+                '<option value="Keduanya" selected>Keduanya (Barang &amp; Non-Barang)</option>' +
+            '</select>' +
+            '<div class="form-text text-muted" style="font-size: 11px;">Pilih Barang, Non-Barang, atau Keduanya untuk menggabungkan beberapa kategori dalam 1 form.</div>';
+        row1_2.appendChild(fJenisWrap);
         sec1Body.appendChild(row1_2);
+
+        if (fKategori) fKategori.style.display = 'none';
 
         var row1_3 = document.createElement('div');
         row1_3.className = 'row g-3';
         if (fPic) {
             fPic.className = 'col-md-6 mb-3';
+            var picLbl = fPic.querySelector('label');
+            if (picLbl) picLbl.innerHTML = 'Ringkasan PIC Pusat &amp; Kategori';
             row1_3.appendChild(fPic);
         }
         if (fCatatan) {
@@ -544,6 +565,13 @@
             row1_3.appendChild(fCatatan);
         }
         sec1Body.appendChild(row1_3);
+
+        var selectJenisEl = document.getElementById('select_jenis_pengajuan');
+        if (selectJenisEl) {
+            selectJenisEl.addEventListener('change', function () {
+                applyJenisToAllRows(selectJenisEl.value);
+            });
+        }
 
         // Synchronize Kategori Barang -> PIC Mapping
         function syncPicMapping() {
@@ -625,6 +653,7 @@
                         }
                     });
                     syncPicMapping();
+                    refreshAllRowKategoriDropdowns();
                 }
                 if (cfg && Array.isArray(cfg.satuan_options) && cfg.satuan_options.length > 0) {
                     SATUAN_OPTIONS = cfg.satuan_options.slice();
@@ -903,9 +932,90 @@
             return cat.items;
         }
 
+        function getCategoriesByTipe(tipe) {
+            var keys = Object.keys(KATEGORI_MAPPING);
+            if (!tipe || tipe === 'Keduanya') return keys;
+            var filtered = keys.filter(function (k) {
+                return (KATEGORI_MAPPING[k] && KATEGORI_MAPPING[k].tipe ? KATEGORI_MAPPING[k].tipe : 'Barang') === tipe;
+            });
+            return filtered.length > 0 ? filtered : keys;
+        }
+
+        function buildKategoriOptionsHtml(tipe, selectedKat) {
+            var cats = getCategoriesByTipe(tipe);
+            var html = '';
+            var matched = false;
+            cats.forEach(function (k) {
+                var isSel = (selectedKat === k);
+                if (isSel) matched = true;
+                html += '<option value="' + k.replace(/"/g, '&quot;') + '"' + (isSel ? ' selected' : '') + '>' + k + '</option>';
+            });
+            if (selectedKat && !matched && KATEGORI_MAPPING[selectedKat]) {
+                html += '<option value="' + selectedKat.replace(/"/g, '&quot;') + '" selected>' + selectedKat + '</option>';
+            }
+            return html;
+        }
+
+        function applyJenisToAllRows(jenisVal) {
+            if (!tbodyItems) return;
+            var rows = tbodyItems.querySelectorAll('tr.item-pengajuan-row');
+            rows.forEach(function (row) {
+                var selTipe = row.querySelector('.item-select-tipe');
+                var selKat = row.querySelector('.item-select-kategori');
+                var inpPic = row.querySelector('.item-input-pic');
+                if (!selTipe || !selKat) return;
+                if (jenisVal === 'Barang' || jenisVal === 'Non-Barang') {
+                    selTipe.value = jenisVal;
+                    selTipe.disabled = true;
+                } else {
+                    selTipe.disabled = false;
+                }
+                var allowedCats = getCategoriesByTipe(selTipe.value);
+                var curKat = selKat.value;
+                var nextKat = allowedCats.indexOf(curKat) !== -1 ? curKat : (allowedCats[0] || curKat);
+                selKat.innerHTML = buildKategoriOptionsHtml(selTipe.value, nextKat);
+                if (inpPic) {
+                    inpPic.value = (KATEGORI_MAPPING[nextKat] && KATEGORI_MAPPING[nextKat].pic) || 'Rina Kartika';
+                }
+            });
+            recalculateItemTable();
+        }
+
+        function refreshAllRowKategoriDropdowns() {
+            if (!tbodyItems) return;
+            var rows = tbodyItems.querySelectorAll('tr.item-pengajuan-row');
+            rows.forEach(function (row) {
+                var selTipe = row.querySelector('.item-select-tipe');
+                var selKat = row.querySelector('.item-select-kategori');
+                var inpPic = row.querySelector('.item-input-pic');
+                if (!selTipe || !selKat) return;
+                var curKat = selKat.value;
+                selKat.innerHTML = buildKategoriOptionsHtml(selTipe.value, curKat);
+                var chosen = selKat.value;
+                if (inpPic) {
+                    inpPic.value = (KATEGORI_MAPPING[chosen] && KATEGORI_MAPPING[chosen].pic) || 'Rina Kartika';
+                }
+            });
+            recalculateItemTable();
+        }
+
         function createItemRow(itemData, index) {
             var tr = document.createElement('tr');
             tr.className = 'item-pengajuan-row';
+
+            var jenisHeader = document.getElementById('select_jenis_pengajuan');
+            var headerMode = jenisHeader ? jenisHeader.value : 'Keduanya';
+            var defaultKat = (inputKategori && inputKategori.value) ? inputKategori.value : 'ATK';
+            var initKat = itemData.kategori || itemData.kategori_barang || defaultKat;
+            var initTipe = itemData.tipe || (KATEGORI_MAPPING[initKat] && KATEGORI_MAPPING[initKat].tipe) || 'Barang';
+            if (headerMode === 'Barang' || headerMode === 'Non-Barang') {
+                initTipe = headerMode;
+                var avail = getCategoriesByTipe(initTipe);
+                if (avail.indexOf(initKat) === -1 && avail.length > 0) {
+                    initKat = avail[0];
+                }
+            }
+            var initPic = itemData.pic || (KATEGORI_MAPPING[initKat] && KATEGORI_MAPPING[initKat].pic) || 'Rina Kartika';
 
             var currentSatuan = itemData.satuan || '';
             var satuanOptionsHtml = '<option value=""' + (!currentSatuan ? ' selected' : '') + '>Pilih Satuan</option>';
@@ -920,11 +1030,24 @@
             var hargaNum = parseRupiah(rawHarga);
             var hargaAttrVal = hargaNum > 0 ? formatRibuan(hargaNum) : '';
             var subtotalVal = qtyVal * hargaNum;
+            var tipeDisabledAttr = (headerMode === 'Barang' || headerMode === 'Non-Barang') ? ' disabled' : '';
 
             tr.innerHTML = 
                 '<td class="text-center fw-bold row-index-cell">' + (index + 1) + '</td>' +
                 '<td>' +
-                    '<input type="text" class="form-control form-control-sm item-input-desc" placeholder="Ketik deskripsi / nama item yang diajukan..." value="' + descVal + '" required>' +
+                    '<select class="form-select form-select-sm item-select-tipe"' + tipeDisabledAttr + '>' +
+                        '<option value="Barang"' + (initTipe === 'Barang' ? ' selected' : '') + '>Barang</option>' +
+                        '<option value="Non-Barang"' + (initTipe === 'Non-Barang' ? ' selected' : '') + '>Non-Barang</option>' +
+                    '</select>' +
+                '</td>' +
+                '<td>' +
+                    '<select class="form-select form-select-sm item-select-kategori" required>' + buildKategoriOptionsHtml(initTipe, initKat) + '</select>' +
+                '</td>' +
+                '<td>' +
+                    '<input type="text" class="form-control form-control-sm bg-light fw-semibold text-dark item-input-pic" value="' + String(initPic).replace(/"/g, '&quot;') + '" readonly tabindex="-1">' +
+                '</td>' +
+                '<td>' +
+                    '<input type="text" class="form-control form-control-sm item-input-desc" placeholder="Ketik deskripsi / nama item atau jasa..." value="' + descVal + '" required>' +
                 '</td>' +
                 '<td>' +
                     '<input type="number" class="form-control form-control-sm text-center item-input-qty" min="1" value="' + qtyVal + '">' +
@@ -948,11 +1071,33 @@
                 '</td>';
 
             // Event bindings
+            var selectTipe = tr.querySelector('.item-select-tipe');
+            var selectKategori = tr.querySelector('.item-select-kategori');
+            var inputRowPic = tr.querySelector('.item-input-pic');
             var inputDesc = tr.querySelector('.item-input-desc');
             var inputQty = tr.querySelector('.item-input-qty');
             var selectSatuan = tr.querySelector('.item-select-satuan');
             var inputHarga = tr.querySelector('.item-input-harga');
             var btnDelete = tr.querySelector('.btn-delete-item-row');
+
+            selectTipe.addEventListener('change', function () {
+                var cats = getCategoriesByTipe(selectTipe.value);
+                var nextK = cats.indexOf(selectKategori.value) !== -1 ? selectKategori.value : (cats[0] || '');
+                selectKategori.innerHTML = buildKategoriOptionsHtml(selectTipe.value, nextK);
+                var chosenK = selectKategori.value;
+                if (inputRowPic) {
+                    inputRowPic.value = (KATEGORI_MAPPING[chosenK] && KATEGORI_MAPPING[chosenK].pic) || 'Rina Kartika';
+                }
+                recalculateItemTable();
+            });
+
+            selectKategori.addEventListener('change', function () {
+                var chosenK = selectKategori.value;
+                if (inputRowPic) {
+                    inputRowPic.value = (KATEGORI_MAPPING[chosenK] && KATEGORI_MAPPING[chosenK].pic) || 'Rina Kartika';
+                }
+                recalculateItemTable();
+            });
 
             inputDesc.addEventListener('input', function () {
                 recalculateItemTable();
@@ -1014,13 +1159,24 @@
             var totalSum = 0;
             var serializedItems = [];
             var rincianLines = [];
+            var uniqueKats = [];
+            var uniquePics = [];
 
             rows.forEach(function (row, idx) {
+                var selectTipe = row.querySelector('.item-select-tipe');
+                var selectKat = row.querySelector('.item-select-kategori');
+                var inputRowPic = row.querySelector('.item-input-pic');
                 var inputDesc = row.querySelector('.item-input-desc');
                 var inputQty = row.querySelector('.item-input-qty');
                 var selectSatuan = row.querySelector('.item-select-satuan');
                 var inputHarga = row.querySelector('.item-input-harga');
                 var subtotalCell = row.querySelector('.item-val-subtotal');
+
+                var rowTipe = selectTipe ? selectTipe.value : 'Barang';
+                var rowKat = selectKat ? selectKat.value : (inputKategori ? inputKategori.value : 'ATK');
+                var rowPic = inputRowPic ? inputRowPic.value : ((KATEGORI_MAPPING[rowKat] && KATEGORI_MAPPING[rowKat].pic) || 'Rina Kartika');
+                if (rowKat && uniqueKats.indexOf(rowKat) === -1) uniqueKats.push(rowKat);
+                if (rowPic && uniquePics.indexOf(rowPic) === -1) uniquePics.push(rowPic);
 
                 var desc = inputDesc ? inputDesc.value.trim() : '';
                 if (!desc) {
@@ -1040,6 +1196,9 @@
 
                 serializedItems.push({
                     no: idx + 1,
+                    tipe: rowTipe,
+                    kategori: rowKat,
+                    pic: rowPic,
                     deskripsi: desc,
                     nama: desc,
                     qty: qty,
@@ -1049,8 +1208,15 @@
                     subtotal: subtotal
                 });
 
-                rincianLines.push((idx + 1) + '. ' + desc + ' (' + qty + ' ' + satuan + ' @ ' + formatRupiah(harga) + ') = ' + formatRupiah(subtotal));
+                rincianLines.push((idx + 1) + '. [' + rowTipe + ' - ' + rowKat + ' | PIC: ' + rowPic + '] ' + desc + ' (' + qty + ' ' + satuan + ' @ ' + formatRupiah(harga) + ') = ' + formatRupiah(subtotal));
             });
+
+            if (inputKategori && uniqueKats.length > 0) {
+                inputKategori.value = uniqueKats[0];
+            }
+            if (inputPic && uniquePics.length > 0) {
+                inputPic.value = uniquePics.join(', ') + (uniqueKats.length > 1 ? ' (' + uniqueKats.join(', ') + ')' : ' (' + (uniqueKats[0] || '') + ')');
+            }
 
             // Update UI
             if (lblTableTotal) lblTableTotal.textContent = formatRupiah(totalSum);
