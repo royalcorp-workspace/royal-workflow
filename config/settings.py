@@ -188,6 +188,7 @@ if USE_S3:
         if os.getenv('AWS_USE_PATH_STYLE_ENDPOINT', 'true').lower() in ('true', '1', 'yes')
         else 'virtual'
     )
+    AWS_S3_SIGNATURE_VERSION = os.getenv('AWS_S3_SIGNATURE_VERSION', 's3v4')
     AWS_QUERYSTRING_AUTH = os.getenv('AWS_QUERYSTRING_AUTH', 'false').lower() in ('true', '1', 'yes')
     AWS_DEFAULT_ACL = None
     AWS_S3_FILE_OVERWRITE = False
