@@ -32,8 +32,10 @@
          */
         function getFieldGroup(name) {
             const input = getFieldInput(name);
-            if (!input) return null;
-            return input.closest('.mb-3, .form-group, [id^="div_id_"]') || input.parentElement;
+            if (!input || input.type === 'hidden') return null;
+            const grp = input.closest('.mb-3, .form-group, [id^="div_id_"]');
+            if (grp && grp !== formEl && !grp.classList.contains('form-fields-wrapper')) return grp;
+            return null;
         }
 
         /**
@@ -266,11 +268,13 @@
                         jenisSoSelect.appendChild(opt);
                     });
 
-                    // Restore previous value if still available
-                    if (previousValue && !usedJenisSo.has(previousValue)) {
+                    // Restore previous value if still valid for the selected product
+                    if (previousValue && allowedJenisSo.includes(previousValue) && !usedJenisSo.has(previousValue)) {
                         jenisSoSelect.value = previousValue;
-                    } else {
+                    } else if (selectedValue && allowedJenisSo.includes(selectedValue) && !usedJenisSo.has(selectedValue)) {
                         jenisSoSelect.value = selectedValue;
+                    } else {
+                        jenisSoSelect.value = '';
                     }
                 }
             }
@@ -364,231 +368,268 @@
         }
 
         /**
-         * Add a new No Order row with pre-filled data
+         * Format digits with thousand-separator dots (e.g. 15000000 -> 15.000.000)
          */
+        function formatThousandDigits(val) {
+            const digits = String(val || '').replace(/[^0-9]/g, '');
+            if (!digits) return '';
+            return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+
+        /**
+         * Show a lightweight non-blocking numeric hint inside a repeater block
+         */
+        function showBlockNumericHint(blockEl, message) {
+            if (!blockEl) return;
+            const actionBar = blockEl.querySelector('.so-action-bar');
+            const anchor = actionBar || blockEl;
+            let hintEl = blockEl.querySelector('.rcl-repeater-numeric-hint');
+            if (!hintEl) {
+                hintEl = document.createElement('div');
+                hintEl.className = 'rcl-repeater-numeric-hint text-danger small mt-1';
+                hintEl.style.fontSize = '11.5px';
+                anchor.insertAdjacentElement('beforebegin', hintEl);
+            }
+            hintEl.innerHTML = `<i class="bi bi-shield-exclamation me-1"></i>${message}`;
+            hintEl.style.display = 'block';
+            clearTimeout(hintEl._hideTimer);
+            hintEl._hideTimer = setTimeout(() => {
+                if (hintEl) hintEl.style.display = 'none';
+            }, 2200);
+        }
+
+        /**
+         * Attach strict 0-9 numeric guard (keydown, beforeinput, paste, drop, compositionend, input)
+         */
+        function attachRepeaterNumericGuard(inputEl, { formatDisplay, onBlocked, onValidInput }) {
+            if (!inputEl) return;
+            inputEl.setAttribute('inputmode', 'numeric');
+            inputEl.setAttribute('autocomplete', 'off');
+            inputEl.setAttribute('pattern', formatDisplay ? '[0-9.]*' : '[0-9]*');
+
+            const allowedNavKeys = new Set([
+                'Backspace', 'Delete', 'Tab', 'Escape', 'Enter',
+                'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End',
+            ]);
+
+            function applyWithCaret(rawVal, digitsBeforeCaret) {
+                const formatted = formatDisplay
+                    ? formatDisplay(rawVal)
+                    : String(rawVal || '').replace(/[^0-9]/g, '');
+                if (formatted !== inputEl.value) {
+                    inputEl.value = formatted;
+                }
+                if (digitsBeforeCaret !== null && document.activeElement === inputEl) {
+                    let newPos = 0;
+                    if (digitsBeforeCaret > 0) {
+                        let seen = 0;
+                        newPos = formatted.length;
+                        for (let i = 0; i < formatted.length; i++) {
+                            if (/[0-9]/.test(formatted[i])) seen++;
+                            if (seen >= digitsBeforeCaret) {
+                                newPos = i + 1;
+                                break;
+                            }
+                        }
+                    }
+                    try {
+                        inputEl.setSelectionRange(newPos, newPos);
+                    } catch (_) { /* ignore non-selectable edge */ }
+                }
+            }
+
+            function insertCleanChunk(rawChunk) {
+                const hadNonDigits = /[^0-9]/.test(rawChunk);
+                const cleanDigits = rawChunk.replace(/[^0-9]/g, '');
+                if (!cleanDigits) {
+                    if (hadNonDigits && onBlocked) onBlocked();
+                    return;
+                }
+                const start = inputEl.selectionStart ?? inputEl.value.length;
+                const end = inputEl.selectionEnd ?? start;
+                const merged = inputEl.value.slice(0, start) + cleanDigits + inputEl.value.slice(end);
+                const digitsBefore = (inputEl.value.slice(0, start) + cleanDigits).replace(/[^0-9]/g, '').length;
+                applyWithCaret(merged, digitsBefore);
+                if (hadNonDigits && onBlocked) onBlocked();
+                if (onValidInput) onValidInput();
+            }
+
+            inputEl.addEventListener('keydown', (e) => {
+                if (e.ctrlKey || e.metaKey || e.altKey || allowedNavKeys.has(e.key)) {
+                    return;
+                }
+                if ((e.key && e.key.length === 1 && !/^[0-9]$/.test(e.key)) || e.key === 'Dead') {
+                    e.preventDefault();
+                    if (onBlocked) onBlocked();
+                }
+            });
+
+            const guardedTypes = new Set([
+                'insertText', 'insertCompositionText', 'insertFromComposition',
+                'insertReplacementText', 'insertFromDrop', 'insertFromPaste',
+            ]);
+            inputEl.addEventListener('beforeinput', (e) => {
+                const chunk = e.data !== null && e.data !== undefined
+                    ? String(e.data)
+                    : (e.dataTransfer ? (e.dataTransfer.getData('text/plain') || e.dataTransfer.getData('text') || '') : '');
+                if (!chunk) return;
+                if (guardedTypes.has(e.inputType) && /[^0-9]/.test(chunk)) {
+                    e.preventDefault();
+                    insertCleanChunk(chunk);
+                }
+            });
+
+            inputEl.addEventListener('paste', (e) => {
+                const clip = e.clipboardData || window.clipboardData;
+                if (!clip) return;
+                e.preventDefault();
+                insertCleanChunk(clip.getData('text/plain') || clip.getData('text') || '');
+            });
+
+            inputEl.addEventListener('drop', (e) => {
+                e.preventDefault();
+                const dt = e.dataTransfer;
+                if (!dt) return;
+                insertCleanChunk(dt.getData('text/plain') || dt.getData('text') || '');
+            });
+
+            ['compositionend', 'input'].forEach((evtName) => {
+                inputEl.addEventListener(evtName, () => {
+                    const raw = inputEl.value || '';
+                    const invalidRe = formatDisplay ? /[^0-9.]/ : /[^0-9]/;
+                    const hadNonDigits = invalidRe.test(raw);
+                    const caret = inputEl.selectionStart;
+                    const digitsBefore = caret !== null
+                        ? raw.slice(0, caret).replace(/[^0-9]/g, '').length
+                        : null;
+                    applyWithCaret(raw, digitsBefore);
+                    if (hadNonDigits && onBlocked) onBlocked();
+                    if (onValidInput) onValidInput();
+                });
+            });
+        }
+
+        /**
+         * Create and append a No Order row inside a SO block (shared by empty & hydrated rows)
+         */
+        function createNoOrderRow(blockEl, nomorSo = '', totalSo = 0) {
+            if (!blockEl) return;
+
+            const ordersTable = blockEl.querySelector('[data-so-orders-tbody]');
+            if (!ordersTable) return;
+
+            const rowIdx = ordersTable.querySelectorAll('tr[data-so-order-row]').length + 1;
+
+            const tr = document.createElement('tr');
+            tr.setAttribute('data-so-order-row', '');
+
+            // Nomor SO cell
+            const tdNomor = document.createElement('td');
+            const nomorInput = document.createElement('input');
+            nomorInput.type = 'text';
+            nomorInput.className = 'form-control form-control-sm';
+            nomorInput.style.fontSize = '12px';
+            nomorInput.style.fontFamily = "'Courier New', monospace";
+            nomorInput.style.height = '36px';
+            nomorInput.placeholder = `No Order ${rowIdx}`;
+            nomorInput.value = String(nomorSo || '').replace(/[^0-9]/g, '');
+            nomorInput.setAttribute('data-so-nomor-so-input', '');
+            tdNomor.appendChild(nomorInput);
+
+            // Total SO cell
+            const tdTotal = document.createElement('td');
+            tdTotal.style.textAlign = 'right';
+            const totalInput = document.createElement('input');
+            totalInput.type = 'text';
+            totalInput.className = 'form-control form-control-sm';
+            totalInput.style.fontSize = '12px';
+            totalInput.style.fontFamily = "'Courier New', monospace";
+            totalInput.style.textAlign = 'right';
+            totalInput.style.height = '36px';
+            totalInput.style.paddingRight = '2.25rem';
+            totalInput.placeholder = 'Rp 0';
+            const initialDigits = String(totalSo || '').replace(/[^0-9]/g, '');
+            totalInput.value = parseInt(initialDigits || '0', 10) > 0 ? formatThousandDigits(initialDigits) : '';
+            totalInput.setAttribute('data-so-total-so-input', '');
+            tdTotal.appendChild(totalInput);
+
+            // Remove button cell
+            const tdRemove = document.createElement('td');
+            tdRemove.style.textAlign = 'center';
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'btn btn-sm btn-outline-danger';
+            removeBtn.innerHTML = '<i class="bi bi-trash"></i>';
+            removeBtn.style.minWidth = '32px';
+            removeBtn.onclick = (e) => {
+                e.preventDefault();
+                removeNoOrderRow(tr);
+            };
+            tdRemove.appendChild(removeBtn);
+
+            const refreshTotals = () => {
+                recalculateBlockSubtotal(blockEl);
+                recalculateGrandTotal();
+            };
+
+            attachRepeaterNumericGuard(nomorInput, {
+                formatDisplay: null,
+                onBlocked: () => showBlockNumericHint(blockEl, 'No. Order hanya boleh diisi angka (0-9).'),
+                onValidInput: refreshTotals,
+            });
+
+            attachRepeaterNumericGuard(totalInput, {
+                formatDisplay: formatThousandDigits,
+                onBlocked: () => showBlockNumericHint(blockEl, 'Total SO hanya boleh diisi angka (0-9).'),
+                onValidInput: refreshTotals,
+            });
+
+            nomorInput.addEventListener('change', () => {
+                validateNomorSoUniqueness(nomorInput, blockEl);
+                refreshTotals();
+            });
+
+            totalInput.addEventListener('change', refreshTotals);
+
+            tr.appendChild(tdNomor);
+            tr.appendChild(tdTotal);
+            tr.appendChild(tdRemove);
+            ordersTable.appendChild(tr);
+
+            refreshTotals();
+        }
+
         function addNoOrderRowWithData(blockEl, nomorSo = '', totalSo = 0) {
-            if (!blockEl) return;
-
-            const ordersTable = blockEl.querySelector('[data-so-orders-tbody]');
-            if (!ordersTable) return;
-
-            const rowIdx = ordersTable.querySelectorAll('tr[data-so-order-row]').length + 1;
-
-            const tr = document.createElement('tr');
-            tr.setAttribute('data-so-order-row', '');
-
-            // Nomor SO cell
-            const tdNomor = document.createElement('td');
-            const nomorInput = document.createElement('input');
-            nomorInput.type = 'text';
-            nomorInput.className = 'form-control form-control-sm';
-            nomorInput.style.fontSize = '12px';
-            nomorInput.style.fontFamily = "'Courier New', monospace";
-            nomorInput.style.height = '36px';
-            nomorInput.placeholder = `No Order ${rowIdx}`;
-            nomorInput.inputMode = 'numeric';
-            nomorInput.value = String(nomorSo || '');
-            nomorInput.setAttribute('data-so-nomor-so-input', '');
-            tdNomor.appendChild(nomorInput);
-
-            // Total SO cell
-            const tdTotal = document.createElement('td');
-            tdTotal.style.textAlign = 'right';
-            const totalInput = document.createElement('input');
-            totalInput.type = 'text';
-            totalInput.className = 'form-control form-control-sm';
-            totalInput.style.fontSize = '12px';
-            totalInput.style.fontFamily = "'Courier New', monospace";
-            totalInput.style.textAlign = 'right';
-            totalInput.style.height = '36px';
-            totalInput.style.paddingRight = '2.25rem';
-            totalInput.placeholder = 'Rp 0';
-            totalInput.inputMode = 'decimal';
-            totalInput.value = String(totalSo > 0 ? totalSo : '');
-            totalInput.setAttribute('data-so-total-so-input', '');
-            tdTotal.appendChild(totalInput);
-
-            // Remove button cell
-            const tdRemove = document.createElement('td');
-            tdRemove.style.textAlign = 'center';
-            const removeBtn = document.createElement('button');
-            removeBtn.type = 'button';
-            removeBtn.className = 'btn btn-sm btn-outline-danger';
-            removeBtn.innerHTML = '<i class="bi bi-trash"></i>';
-            removeBtn.style.minWidth = '32px';
-            removeBtn.onclick = (e) => {
-                e.preventDefault();
-                removeNoOrderRow(tr);
-            };
-            tdRemove.appendChild(removeBtn);
-
-            // Attach event listeners
-            nomorInput.addEventListener('input', (e) => {
-                nomorInput.value = (e.target.value || '').replace(/[^0-9]/g, '');
-            });
-
-            nomorInput.addEventListener('change', () => {
-                validateNomorSoUniqueness(nomorInput, blockEl);
-                recalculateBlockSubtotal(blockEl);
-                recalculateGrandTotal();
-            });
-
-            totalInput.addEventListener('blur', (e) => {
-                const rawVal = (e.target.value || '').trim();
-                if (rawVal) {
-                    const num = parseRupiahAmount(rawVal);
-                    totalInput.value = String(num);
-                }
-            });
-
-            [nomorInput, totalInput].forEach((input) => {
-                input.addEventListener('input', () => {
-                    recalculateBlockSubtotal(blockEl);
-                    recalculateGrandTotal();
-                });
-                input.addEventListener('change', () => {
-                    recalculateBlockSubtotal(blockEl);
-                    recalculateGrandTotal();
-                });
-            });
-
-            tr.appendChild(tdNomor);
-            tr.appendChild(tdTotal);
-            tr.appendChild(tdRemove);
-            ordersTable.appendChild(tr);
-
-            recalculateBlockSubtotal(blockEl);
-            recalculateGrandTotal();
+            createNoOrderRow(blockEl, nomorSo, totalSo);
         }
 
-        /**
-         * Add a new No Order row
-         */
         function addNoOrderRow(blockEl) {
-            if (!blockEl) return;
-
-            const ordersTable = blockEl.querySelector('[data-so-orders-tbody]');
-            if (!ordersTable) return;
-
-            const rowIdx = ordersTable.querySelectorAll('tr[data-so-order-row]').length + 1;
-
-            const tr = document.createElement('tr');
-            tr.setAttribute('data-so-order-row', '');
-
-            // Nomor SO cell
-            const tdNomor = document.createElement('td');
-            const nomorInput = document.createElement('input');
-            nomorInput.type = 'text';
-            nomorInput.className = 'form-control form-control-sm';
-            nomorInput.style.fontSize = '12px';
-            nomorInput.style.fontFamily = "'Courier New', monospace";
-            nomorInput.style.height = '36px';
-            nomorInput.placeholder = `No Order ${rowIdx}`;
-            nomorInput.inputMode = 'numeric';
-            nomorInput.setAttribute('data-so-nomor-so-input', '');
-            tdNomor.appendChild(nomorInput);
-
-            // Total SO cell
-            const tdTotal = document.createElement('td');
-            tdTotal.style.textAlign = 'right';
-            const totalInput = document.createElement('input');
-            totalInput.type = 'text';
-            totalInput.className = 'form-control form-control-sm';
-            totalInput.style.fontSize = '12px';
-            totalInput.style.fontFamily = "'Courier New', monospace";
-            totalInput.style.textAlign = 'right';
-            totalInput.style.height = '36px';
-            totalInput.style.paddingRight = '2.25rem';
-            totalInput.placeholder = 'Rp 0';
-            totalInput.inputMode = 'decimal';
-            totalInput.setAttribute('data-so-total-so-input', '');
-            tdTotal.appendChild(totalInput);
-
-            // Remove button cell
-            const tdRemove = document.createElement('td');
-            tdRemove.style.textAlign = 'center';
-            const removeBtn = document.createElement('button');
-            removeBtn.type = 'button';
-            removeBtn.className = 'btn btn-sm btn-outline-danger';
-            removeBtn.innerHTML = '<i class="bi bi-trash"></i>';
-            removeBtn.style.minWidth = '32px';
-            removeBtn.onclick = (e) => {
-                e.preventDefault();
-                removeNoOrderRow(tr);
-            };
-            tdRemove.appendChild(removeBtn);
-
-            // Attach event listeners
-            nomorInput.addEventListener('input', (e) => {
-                nomorInput.value = (e.target.value || '').replace(/[^0-9]/g, '');
-            });
-
-            nomorInput.addEventListener('change', () => {
-                validateNomorSoUniqueness(nomorInput, blockEl);
-                recalculateBlockSubtotal(blockEl);
-                recalculateGrandTotal();
-            });
-
-            totalInput.addEventListener('blur', (e) => {
-                const rawVal = (e.target.value || '').trim();
-                if (rawVal) {
-                    const num = parseRupiahAmount(rawVal);
-                    totalInput.value = String(num);
-                }
-            });
-
-            [nomorInput, totalInput].forEach((input) => {
-                input.addEventListener('input', () => {
-                    recalculateBlockSubtotal(blockEl);
-                    recalculateGrandTotal();
-                });
-                input.addEventListener('change', () => {
-                    recalculateBlockSubtotal(blockEl);
-                    recalculateGrandTotal();
-                });
-            });
-
-            tr.appendChild(tdNomor);
-            tr.appendChild(tdTotal);
-            tr.appendChild(tdRemove);
-            ordersTable.appendChild(tr);
-
-            recalculateBlockSubtotal(blockEl);
-            recalculateGrandTotal();
+            createNoOrderRow(blockEl, '', 0);
         }
 
         /**
-         * Add a new Jenis SO block
+         * Build a Level 1 SO block card with 1-row header and aligned 2-column body
          */
-        function addJenisSoBlock() {
-            const soContainer = document.getElementById('soItemsContainer');
-            if (!soContainer) return;
-
-            const contentDiv = document.getElementById('soItemsContent');
-            const blockIdx = contentDiv ? contentDiv.children.length + 1 : 1;
-
-            // Create block wrapper
+        function createSoBlockElement(blockIdx, selectedJenisSo = '', ordersData = null) {
             const blockDiv = document.createElement('div');
             blockDiv.className = 'so-item-block';
 
-            // Block header
+            // 1-row Block Header (badge + title on left, Delete button on right)
             const headerDiv = document.createElement('div');
             headerDiv.className = 'so-block-header';
 
-            const labelDiv = document.createElement('div');
-            labelDiv.style.display = 'flex';
-            labelDiv.style.alignItems = 'center';
-            labelDiv.style.gap = '0.75rem';
+            const leftHeaderGroup = document.createElement('div');
+            leftHeaderGroup.className = 'so-block-header-left';
 
             const badge = document.createElement('span');
             badge.setAttribute('data-so-block-number', '');
             badge.textContent = blockIdx;
-            labelDiv.appendChild(badge);
+            leftHeaderGroup.appendChild(badge);
 
-            const jenisSoSelect = document.createElement('select');
-            jenisSoSelect.className = 'form-select form-select-sm';
-            jenisSoSelect.setAttribute('data-so-jenis-so-select', '');
-            labelDiv.appendChild(jenisSoSelect);
+            const headerTitle = document.createElement('span');
+            headerTitle.className = 'so-block-header-title';
+            headerTitle.textContent = 'Daftar No Order';
+            leftHeaderGroup.appendChild(headerTitle);
 
             const removeBtn = document.createElement('button');
             removeBtn.type = 'button';
@@ -599,36 +640,39 @@
                 removeJenisSoBlock(blockDiv);
             };
 
-            headerDiv.appendChild(labelDiv);
+            headerDiv.appendChild(leftHeaderGroup);
             headerDiv.appendChild(removeBtn);
 
-            // Block body (2-column grid: 30% left, 70% right)
+            // 2-column Block Body (aligned left Jenis SO + right No Order table)
             const bodyDiv = document.createElement('div');
+            bodyDiv.className = 'so-block-body';
 
-            // Left column: Jenis SO label & info
+            // Left column: Jenis SO
             const leftColDiv = document.createElement('div');
+            leftColDiv.className = 'so-col-left';
+
+            const leftColHeader = document.createElement('div');
+            leftColHeader.className = 'so-col-left-header';
             const jenisSoLabel = document.createElement('div');
             jenisSoLabel.setAttribute('data-so-jenis-so-label', '');
             jenisSoLabel.textContent = 'Jenis SO *';
-            leftColDiv.appendChild(jenisSoLabel);
+            leftColHeader.appendChild(jenisSoLabel);
+            leftColDiv.appendChild(leftColHeader);
+
+            const jenisSoSelect = document.createElement('select');
+            jenisSoSelect.className = 'form-select form-select-sm';
+            jenisSoSelect.setAttribute('data-so-jenis-so-select', '');
             leftColDiv.appendChild(jenisSoSelect);
+
             const jenisSoInfo = document.createElement('div');
             jenisSoInfo.setAttribute('data-so-helper-text', '');
-            jenisSoInfo.style.fontSize = '11px';
-            jenisSoInfo.style.color = '#64748b';
-            jenisSoInfo.style.fontStyle = 'italic';
-            jenisSoInfo.style.marginTop = '0.25rem';
             jenisSoInfo.textContent = 'Opsi Jenis SO difilter berdasarkan Jenis Produk';
             leftColDiv.appendChild(jenisSoInfo);
 
-            // Right column: Orders table & buttons
+            // Right column: Orders table + action bar
             const rightColDiv = document.createElement('div');
-            const ordersTitle = document.createElement('div');
-            ordersTitle.setAttribute('data-so-orders-title', '');
-            ordersTitle.textContent = 'Daftar No Order';
-            rightColDiv.appendChild(ordersTitle);
+            rightColDiv.className = 'so-col-right';
 
-            // Orders table
             const tableDiv = document.createElement('div');
             tableDiv.className = 'table-responsive';
             const table = document.createElement('table');
@@ -651,32 +695,9 @@
             tableDiv.appendChild(table);
             rightColDiv.appendChild(tableDiv);
 
-            // Add first empty row
-            blockDiv.appendChild(headerDiv);
-            bodyDiv.appendChild(leftColDiv);
-            bodyDiv.appendChild(rightColDiv);
-            blockDiv.appendChild(bodyDiv);
-
-            if (contentDiv) {
-                contentDiv.appendChild(blockDiv);
-            }
-
-            // Initialize options
-            updateJenisSoOptions(blockDiv);
-
-            // Create action bar: tombol kiri + footer kanan (flex with space-between)
             const actionBarDiv = document.createElement('div');
             actionBarDiv.className = 'so-action-bar';
-            actionBarDiv.style.display = 'flex';
-            actionBarDiv.style.justifyContent = 'space-between';
-            actionBarDiv.style.alignItems = 'center';
-            actionBarDiv.style.flexWrap = 'wrap';
-            actionBarDiv.style.gap = '0.75rem';
-            actionBarDiv.style.boxSizing = 'border-box';
-            actionBarDiv.style.minWidth = '0';
-            actionBarDiv.style.width = '100%';
 
-            // Add button to add more rows (in left side of action bar)
             const addRowBtn = document.createElement('button');
             addRowBtn.type = 'button';
             addRowBtn.className = 'so-add-order-btn';
@@ -687,7 +708,6 @@
             };
             actionBarDiv.appendChild(addRowBtn);
 
-            // Footer for subtotal (in right side of action bar)
             const footerDiv = document.createElement('div');
             footerDiv.setAttribute('data-so-block-footer-subtotal', '');
             footerDiv.textContent = 'Jumlah: 0 Order | Subtotal: Rp 0';
@@ -695,24 +715,87 @@
 
             rightColDiv.appendChild(actionBarDiv);
 
-            // Add first row
-            addNoOrderRow(blockDiv);
+            bodyDiv.appendChild(leftColDiv);
+            bodyDiv.appendChild(rightColDiv);
+            blockDiv.appendChild(headerDiv);
+            blockDiv.appendChild(bodyDiv);
 
-            // Attach event listeners for Jenis SO select
+            const contentDiv = document.getElementById('soItemsContent');
+            if (contentDiv) {
+                contentDiv.appendChild(blockDiv);
+            }
+
+            updateJenisSoOptions(blockDiv, selectedJenisSo);
+            if (selectedJenisSo) {
+                jenisSoSelect.value = selectedJenisSo;
+            }
+
+            if (Array.isArray(ordersData) && ordersData.length > 0) {
+                ordersData.forEach((order) => {
+                    addNoOrderRowWithData(blockDiv, order.nomor_so, order.total_so);
+                });
+            } else {
+                addNoOrderRow(blockDiv);
+            }
+
             jenisSoSelect.addEventListener('change', () => {
                 recalculateGrandTotal();
             });
 
+            recalculateBlockSubtotal(blockDiv);
+            return blockDiv;
+        }
+
+        /**
+         * Add a new Jenis SO block
+         */
+        function addJenisSoBlock() {
+            const contentDiv = document.getElementById('soItemsContent');
+            const blockIdx = contentDiv ? contentDiv.children.length + 1 : 1;
+            createSoBlockElement(blockIdx);
             recalculateGrandTotal();
         }
 
-        // ═══ Hydration: Load existing data from draft/revision ═══
+        // ═══ Hydration: Load existing data ONLY for explicit draft / revision / POST re-render ═══
 
         /**
-         * Load SO items from draft/revision data or legacy fields
+         * Determine whether current page is an explicit draft, revision, or failed-POST re-render
+         */
+        function isExplicitDraftOrRevisionMode() {
+            const params = new URLSearchParams(window.location.search || '');
+            const draftInput = formEl.querySelector('input[name="draft_id"]');
+            const revInput = formEl.querySelector('input[name="revision_id"]');
+            return Boolean(
+                params.get('draft_id')
+                || params.get('draft')
+                || params.get('revision_id')
+                || params.get('revision')
+                || (draftInput && draftInput.value)
+                || (revInput && revInput.value)
+                || document.getElementById('active_server_revision_data')
+            );
+        }
+
+        /**
+         * Load SO items from draft/revision/POST data; returns null on clean New Submission
          */
         function hydrateSoItemsFromServerData() {
-            // Try to get so_items from JSON
+            const postedScript = document.getElementById('rcl_posted_so_items_data');
+            if (postedScript && postedScript.textContent) {
+                try {
+                    const postedItems = JSON.parse(postedScript.textContent);
+                    if (Array.isArray(postedItems) && postedItems.length > 0) {
+                        return postedItems;
+                    }
+                } catch (e) {
+                    console.warn('Failed to parse posted so_items:', e);
+                }
+            }
+
+            if (!isExplicitDraftOrRevisionMode()) {
+                return null;
+            }
+
             let serverData = null;
             const draftScript = document.getElementById('active_server_draft_data');
             const revisionScript = document.getElementById('active_server_revision_data');
@@ -789,25 +872,15 @@
             // Create container div
             const containerDiv = document.createElement('div');
             containerDiv.id = 'soItemsContainer';
-            containerDiv.style.marginTop = '1.5rem';
-            containerDiv.style.marginBottom = '0';
 
             // Add label
             const labelDiv = document.createElement('div');
-            labelDiv.style.marginBottom = '1rem';
-            labelDiv.style.fontSize = '12px';
-            labelDiv.style.fontWeight = '600';
-            labelDiv.style.color = '#0f172a';
-            labelDiv.style.textTransform = 'uppercase';
-            labelDiv.style.letterSpacing = '0.05em';
+            labelDiv.className = 'so-repeater-section-title';
             labelDiv.textContent = 'Daftar Jenis SO & Nomor Order';
             containerDiv.appendChild(labelDiv);
 
             // Create repeater content wrapper (akan diisi dengan blok-blok SO)
             const contentDiv = document.createElement('div');
-            contentDiv.style.display = 'flex';
-            contentDiv.style.flexDirection = 'column';
-            contentDiv.style.gap = '1.5rem';
             contentDiv.id = 'soItemsContent';
             containerDiv.appendChild(contentDiv);
 
@@ -815,8 +888,6 @@
             const addBlockBtn = document.createElement('button');
             addBlockBtn.type = 'button';
             addBlockBtn.className = 'wf-add-item-btn';
-            addBlockBtn.style.marginTop = '1.5rem';
-            addBlockBtn.style.marginBottom = '1.5rem';
             addBlockBtn.innerHTML = '<i class="bi bi-plus"></i> Tambah Jenis SO';
             addBlockBtn.onclick = (e) => {
                 e.preventDefault();
@@ -824,34 +895,17 @@
             };
             containerDiv.appendChild(addBlockBtn);
 
-            // Add grand total section (at the very bottom)
+            // Add grand total section (right-aligned with Subtotal)
             const grandTotalDiv = document.createElement('div');
-            grandTotalDiv.style.marginTop = '0';
-            grandTotalDiv.style.marginBottom = '1.5rem';
-            grandTotalDiv.style.paddingTop = '1.5rem';
-            grandTotalDiv.style.paddingBottom = '0';
-            grandTotalDiv.style.borderTop = '2px solid #e2e8f0';
-            grandTotalDiv.style.display = 'flex';
-            grandTotalDiv.style.justifyContent = 'flex-end';
-            grandTotalDiv.style.gap = '1rem';
+            grandTotalDiv.className = 'so-grand-total-bar';
 
             const grandTotalLabel = document.createElement('span');
             grandTotalLabel.className = 'grand-total-label';
-            grandTotalLabel.style.fontSize = '13px';
-            grandTotalLabel.style.fontWeight = '700';
-            grandTotalLabel.style.color = '#0f172a';
-            grandTotalLabel.style.textTransform = 'uppercase';
-            grandTotalLabel.style.letterSpacing = '0.02em';
             grandTotalLabel.textContent = 'Total SO Keseluruhan:';
             grandTotalDiv.appendChild(grandTotalLabel);
 
             const grandTotalValue = document.createElement('span');
             grandTotalValue.id = 'soGrandTotalDisplay';
-            grandTotalValue.style.fontSize = '18px';
-            grandTotalValue.style.fontWeight = '800';
-            grandTotalValue.style.color = '#0f172a';
-            grandTotalValue.style.fontFamily = "'Courier New', monospace";
-            grandTotalValue.style.letterSpacing = '-0.01em';
             grandTotalValue.textContent = 'Rp 0';
             grandTotalDiv.appendChild(grandTotalValue);
 
@@ -887,155 +941,26 @@
                 formEl.appendChild(hiddenInput);
             }
 
-            // Try to load existing data from draft/revision
+            // Try to load existing data ONLY in explicit draft/revision/POST mode
             const existingSoItems = hydrateSoItemsFromServerData();
 
             if (existingSoItems && existingSoItems.length > 0) {
-                // Populate repeater with existing data
-                existingSoItems.forEach((soBlock) => {
-                    const blockDiv = document.createElement('div');
-                    blockDiv.className = 'so-item-block';
-
-                    const contentDiv = document.getElementById('soItemsContent');
-                    const blockIdx = contentDiv ? contentDiv.children.length + 1 : 1;
-
-                    // Block header
-                    const headerDiv = document.createElement('div');
-                    headerDiv.className = 'so-block-header';
-
-                    const labelDiv = document.createElement('div');
-
-                    const badge = document.createElement('span');
-                    badge.setAttribute('data-so-block-number', '');
-                    badge.textContent = blockIdx;
-                    labelDiv.appendChild(badge);
-
-                    const jenisSoSelect = document.createElement('select');
-                    jenisSoSelect.className = 'form-select form-select-sm';
-                    jenisSoSelect.setAttribute('data-so-jenis-so-select', '');
-                    labelDiv.appendChild(jenisSoSelect);
-
-                    const removeBtn = document.createElement('button');
-                    removeBtn.type = 'button';
-                    removeBtn.className = 'btn btn-sm btn-outline-danger';
-                    removeBtn.innerHTML = '<i class="bi bi-trash"></i> Hapus';
-                    removeBtn.onclick = (e) => {
-                        e.preventDefault();
-                        removeJenisSoBlock(blockDiv);
-                    };
-
-                    headerDiv.appendChild(labelDiv);
-                    headerDiv.appendChild(removeBtn);
-
-                    // Block body (2-column grid)
-                    const bodyDiv = document.createElement('div');
-
-                    // Left column: Jenis SO
-                    const leftColDiv = document.createElement('div');
-                    const jenisSoLabel = document.createElement('div');
-                    jenisSoLabel.setAttribute('data-so-jenis-so-label', '');
-                    jenisSoLabel.textContent = 'Jenis SO *';
-                    leftColDiv.appendChild(jenisSoLabel);
-                    leftColDiv.appendChild(jenisSoSelect);
-                    const jenisSoInfo = document.createElement('div');
-                    jenisSoInfo.setAttribute('data-so-helper-text', '');
-                    jenisSoInfo.textContent = 'Opsi Jenis SO difilter berdasarkan Jenis Produk';
-                    leftColDiv.appendChild(jenisSoInfo);
-
-                    // Right column: Orders table
-                    const rightColDiv = document.createElement('div');
-                    const ordersTitle = document.createElement('div');
-                    ordersTitle.setAttribute('data-so-orders-title', '');
-                    ordersTitle.textContent = 'Daftar No Order';
-                    rightColDiv.appendChild(ordersTitle);
-
-                    // Orders table
-                    const tableDiv = document.createElement('div');
-                    tableDiv.className = 'table-responsive';
-                    const table = document.createElement('table');
-                    table.className = 'table table-sm table-hover';
-
-                    const thead = document.createElement('thead');
-                    const headerRow = document.createElement('tr');
-                    ['No. Order', 'Total SO (Rp)', 'Aksi'].forEach((text) => {
-                        const th = document.createElement('th');
-                        th.textContent = text;
-                        headerRow.appendChild(th);
-                    });
-                    thead.appendChild(headerRow);
-                    table.appendChild(thead);
-
-                    const tbody = document.createElement('tbody');
-                    tbody.setAttribute('data-so-orders-tbody', '');
-                    table.appendChild(tbody);
-
-                    tableDiv.appendChild(table);
-                    rightColDiv.appendChild(tableDiv);
-
-                    // Create action bar: tombol kiri + footer kanan
-                    const actionBarDiv = document.createElement('div');
-                    actionBarDiv.className = 'so-action-bar';
-                    actionBarDiv.style.display = 'flex';
-                    actionBarDiv.style.justifyContent = 'space-between';
-                    actionBarDiv.style.alignItems = 'center';
-                    actionBarDiv.style.flexWrap = 'wrap';
-                    actionBarDiv.style.gap = '0.75rem';
-                    actionBarDiv.style.boxSizing = 'border-box';
-                    actionBarDiv.style.minWidth = '0';
-                    actionBarDiv.style.width = '100%';
-
-                    // Add button (left side)
-                    const addRowBtn = document.createElement('button');
-                    addRowBtn.type = 'button';
-                    addRowBtn.className = 'so-add-order-btn';
-                    addRowBtn.innerHTML = '<i class="bi bi-plus"></i> Tambah No Order';
-                    addRowBtn.onclick = (e) => {
-                        e.preventDefault();
-                        addNoOrderRow(blockDiv);
-                    };
-                    actionBarDiv.appendChild(addRowBtn);
-
-                    // Footer (right side)
-                    const footerDiv = document.createElement('div');
-                    footerDiv.setAttribute('data-so-block-footer-subtotal', '');
-                    footerDiv.textContent = 'Jumlah: 0 Order | Subtotal: Rp 0';
-                    actionBarDiv.appendChild(footerDiv);
-
-                    rightColDiv.appendChild(actionBarDiv);
-
-                    bodyDiv.appendChild(leftColDiv);
-                    bodyDiv.appendChild(rightColDiv);
-
-                    blockDiv.appendChild(headerDiv);
-                    blockDiv.appendChild(bodyDiv);
-                    if (contentDiv) {
-                        contentDiv.appendChild(blockDiv);
-                    }
-
-                    // Initialize options and set value
-                    updateJenisSoOptions(blockDiv, soBlock.jenis_so);
-                    jenisSoSelect.value = soBlock.jenis_so;
-
-                    // Add existing orders
-                    if (soBlock.orders && Array.isArray(soBlock.orders)) {
-                        soBlock.orders.forEach((order) => {
-                            addNoOrderRowWithData(blockDiv, order.nomor_so, order.total_so);
-                        });
-                    } else {
-                        addNoOrderRow(blockDiv);
-                    }
-
-                    // Attach event listeners
-                    jenisSoSelect.addEventListener('change', () => {
-                        recalculateGrandTotal();
-                    });
-
-                    recalculateBlockSubtotal(blockDiv);
+                existingSoItems.forEach((soBlock, idx) => {
+                    createSoBlockElement(idx + 1, soBlock.jenis_so || '', soBlock.orders || []);
                 });
-
                 recalculateGrandTotal();
             } else {
-                // Add first SO block (empty)
+                // Reset any browser-cached residual values on New Submission
+                const soItemsField = getFieldInput('so_items');
+                if (soItemsField) soItemsField.value = '[]';
+                const nomorField = getFieldInput('nomor_so');
+                if (nomorField) nomorField.value = '';
+                const totalField = getFieldInput('total_so');
+                if (totalField) totalField.value = '0';
+                const jenisSoField = getFieldInput('jenis_so');
+                if (jenisSoField) jenisSoField.value = '';
+
+                // Add first clean SO block (empty, Rp 0)
                 addJenisSoBlock();
             }
 

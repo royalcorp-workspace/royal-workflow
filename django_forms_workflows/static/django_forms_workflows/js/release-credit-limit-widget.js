@@ -14,8 +14,10 @@
 
         function getFieldGroup(name) {
             const input = formEl.querySelector(`[name="${name}"]`);
-            if (!input) return null;
-            return input.closest('.mb-3, .form-group, [id^="div_id_"]') || input.parentElement;
+            if (!input || input.type === 'hidden') return null;
+            const grp = input.closest('.mb-3, .form-group, [id^="div_id_"]');
+            if (grp && grp !== fieldsWrapper && grp !== formEl) return grp;
+            return null;
         }
 
         const createdPanels = [];
@@ -290,6 +292,32 @@
         if (ketInput) ketInput.rows = 3;
         container.appendChild(p2.box);
 
+        // Strict numeric guard for no_telepon (0-9 only, optional field)
+        const noTelpInput = getFieldInput('no_telepon');
+        if (noTelpInput) {
+            noTelpInput.setAttribute('pattern', '[0-9]*');
+            const telpFeedback = createInlineFeedback(noTelpInput, 'rcl-no-telp-feedback');
+            let telpBlockedTimer = null;
+            attachStrictNumericGuard(noTelpInput, {
+                formatDisplay: null,
+                onBlocked: function () {
+                    clearTimeout(telpBlockedTimer);
+                    setInlineFeedback(
+                        telpFeedback,
+                        'danger',
+                        '<i class="bi bi-shield-exclamation me-1"></i> No. Telepon hanya boleh diisi angka (0-9).'
+                    );
+                    telpBlockedTimer = setTimeout(() => setInlineFeedback(telpFeedback, '', ''), 2200);
+                },
+                onSanitized: function () {
+                    clearTimeout(telpBlockedTimer);
+                },
+            });
+            if (noTelpInput.value) {
+                noTelpInput.value = String(noTelpInput.value).replace(/[^0-9]/g, '');
+            }
+        }
+
         // Wire JDE Customer Lookup on kode_customer_jde (matching Kontrak Toko UX & triggers)
         const jdeInput = getFieldInput('kode_customer_jde');
         if (jdeInput) {
@@ -338,6 +366,24 @@
                 el.dispatchEvent(new Event('change', { bubbles: true }));
             }
 
+            function clearJdeFieldValidationError() {
+                if (!jdeInput) return;
+                if (window.formEnhancements && window.formEnhancements.validationTimers && window.formEnhancements.validationTimers.kode_customer_jde) {
+                    clearTimeout(window.formEnhancements.validationTimers.kode_customer_jde);
+                    delete window.formEnhancements.validationTimers.kode_customer_jde;
+                }
+                if (window.formEnhancements && typeof window.formEnhancements.clearFieldError === 'function') {
+                    window.formEnhancements.clearFieldError(jdeInput);
+                }
+                jdeInput.classList.remove('is-invalid');
+                const grp = jdeInput.closest('.mb-3, .form-group, [id^="div_id_"]') || jdeInput.parentElement;
+                if (grp) {
+                    grp.querySelectorAll('.invalid-feedback').forEach((fb) => {
+                        fb.style.display = 'none';
+                    });
+                }
+            }
+
             async function performJdeLookup(force = false) {
                 const code = (jdeInput.value || '').trim();
                 if (!code) {
@@ -348,6 +394,7 @@
                     }
                     return;
                 }
+                clearJdeFieldValidationError();
                 if (!force && code === lastLookedUpCode) return;
 
                 if (activeJdeAbort) {
@@ -391,6 +438,7 @@
                         }
                         statusEl.className = 'jde-lookup-alert alert alert-success small mt-2 mb-0 py-1.5 px-2.5';
                         statusEl.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> Data JDE ditemukan: <strong>${c.nama_toko || code}</strong>${c.kota ? ' (' + c.kota + ')' : ''}`;
+                        clearJdeFieldValidationError();
                         refreshClNumberPreview(true);
                     } else {
                         if (addrInputEl) addrInputEl.value = '';
@@ -423,6 +471,9 @@
 
             jdeInput.addEventListener('input', function () {
                 const curCode = (jdeInput.value || '').trim();
+                if (curCode) {
+                    clearJdeFieldValidationError();
+                }
                 if (curCode !== lastLookedUpCode) {
                     if (addrInputEl) addrInputEl.value = '';
                     resetClNumberPreview(noPengajuanInput);
@@ -431,6 +482,29 @@
 
             lookupBtn.addEventListener('click', function () {
                 performJdeLookup(true);
+            });
+
+            jdeInput.setAttribute('pattern', '[0-9]*');
+            let jdeBlockedTimer = null;
+            attachStrictNumericGuard(jdeInput, {
+                formatDisplay: null,
+                onBlocked: function () {
+                    clearTimeout(jdeBlockedTimer);
+                    statusEl.style.display = 'block';
+                    statusEl.className = 'jde-lookup-alert alert alert-warning small mt-2 mb-0 py-1.5 px-2.5';
+                    statusEl.innerHTML = '<i class="bi bi-shield-exclamation me-1"></i> Kode Customer (JDE) hanya boleh diisi angka (0-9).';
+                    jdeBlockedTimer = setTimeout(() => {
+                        if (statusEl.classList.contains('alert-warning') && statusEl.textContent.includes('hanya boleh diisi angka')) {
+                            statusEl.style.display = 'none';
+                        }
+                    }, 2200);
+                },
+                onSanitized: function () {
+                    clearTimeout(jdeBlockedTimer);
+                    if ((jdeInput.value || '').trim()) {
+                        clearJdeFieldValidationError();
+                    }
+                },
             });
 
             jdeInput.addEventListener('keydown', function (e) {
@@ -476,12 +550,12 @@
         };
         const jenisProdukSelect = getFieldInput('jenis_produk');
         const jenisSoSelect = getFieldInput('jenis_so');
-        const allJenisSoOptions = jenisSoSelect
+        const allJenisSoOptions = (jenisSoSelect && jenisSoSelect.tagName === 'SELECT' && jenisSoSelect.options)
             ? Array.from(jenisSoSelect.options).map((o) => ({ value: o.value, text: o.text }))
             : [];
 
         function syncJenisSoByProduct() {
-            if (!jenisProdukSelect || !jenisSoSelect) return;
+            if (!jenisProdukSelect || !jenisSoSelect || jenisSoSelect.tagName !== 'SELECT') return;
             const prod = (jenisProdukSelect.value || '').trim();
             const allowed = JENIS_SO_BY_PRODUCT[prod] || null;
             const prevVal = (jenisSoSelect.value || '').trim().toUpperCase();
@@ -882,9 +956,21 @@
         }
 
         let initialRows = [];
+        const urlParams = new URLSearchParams(window.location.search || '');
+        const draftIdInputEl = formEl.querySelector('input[name="draft_id"]');
+        const revIdInputEl = formEl.querySelector('input[name="revision_id"]');
+        const isExplicitDraftOrRev = Boolean(
+            urlParams.get('draft_id')
+            || urlParams.get('draft')
+            || urlParams.get('revision_id')
+            || urlParams.get('revision')
+            || (draftIdInputEl && draftIdInputEl.value)
+            || (revIdInputEl && revIdInputEl.value)
+            || document.getElementById('active_server_revision_data')
+        );
         const serverDraftScript =
             document.getElementById('active_server_revision_data') ||
-            document.getElementById('active_server_draft_data');
+            (isExplicitDraftOrRev ? document.getElementById('active_server_draft_data') : null);
         if (serverDraftScript && serverDraftScript.textContent) {
             try {
                 const parsedData = JSON.parse(serverDraftScript.textContent);

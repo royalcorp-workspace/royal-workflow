@@ -37,6 +37,9 @@
 {% if form_def.slug == 'pengajuan-biaya' or form_def.slug == 'release-credit-limit' %}
 <link rel="stylesheet" href="{% static 'django_forms_workflows/css/pengajuan-biaya-form.css' %}?v=20261209_v16">
 {% endif %}
+{% if form_def.slug == 'release-credit-limit' %}
+<link rel="stylesheet" href="{% static 'django_forms_workflows/css/release-credit-limit-form.css' %}?v=20261216_rcl_v4">
+{% endif %}
 {% if form_def.slug == 'pengajuan-biaya' %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css">
@@ -428,7 +431,10 @@
                 {% if is_revision and revision_submission %}
                 {{ revision_submission.form_data|json_script:"active_server_revision_data" }}
                 {% endif %}
-                {% if active_server_draft and not is_revision %}
+                {% if rcl_posted_so_items %}
+                {{ rcl_posted_so_items|json_script:"rcl_posted_so_items_data" }}
+                {% endif %}
+                {% if active_server_draft and not is_revision and form_def.slug != 'release-credit-limit' %}
                 {{ active_server_draft.form_data|json_script:"active_server_draft_data" }}
                 <div id="activeServerDraftMeta"
                      data-draft-id="{{ active_server_draft.id }}"
@@ -568,7 +574,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'django_forms_workflows/js/form-enhancements.js' %}"></script>
+<script src="{% static 'django_forms_workflows/js/form-enhancements.js' %}?v=20261216_rcl_v4"></script>
 <script src="{% static 'django_forms_workflows/js/signature-pad.js' %}"></script>
 <script>
     // ── 1. Scroll to Error Summary Banner ──────────────────────────────────
@@ -884,7 +890,7 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="{% static 'django_forms_workflows/js/pengajuan-biaya-widget.js' %}?v=20261209_v15"></script>
 {% elif form_def.slug == 'release-credit-limit' %}
-<script src="{% static 'django_forms_workflows/js/release-credit-limit-widget.js' %}?v=20261214_v2"></script>
-<script src="{% static 'django_forms_workflows/js/release-credit-limit-so-repeater.js' %}?v=20261214_v2"></script>
+<script src="{% static 'django_forms_workflows/js/release-credit-limit-widget.js' %}?v=20261216_rcl_v4"></script>
+<script src="{% static 'django_forms_workflows/js/release-credit-limit-so-repeater.js' %}?v=20261216_rcl_v4"></script>
 {% endif %}
 {% endblock %}

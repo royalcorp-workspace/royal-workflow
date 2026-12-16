@@ -15,6 +15,9 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/enterprise-tables.css' %}">
 <link rel="stylesheet" href="{% static 'css/document-review.css' %}?v=20261216_clean_ui_v1">
+{% if submission.form_definition.slug == 'release-credit-limit' %}
+<link rel="stylesheet" href="{% static 'django_forms_workflows/css/release-credit-limit-form.css' %}?v=20261216_rcl_v2">
+{% endif %}
 <style>
 .document-wrapper,
 .review-wrapper {

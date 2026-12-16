@@ -554,24 +554,21 @@ class DynamicForm(forms.Form):
 
         self.helper.layout = Layout(*layout_fields)
 
-        # ✅ FIX: Release Credit Limit - Make legacy SO fields optional
-        # These fields (nomor_so, jenis_so, total_so) will be auto-populated
-        # from so_items JSON in clean() method. Setting them as required=False
-        # prevents blocking form submission before clean() runs.
+        # ✅ FIX: Release Credit Limit - Make legacy SO fields optional CharFields
+        # These fields (nomor_so, jenis_so, total_so) are auto-populated from
+        # so_items JSON (supporting multi-block comma-joined values like "S5, ZO").
+        # Detailed per-block & per-row validation runs in _validate_rcl_nested_so_items().
         if form_definition.slug == "release-credit-limit":
             legacy_fields = ["nomor_so", "jenis_so", "total_so"]
             for field_name in legacy_fields:
                 if field_name in self.fields:
-                    self.fields[field_name].required = False
-                    # Update error messages to reflect that field is auto-synced
-                    self.fields[field_name].error_messages = {
-                        "required": f"Field {field_name} akan diisi otomatis dari data SO Items."
-                    }
-                    # Remove disabled state to ensure browser sends the value in POST
-                    if hasattr(self.fields[field_name], 'widget'):
-                        widget_attrs = self.fields[field_name].widget.attrs or {}
-                        widget_attrs.pop('disabled', None)
-                        self.fields[field_name].widget.attrs = widget_attrs
+                    orig_field = self.fields[field_name]
+                    self.fields[field_name] = forms.CharField(
+                        required=False,
+                        label=orig_field.label,
+                        help_text=orig_field.help_text,
+                        initial=orig_field.initial,
+                    )
 
         # Add form ID for JavaScript targeting
         self.helper.form_id = f"form_{form_definition.slug}"
@@ -1316,7 +1313,7 @@ class DynamicForm(forms.Form):
         nested structure for backward compatibility.
         """
         from django_forms_workflows.services.release_credit_limit_workflow import (
-            JENIS_SO_TO_PRODUK_MAP,
+            get_allowed_jenis_so_for_produk,
         )
 
         # ═══ 1. Parse so_items JSON (new nested format) ═══
@@ -1407,22 +1404,17 @@ class DynamicForm(forms.Form):
                 )
                 continue
 
-            # Validate jenis_so matches jenis_produk
-            allowed_jenis_so = JENIS_SO_TO_PRODUK_MAP.get(jenis_so_val, [])
-            if jenis_produk_val and allowed_jenis_so:
-                # Check if jenis_so is in allowed list for this product
-                allowed_products = set(allowed_jenis_so)
-                if jenis_produk_val not in allowed_products:
-                    allowed_so_for_product = {k: v for k, v in JENIS_SO_TO_PRODUK_MAP.items() 
-                                               if jenis_produk_val in v}
-                    if not allowed_so_for_product:
-                        self.add_error(
-                            None,
-                            ValidationError(
-                                f"Blok SO #{block_idx+1}: Jenis SO '{jenis_so_val}' tidak sesuai dengan Jenis Produk '{jenis_produk_val}'.",
-                                code="rcl_jenis_so_mismatch"
-                            )
-                        )
+            # Validate jenis_so matches jenis_produk (e.g. Mattress -> ZO/SG; Foam/Non Woven -> ZO/S5/S6/SG)
+            if jenis_produk_val:
+                allowed_so_codes = get_allowed_jenis_so_for_produk(jenis_produk_val)
+                if allowed_so_codes and jenis_so_val not in allowed_so_codes:
+                    self.add_error(
+                        None,
+                        ValidationError(
+                            f"Blok SO #{block_idx+1}: Jenis SO '{jenis_so_val}' tidak sesuai dengan Jenis Produk '{jenis_produk_val}'.",
+                            code="rcl_jenis_so_mismatch",
+                        ),
+                    )
 
             # Collect jenis_so for uniqueness check
             all_jenis_so_values.append(jenis_so_val)
@@ -1738,8 +1730,29 @@ class DynamicForm(forms.Form):
                 if not cleaned_data.get("komponen_biaya_support"):
                     cleaned_data["komponen_biaya_support"] = self.data.get("komponen_biaya_support") or "[]"
 
-        # Release Credit Limit: Nested SO Items Validation & Legacy Field Sync
+        # Release Credit Limit: Strict Numeric Validation & Nested SO Items Sync
         if self.form_definition and self.form_definition.slug == "release-credit-limit":
+            action = self.data.get("action", "submit")
+            if action != "draft":
+                kode_jde = str(cleaned_data.get("kode_customer_jde") or "").strip()
+                if kode_jde and not re.fullmatch(r"[0-9]+", kode_jde):
+                    self.add_error(
+                        "kode_customer_jde",
+                        ValidationError(
+                            "Kode Customer (JDE) hanya boleh berisi digit angka (0-9).",
+                            code="rcl_kode_customer_non_numeric",
+                        ),
+                    )
+                no_telp = str(cleaned_data.get("no_telepon") or "").strip()
+                if no_telp and not re.fullmatch(r"[0-9]+", no_telp):
+                    self.add_error(
+                        "no_telepon",
+                        ValidationError(
+                            "No. Telepon hanya boleh berisi digit angka (0-9).",
+                            code="rcl_no_telepon_non_numeric",
+                        ),
+                    )
+
             # Always validate and sync legacy fields from so_items (for both draft and submit)
             # Draft allows empty so_items, but if present, it must be valid
             so_items_raw = self.data.get("so_items", "[]")
@@ -1751,8 +1764,6 @@ class DynamicForm(forms.Form):
                     so_items = []
             except (json.JSONDecodeError, TypeError):
                 so_items = []
-            
-            action = self.data.get("action", "submit")
             
             # For submit action: validate strictly (must have at least 1 SO item)
             # For draft action: allow empty, but if present, must be valid

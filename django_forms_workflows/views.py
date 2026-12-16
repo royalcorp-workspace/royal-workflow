@@ -1096,7 +1096,7 @@ def form_submit(request, slug):
                 ).first()
             except (ValueError, TypeError):
                 draft = None
-        elif not is_anonymous:
+        elif not is_anonymous and form_def.slug != "release-credit-limit":
             active_server_draft = FormSubmission.objects.filter(
                 form_definition=form_def, submitter=request.user, status="draft"
             ).order_by("-id").first()
@@ -1643,6 +1643,17 @@ def form_submit(request, slug):
         and not _pb_user_branch
     )
 
+    rcl_posted_so_items = None
+    if request.method == "POST" and form_def.slug == "release-credit-limit":
+        raw_so_post = request.POST.get("so_items")
+        if raw_so_post:
+            try:
+                parsed_so = json.loads(raw_so_post)
+                if isinstance(parsed_so, list):
+                    rcl_posted_so_items = parsed_so
+            except (json.JSONDecodeError, TypeError):
+                rcl_posted_so_items = None
+
     return render(
         request,
         "django_forms_workflows/form_submit.html",
@@ -1653,6 +1664,7 @@ def form_submit(request, slug):
             "draft_id": draft.id if draft else None,
             "draft": draft,
             "active_server_draft": active_server_draft,
+            "rcl_posted_so_items": rcl_posted_so_items,
             "is_revision": revision_submission is not None,
             "revision_id": revision_submission.id if revision_submission else None,
             "revision_submission": revision_submission,
@@ -1960,11 +1972,28 @@ def form_auto_save(request, slug):
 
         # Upsert draft.  We avoid update_or_create so we can set
         # _skip_change_history *before* save() fires the signal.
-        draft = FormSubmission.objects.filter(
-            form_definition=form_def,
-            submitter=request.user,
-            status="draft",
-        ).order_by("-id").first()
+        explicit_draft_id = (
+            raw.get("draft_id")
+            or request.GET.get("draft_id")
+            or request.GET.get("draft")
+        )
+        draft = None
+        if explicit_draft_id:
+            try:
+                draft = FormSubmission.objects.filter(
+                    id=explicit_draft_id,
+                    form_definition=form_def,
+                    submitter=request.user,
+                    status="draft",
+                ).first()
+            except (ValueError, TypeError):
+                draft = None
+        elif form_def.slug != "release-credit-limit":
+            draft = FormSubmission.objects.filter(
+                form_definition=form_def,
+                submitter=request.user,
+                status="draft",
+            ).order_by("-id").first()
         if not draft:
             # Lazy creation guard: Only persist if user has entered substantive data
             substantive_keys = [
@@ -2043,9 +2072,25 @@ def form_auto_save(request, slug):
 
         elif form_def.slug == "release-credit-limit":
             import re as _re_rcl
-            for numeric_key in ("nomor_so", "total_so"):
+            for numeric_key in ("nomor_so", "total_so", "kode_customer_jde", "no_telepon"):
                 if numeric_key in data and data[numeric_key] is not None:
                     data[numeric_key] = _re_rcl.sub(r"[^0-9]", "", str(data[numeric_key]))
+            if "so_items" in data:
+                try:
+                    raw_items = json.loads(data["so_items"]) if isinstance(data["so_items"], str) else data["so_items"]
+                    if isinstance(raw_items, list):
+                        for blk in raw_items:
+                            if isinstance(blk, dict) and isinstance(blk.get("orders"), list):
+                                for ord_row in blk["orders"]:
+                                    if isinstance(ord_row, dict):
+                                        if "nomor_so" in ord_row:
+                                            ord_row["nomor_so"] = _re_rcl.sub(r"[^0-9]", "", str(ord_row.get("nomor_so") or ""))
+                                        if "total_so" in ord_row:
+                                            t_digits = _re_rcl.sub(r"[^0-9]", "", str(ord_row.get("total_so") or ""))
+                                            ord_row["total_so"] = int(t_digits) if t_digits else 0
+                        data["so_items"] = json.dumps(raw_items)
+                except (json.JSONDecodeError, TypeError, ValueError):
+                    pass
 
         draft.form_data = data
         draft.submission_ip = get_client_ip(request)
@@ -3250,32 +3295,34 @@ def release_credit_limit_review_action(request, submission_id):
         ("acc_rata_rata_omzet", "Rata-rata Omzet Toko"),
     ]
 
+    def _parse_strict_rcl_rupiah(raw_str: str, label: str) -> int:
+        s = re.sub(r"(?i)^\s*rp\.?\s*", "", str(raw_str or "").strip()).strip()
+        if not s:
+            return 0
+        if not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)", s):
+            raise ValueError(f"{label} hanya boleh berisi angka (0-9).")
+        return int(s.replace(".", ""))
+
     if decision == "save_accounting_draft":
         if stage_order != STAGE_ACCOUNTING:
             messages.error(request, "Hanya Accounting Cabang pada tahap awal yang dapat menyimpan draft credit.")
             return redirect("forms_workflows:submission_detail", submission_id=submission.id)
 
         fd = dict(submission.form_data or {})
-        for key, _lbl in acc_field_map:
+        invalid_numeric_errors = []
+        for key, lbl in acc_field_map:
             raw_val = (request.POST.get(key) or "").strip()
             if raw_val != "":
-                fd[key] = parse_rupiah_amount(raw_val)
+                try:
+                    fd[key] = _parse_strict_rcl_rupiah(raw_val, lbl)
+                except ValueError as num_err:
+                    invalid_numeric_errors.append(str(num_err))
             elif key in request.POST:
                 fd.pop(key, None)
 
-        allowed_jp = get_allowed_jenis_produk_for_jenis_so(fd.get("jenis_so"))
-        raw_jp = (request.POST.get("acc_jenis_produk") or "").strip()
-        if raw_jp:
-            norm_jp = normalize_acc_jenis_produk(raw_jp)
-            if not norm_jp or norm_jp not in allowed_jp:
-                messages.error(
-                    request,
-                    f"Jenis Produk '{raw_jp}' tidak valid untuk Jenis SO '{fd.get('jenis_so') or '—'}'. Pilihan yang diizinkan: {', '.join(allowed_jp)}.",
-                )
-                return redirect("forms_workflows:submission_detail", submission_id=submission.id)
-            fd["acc_jenis_produk"] = norm_jp
-        elif "acc_jenis_produk" in request.POST:
-            fd["acc_jenis_produk"] = ""
+        if invalid_numeric_errors:
+            messages.error(request, " ".join(invalid_numeric_errors))
+            return redirect("forms_workflows:submission_detail", submission_id=submission.id)
 
         # === SYNC total_so from nested so_items before re-evaluating matrix ===
         fd = sync_rcl_total_so_from_nested(fd)
@@ -3298,7 +3345,7 @@ def release_credit_limit_review_action(request, submission_id):
             changes={
                 "accounting_draft_saved": True,
                 "stage": "Review Accounting Cabang",
-                "jenis_produk": fd.get("acc_jenis_produk") or "",
+                "jenis_produk": fd.get("jenis_produk") or fd.get("acc_jenis_produk") or "",
             },
         )
         messages.success(request, "Draft informasi credit Accounting Cabang berhasil disimpan.")
@@ -3383,42 +3430,37 @@ def release_credit_limit_review_action(request, submission_id):
 
         fd = dict(submission.form_data or {})
         missing_labels = []
+        invalid_numeric_errors = []
         mandatory_acc_keys = {"acc_total_over_credit"}
         for key, lbl in acc_field_map:
             raw_val = (request.POST.get(key) or "").strip()
-            has_digits = bool(raw_val and re.search(r"\d", raw_val))
-            if key in mandatory_acc_keys:
-                if not has_digits:
+            if raw_val == "":
+                if key in mandatory_acc_keys:
                     missing_labels.append(lbl)
-                else:
-                    fd[key] = parse_rupiah_amount(raw_val)
-            else:
-                if has_digits:
-                    fd[key] = parse_rupiah_amount(raw_val)
                 elif key in request.POST:
                     fd.pop(key, None)
+                continue
+            try:
+                parsed_num = _parse_strict_rcl_rupiah(raw_val, lbl)
+            except ValueError as num_err:
+                invalid_numeric_errors.append(str(num_err))
+                continue
+            if key in mandatory_acc_keys and parsed_num <= 0:
+                missing_labels.append(lbl)
+            else:
+                fd[key] = parsed_num
 
-        allowed_jp = get_allowed_jenis_produk_for_jenis_so(fd.get("jenis_so"))
-        raw_jp = (request.POST.get("acc_jenis_produk") or "").strip()
-        norm_jp = normalize_acc_jenis_produk(raw_jp)
-        if not raw_jp:
-            missing_labels.append("Jenis Produk")
+        if invalid_numeric_errors:
+            messages.error(request, " ".join(invalid_numeric_errors))
+            return redirect("forms_workflows:submission_detail", submission_id=submission.id)
 
         if missing_labels:
             messages.error(
                 request,
-                f"Seluruh informasi credit Accounting Cabang wajib diisi: {', '.join(missing_labels)}.",
+                f"Informasi credit Accounting Cabang wajib diisi: {', '.join(missing_labels)}.",
             )
             return redirect("forms_workflows:submission_detail", submission_id=submission.id)
 
-        if not norm_jp or norm_jp not in allowed_jp:
-            messages.error(
-                request,
-                f"Jenis Produk '{raw_jp}' tidak valid untuk Jenis SO '{fd.get('jenis_so') or '—'}'. Pilihan yang diizinkan: {', '.join(allowed_jp)}.",
-            )
-            return redirect("forms_workflows:submission_detail", submission_id=submission.id)
-
-        fd["acc_jenis_produk"] = norm_jp
         fd["acc_reviewed_by"] = request.user.get_full_name() or request.user.username
         fd["acc_reviewed_at"] = timezone.now().strftime("%d %b %Y, %H:%M WIB")
 
@@ -3453,7 +3495,7 @@ def release_credit_limit_review_action(request, submission_id):
             changes={
                 "task_id": pending_task.id,
                 "stage": "Review Accounting Cabang",
-                "jenis_produk": norm_jp,
+                "jenis_produk": fd.get("jenis_produk") or fd.get("acc_jenis_produk") or "",
                 "target_final_level": matrix["target_final_level"],
                 "matrix_reason": matrix["matrix_reason"],
             },

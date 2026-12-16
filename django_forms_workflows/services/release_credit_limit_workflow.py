@@ -22,10 +22,16 @@ FOAM_BRAND_KEYWORDS = ("ROYAL", "FOAM", "CLASSIC", "GRAND", "NON WOVEN", "NON-WO
 # Mapping Jenis SO -> allowed Jenis Produk choices for Accounting Cabang
 ALL_RCL_JENIS_PRODUK = ("Mattress", "Foam", "Non Woven")
 JENIS_SO_TO_PRODUK_MAP = {
-    "ZO": ["Mattress", "Non Woven"],
-    "SG": ["Mattress", "Foam", "Non Woven"],
-    "S5": ["Foam", "Non Woven"],
-    "S6": ["Foam", "Non Woven"],
+    "ZO": ["Mattress", "Non Woven", "Foam/Non Woven"],
+    "SG": ["Mattress", "Foam", "Non Woven", "Foam/Non Woven"],
+    "S5": ["Foam", "Non Woven", "Foam/Non Woven"],
+    "S6": ["Foam", "Non Woven", "Foam/Non Woven"],
+}
+PRODUK_TO_JENIS_SO_MAP = {
+    "Mattress": ["ZO", "SG"],
+    "Foam/Non Woven": ["ZO", "S5", "S6", "SG"],
+    "Foam": ["S5", "S6", "SG"],
+    "Non Woven": ["ZO", "S5", "S6", "SG"],
 }
 JENIS_PRODUK_CANONICAL_MAP = {
     "mattress": "Mattress",
@@ -96,6 +102,14 @@ def get_allowed_jenis_produk_for_jenis_so(jenis_so: Optional[str]) -> list[str]:
         return list(JENIS_SO_TO_PRODUK_MAP[code])
     # Fallback for legacy/general 'SO' or blank values so review is never blocked
     return list(ALL_RCL_JENIS_PRODUK)
+
+
+def get_allowed_jenis_so_for_produk(jenis_produk: Optional[str]) -> list[str]:
+    """Return allowed Jenis SO codes for a given Jenis Produk selection."""
+    norm = normalize_acc_jenis_produk(jenis_produk) or str(jenis_produk or "").strip()
+    if norm in PRODUK_TO_JENIS_SO_MAP:
+        return list(PRODUK_TO_JENIS_SO_MAP[norm])
+    return []
 
 
 def normalize_acc_jenis_produk(val: Optional[str]) -> str:
@@ -443,7 +457,7 @@ def get_rcl_review_context(user, submission, form_data: Optional[dict] = None) -
             "acc_open_order_amount",
             "acc_over_due",
             "acc_rata_rata_omzet",
-            "acc_jenis_produk",
+            "acc_reviewed_by",
         )
     )
 

@@ -523,13 +523,15 @@ class FormEnhancements {
         if (!errorDiv) {
             errorDiv = document.createElement('div');
             errorDiv.className = 'invalid-feedback';
+            const groupWrap = field.closest('.jde-lookup-wrap, .input-group');
+            const anchorEl = (groupWrap && groupWrap.parentNode) ? groupWrap : field;
             const helpText = container.querySelector('.form-text, .help-block');
-            if (helpText && helpText.parentNode === field.parentNode) {
-                field.parentNode.insertBefore(errorDiv, helpText);
-            } else if (field.nextSibling) {
-                field.parentNode.insertBefore(errorDiv, field.nextSibling);
+            if (helpText && helpText.parentNode === anchorEl.parentNode) {
+                anchorEl.parentNode.insertBefore(errorDiv, helpText);
+            } else if (anchorEl.nextSibling) {
+                anchorEl.parentNode.insertBefore(errorDiv, anchorEl.nextSibling);
             } else {
-                field.parentElement.appendChild(errorDiv);
+                anchorEl.parentElement.appendChild(errorDiv);
             }
         }
 

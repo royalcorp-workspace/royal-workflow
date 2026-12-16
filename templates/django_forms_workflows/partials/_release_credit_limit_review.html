@@ -104,15 +104,10 @@
             {% endfor %}
           </div>
           
-          {# Grand Total (Read-only) #}
-          <div class="row g-3 small mt-4" style="border-top: 1px solid #e2e8f0; padding-top: 1.5rem;">
-            <div class="col-12 col-md-6"></div>
-            <div class="col-12 col-md-6">
-              <div class="text-muted" style="font-size: 11.5px;">Total SO Keseluruhan</div>
-              <div class="fw-bold font-monospace text-primary" style="font-size: 16px;">
-                {{ so_grand_total_display }}
-              </div>
-            </div>
+          {# Grand Total (Read-only, right-aligned with Subtotal) #}
+          <div class="rcl-grand-total-bar">
+            <span class="rcl-grand-total-label">Total SO Keseluruhan:</span>
+            <span class="rcl-grand-total-value">{{ so_grand_total_display }}</span>
           </div>
           {% else %}
           <div class="alert alert-warning small mb-0" role="alert">
@@ -277,7 +272,7 @@
         <i class="bi bi-calculator text-primary"></i>
         <span>Informasi Credit Accounting Cabang</span>
       </div>
-      <span class="text-muted fw-normal" style="font-size: 11.5px;">* Total Over Credit &amp; Jenis Produk wajib diisi sebelum menyetujui</span>
+      <span class="text-muted fw-normal" style="font-size: 11.5px;">* Total Over Credit wajib diisi sebelum menyetujui</span>
     </div>
     <div class="card-body p-3 p-md-4">
       <div class="alert alert-danger py-2 px-3 small d-none mb-3" id="rclAccValidationAlert" role="alert"></div>
@@ -291,7 +286,7 @@
             </label>
             <div class="input-group">
               <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
-              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_plafon_saat_ini" name="acc_plafon_saat_ini" value="{{ rcl_ctx.accounting_data.plafon_saat_ini_input }}" data-field-label="Plafon Saat Ini" placeholder="0" autocomplete="off">
+              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_plafon_saat_ini" name="acc_plafon_saat_ini" value="{{ rcl_ctx.accounting_data.plafon_saat_ini_input }}" data-field-label="Plafon Saat Ini" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off">
             </div>
           </div>
           <div class="col-12 col-md-4">
@@ -300,7 +295,7 @@
             </label>
             <div class="input-group">
               <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
-              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_total_over_credit" name="acc_total_over_credit" value="{{ rcl_ctx.accounting_data.total_over_credit_input }}" data-field-label="Total Over Credit" placeholder="0" autocomplete="off" required>
+              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_total_over_credit" name="acc_total_over_credit" value="{{ rcl_ctx.accounting_data.total_over_credit_input }}" data-field-label="Total Over Credit" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off" required>
             </div>
           </div>
           <div class="col-12 col-md-4">
@@ -309,39 +304,25 @@
             </label>
             <div class="input-group">
               <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
-              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_open_order_amount" name="acc_open_order_amount" value="{{ rcl_ctx.accounting_data.open_order_amount_input }}" data-field-label="Open Order Amount" placeholder="0" autocomplete="off">
+              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_open_order_amount" name="acc_open_order_amount" value="{{ rcl_ctx.accounting_data.open_order_amount_input }}" data-field-label="Open Order Amount" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off">
             </div>
           </div>
-          <div class="col-12 col-md-4">
+          <div class="col-12 col-md-6">
             <label for="id_acc_over_due" class="form-label fw-semibold small text-dark">
               Jatuh Tempo
             </label>
             <div class="input-group">
               <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
-              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_over_due" name="acc_over_due" value="{{ rcl_ctx.accounting_data.over_due_input }}" data-field-label="Over Due" placeholder="0" autocomplete="off">
+              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_over_due" name="acc_over_due" value="{{ rcl_ctx.accounting_data.over_due_input }}" data-field-label="Over Due" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off">
             </div>
           </div>
-          <div class="col-12 col-md-4">
+          <div class="col-12 col-md-6">
             <label for="id_acc_rata_rata_omzet" class="form-label fw-semibold small text-dark">
               Rata-rata Omzet Toko
             </label>
             <div class="input-group">
               <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
-              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_rata_rata_omzet" name="acc_rata_rata_omzet" value="{{ rcl_ctx.accounting_data.rata_rata_omzet_input }}" data-field-label="Rata-rata Omzet Toko" placeholder="0" autocomplete="off">
-            </div>
-          </div>
-          <div class="col-12 col-md-4">
-            <label for="id_acc_jenis_produk" class="form-label fw-semibold small text-dark">
-              Jenis Produk <span class="text-danger">*</span>
-            </label>
-            <select class="form-select" id="id_acc_jenis_produk" name="acc_jenis_produk" data-field-label="Jenis Produk" required>
-              <option value="">-- Pilih Jenis Produk --</option>
-              {% for opt in rcl_ctx.accounting_data.allowed_jenis_produk_options %}
-                <option value="{{ opt }}" {% if rcl_ctx.accounting_data.jenis_produk == opt %}selected{% endif %}>{{ opt }}</option>
-              {% endfor %}
-            </select>
-            <div class="form-text text-muted" style="font-size: 11px;">
-              Disesuaikan dengan Jenis SO: <strong>{{ form_data.jenis_so|default:"—" }}</strong>
+              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_rata_rata_omzet" name="acc_rata_rata_omzet" value="{{ rcl_ctx.accounting_data.rata_rata_omzet_input }}" data-field-label="Rata-rata Omzet Toko" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off">
             </div>
           </div>
         </div>
@@ -415,7 +396,7 @@
       </div>
     </div>
     <div class="card-body p-3 p-md-4">
-      <div class="row row-cols-2 row-cols-sm-3 row-cols-xl-6 g-3 small">
+      <div class="row row-cols-2 row-cols-sm-3 row-cols-xl-5 g-3 small">
         <div class="col">
           <div class="text-muted" style="font-size: 11.5px;">Plafon Saat Ini</div>
           <div class="fw-bold text-dark mt-0.5" style="font-size: 14px;">{{ rcl_ctx.accounting_data.plafon_saat_ini_display }}</div>
@@ -435,10 +416,6 @@
         <div class="col">
           <div class="text-muted" style="font-size: 11.5px;">Rata-rata Omzet Toko</div>
           <div class="fw-bold text-dark mt-0.5" style="font-size: 14px;">{{ rcl_ctx.accounting_data.rata_rata_omzet_display }}</div>
-        </div>
-        <div class="col">
-          <div class="text-muted" style="font-size: 11.5px;">Jenis Produk</div>
-          <div class="fw-bold text-dark mt-0.5" style="font-size: 14px;">{{ rcl_ctx.accounting_data.jenis_produk_display|default:"—" }}</div>
         </div>
       </div>
       {% if rcl_ctx.accounting_data.reviewed_by %}
@@ -807,18 +784,103 @@
     });
   }
 
-  // Rupiah thousand separator formatting for Accounting Cabang inputs
+  // Strict numeric guard + Rupiah thousand separator formatting for Accounting Cabang inputs
   function fmtDigits(val) {
     const digits = String(val || '').replace(/[^\d]/g, '');
     if (!digits) return '';
     return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   }
+  const accAlertHintEl = document.getElementById('rclAccValidationAlert');
   const rupiahInputs = document.querySelectorAll('#rclAccountingReviewForm .rcl-rupiah-input');
+  const allowedNavKeys = new Set([
+    'Backspace', 'Delete', 'Tab', 'Escape', 'Enter',
+    'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End',
+  ]);
+  let accNumericHintTimer = null;
+  function showAccNumericHint(fieldLabel) {
+    if (!accAlertHintEl) return;
+    accAlertHintEl.textContent = (fieldLabel || 'Nominal') + ' hanya boleh diisi angka (0-9).';
+    accAlertHintEl.classList.remove('d-none');
+    clearTimeout(accNumericHintTimer);
+    accNumericHintTimer = setTimeout(function () {
+      if (accAlertHintEl && accAlertHintEl.textContent.includes('hanya boleh diisi angka')) {
+        accAlertHintEl.classList.add('d-none');
+      }
+    }, 2200);
+  }
+  function applyAccFormattedWithCaret(inp, rawVal, digitsBeforeCaret) {
+    const formatted = fmtDigits(rawVal);
+    if (formatted !== inp.value) inp.value = formatted;
+    if (digitsBeforeCaret !== null && document.activeElement === inp) {
+      let newPos = 0;
+      if (digitsBeforeCaret > 0) {
+        let seen = 0;
+        newPos = formatted.length;
+        for (let i = 0; i < formatted.length; i++) {
+          if (/[0-9]/.test(formatted[i])) seen++;
+          if (seen >= digitsBeforeCaret) { newPos = i + 1; break; }
+        }
+      }
+      try { inp.setSelectionRange(newPos, newPos); } catch (_) {}
+    }
+  }
   rupiahInputs.forEach(function (inp) {
+    inp.setAttribute('inputmode', 'numeric');
+    inp.setAttribute('pattern', '[0-9.]*');
     if (inp.value) inp.value = fmtDigits(inp.value);
-    inp.addEventListener('input', function () {
-      this.value = fmtDigits(this.value);
-      this.classList.remove('is-invalid');
+    const label = inp.getAttribute('data-field-label') || 'Nominal';
+
+    inp.addEventListener('keydown', function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || allowedNavKeys.has(e.key)) return;
+      if ((e.key && e.key.length === 1 && !/^[0-9]$/.test(e.key)) || e.key === 'Dead') {
+        e.preventDefault();
+        showAccNumericHint(label);
+      }
+    });
+
+    function insertAccClean(rawChunk) {
+      const hadNonDigits = /[^0-9]/.test(rawChunk);
+      const clean = rawChunk.replace(/[^0-9]/g, '');
+      if (!clean) {
+        if (hadNonDigits) showAccNumericHint(label);
+        return;
+      }
+      const start = inp.selectionStart ?? inp.value.length;
+      const end = inp.selectionEnd ?? start;
+      const merged = inp.value.slice(0, start) + clean + inp.value.slice(end);
+      const digitsBefore = (inp.value.slice(0, start) + clean).replace(/[^0-9]/g, '').length;
+      applyAccFormattedWithCaret(inp, merged, digitsBefore);
+      inp.classList.remove('is-invalid');
+      if (hadNonDigits) showAccNumericHint(label);
+    }
+
+    inp.addEventListener('beforeinput', function (e) {
+      const chunk = e.data !== null && e.data !== undefined ? String(e.data) : '';
+      if (chunk && /[^0-9]/.test(chunk)) {
+        e.preventDefault();
+        insertAccClean(chunk);
+      }
+    });
+    inp.addEventListener('paste', function (e) {
+      const clip = e.clipboardData || window.clipboardData;
+      if (!clip) return;
+      e.preventDefault();
+      insertAccClean(clip.getData('text/plain') || clip.getData('text') || '');
+    });
+    inp.addEventListener('drop', function (e) {
+      e.preventDefault();
+      if (e.dataTransfer) insertAccClean(e.dataTransfer.getData('text/plain') || e.dataTransfer.getData('text') || '');
+    });
+    ['compositionend', 'input'].forEach(function (evtName) {
+      inp.addEventListener(evtName, function () {
+        const raw = inp.value || '';
+        const hadNonDigits = /[^0-9.]/.test(raw);
+        const caret = inp.selectionStart;
+        const digitsBefore = caret !== null ? raw.slice(0, caret).replace(/[^0-9]/g, '').length : null;
+        applyAccFormattedWithCaret(inp, raw, digitsBefore);
+        inp.classList.remove('is-invalid');
+        if (hadNonDigits) showAccNumericHint(label);
+      });
     });
   });
 
@@ -845,11 +907,10 @@
     form.submit();
   }
 
-  // Stage 1 (Accounting Cabang): Validate 5 required Rupiah fields & Jenis Produk before opening Approve Confirm Modal
+  // Stage 1 (Accounting Cabang): Validate required Rupiah field (Total Over Credit) before opening Approve Confirm Modal
   const openAccApproveBtn = document.getElementById('btnOpenAccApproveConfirm');
   const accAlertEl = document.getElementById('rclAccValidationAlert');
   const approveModalEl = document.getElementById('rclApproveConfirmModal');
-  const jenisProdukSelect = document.getElementById('id_acc_jenis_produk');
   const omzetInput = document.getElementById('id_acc_rata_rata_omzet');
   const nextStageLabelEl = document.getElementById('rclConfirmNextStageLabel');
   async function refreshAccMatrixPreview() {
@@ -857,7 +918,7 @@
     const params = new URLSearchParams({
       jenis_hold: '{{ form_data.jenis_hold|default:"C1"|escapejs }}',
       jenis_so: '{{ form_data.jenis_so|default:""|escapejs }}',
-      jenis_produk: jenisProdukSelect ? (jenisProdukSelect.value || '') : '{{ form_data.jenis_produk|default:""|escapejs }}',
+      jenis_produk: '{{ form_data.jenis_produk|default:""|escapejs }}',
       total_so: '{{ form_data.total_so|default:"0"|escapejs }}',
       rata_rata_omzet: omzetInput ? String(omzetInput.value || '').replace(/[^\d]/g, '') : '0',
     });
@@ -869,14 +930,6 @@
         nextStageLabelEl.textContent = 'Approval ASM / BM';
       }
     } catch (_) { /* keep server-rendered fallback */ }
-  }
-  if (jenisProdukSelect) {
-    jenisProdukSelect.addEventListener('change', function () {
-      if ((this.value || '').trim()) {
-        this.classList.remove('is-invalid');
-      }
-      refreshAccMatrixPreview();
-    });
   }
   if (omzetInput) {
     omzetInput.addEventListener('change', refreshAccMatrixPreview);
@@ -896,16 +949,6 @@
           inp.classList.remove('is-invalid');
         }
       });
-      if (jenisProdukSelect) {
-        const jpVal = String(jenisProdukSelect.value || '').trim();
-        if (!jpVal) {
-          jenisProdukSelect.classList.add('is-invalid');
-          missing.push(jenisProdukSelect.getAttribute('data-field-label') || 'Jenis Produk');
-          if (!firstInvalid) firstInvalid = jenisProdukSelect;
-        } else {
-          jenisProdukSelect.classList.remove('is-invalid');
-        }
-      }
       if (missing.length > 0) {
         if (accAlertEl) {
           accAlertEl.textContent = 'Harap lengkapi informasi credit wajib sebelum menyetujui: ' + missing.join(', ') + '.';
