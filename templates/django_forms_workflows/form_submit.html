@@ -15,7 +15,24 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'django_forms_workflows/css/forms.css' %}">
 {% if form_def.slug == 'permohonan-kontrak' %}
-<link rel="stylesheet" href="{% static 'django_forms_workflows/css/kontrak-form.css' %}?v=20261123_footer_fix">
+<style>
+    /* Ensure Email field stretches full width inside its paired column */
+    .row .col-md-6 input[name="email"],
+    .row .col-md-6 input#id_email,
+    input[name="email"],
+    input#id_email {
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+    .email-feedback,
+    .valid-feedback,
+    .invalid-feedback {
+        max-width: 100% !important;
+        width: 100% !important;
+        display: block !important;
+    }
+</style>
 {% endif %}
 {% if form_def.slug == 'pengajuan-biaya' or form_def.slug == 'release-credit-limit' %}
 <link rel="stylesheet" href="{% static 'django_forms_workflows/css/pengajuan-biaya-form.css' %}?v=20261209_v16">
@@ -622,7 +639,7 @@
         });
         observer.observe(document.body, { childList: true, subtree: true });
 
-        // Ensure keperluan_dana textarea has 3 rows
+        // Ensure keperluan_dana textarea has 3 rows    
         const keperluanInput = document.querySelector('textarea[name="keperluan_dana"]');
         if (keperluanInput) {
             keperluanInput.setAttribute('rows', '3');

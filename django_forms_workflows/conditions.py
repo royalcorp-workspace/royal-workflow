@@ -258,6 +258,50 @@ def evaluate_conditions(conditions: dict | None, data: dict) -> bool:
     """
     if not conditions:
         return True
+    
+    # ↓↓↓ BACKWARD COMPATIBILITY: Handle missing "alur_proses_kontrak" field ↓↓↓
+    # For existing submissions created before the branching feature was added,
+    # default to "normal" if the field is referenced in conditions but missing from data.
+    # Also normalize boolean values to strings for consistency.
+    condition_list = conditions.get("conditions", [])
+    if isinstance(condition_list, list):
+        for cond in condition_list:
+            if isinstance(cond, dict) and cond.get("field") == "alur_proses_kontrak":
+                data = dict(data)  # Create a copy to avoid mutating original
+                if "alur_proses_kontrak" not in data:
+                    import logging
+                    logger = logging.getLogger(__name__)
+                    logger.warning(
+                        f"[BACKWARD_COMPAT] Field 'alur_proses_kontrak' referenced in condition but missing from data. "
+                        f"Defaulting to 'normal' for backward compatibility."
+                    )
+                    data["alur_proses_kontrak"] = "normal"
+                else:
+                    # Normalize boolean values to strings
+                    alur_val = data.get("alur_proses_kontrak")
+                    if alur_val in (True, "true", "True", "on", "1"):
+                        data["alur_proses_kontrak"] = "manual_upload"
+                    elif alur_val in (False, "false", "False", "off", "0", None, ""):
+                        data["alur_proses_kontrak"] = "normal"
+                break
+    elif isinstance(conditions, dict) and conditions.get("field") == "alur_proses_kontrak":
+        # Simple single-condition format
+        data = dict(data)
+        if "alur_proses_kontrak" not in data:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.warning(
+                f"[BACKWARD_COMPAT] Field 'alur_proses_kontrak' referenced in condition but missing from data. "
+                f"Defaulting to 'normal' for backward compatibility."
+            )
+            data["alur_proses_kontrak"] = "normal"
+        else:
+            # Normalize boolean values to strings
+            alur_val = data.get("alur_proses_kontrak")
+            if alur_val in (True, "true", "True", "on", "1"):
+                data["alur_proses_kontrak"] = "manual_upload"
+            elif alur_val in (False, "false", "False", "off", "0", None, ""):
+                data["alur_proses_kontrak"] = "normal"
 
     condition_list = conditions.get("conditions")
 

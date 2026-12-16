@@ -240,17 +240,19 @@
             <span class="badge-status-pill badge-status-{{ submission.status }}">
               {{ submission.get_status_display }}
             </span>
-            {% if submission.stamped_document and submission.stamped_document.status == 'stamped' and submission.stamped_document.provider != 'MockMeteraiProvider' %}
-              <span class="badge d-inline-flex align-items-center" style="background-color: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px;">
-                <i class="bi bi-patch-check-fill me-1" style="color: #059669;"></i>e-Meterai Terpasang
-              </span>
-            {% elif can_manage_ematerai and submission.form_definition.slug == 'permohonan-kontrak' %}
-              {% if submission.stamped_document and submission.stamped_document.status in 'pending,in_progress' %}
-                <span class="badge d-inline-flex align-items-center" style="background-color: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px;">
-                  <span class="spinner-border spinner-border-sm me-1" role="status" style="width: 10px; height: 10px; border-width: 1.5px;"></span>Memproses e-Meterai
+            {% if not is_manual_contract_flow and submission.form_data.alur_proses_kontrak != 'manual_upload' and submission.form_data.alur_proses_kontrak != True and submission.form_data.alur_proses_kontrak != 'true' and submission.form_data.alur_proses_kontrak != 'True' %}
+              {% if submission.stamped_document and submission.stamped_document.status == 'stamped' and submission.stamped_document.provider != 'MockMeteraiProvider' %}
+                <span class="badge d-inline-flex align-items-center" style="background-color: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px;">
+                  <i class="bi bi-patch-check-fill me-1" style="color: #059669;"></i>e-Meterai Terpasang
                 </span>
-              {% elif not submission.stamped_document or submission.stamped_document.status == 'failed' or submission.stamped_document.provider == 'MockMeteraiProvider' %}
-                <span style="font-size: 12px; color: #b45309; font-weight: 500;">&bull; Menunggu e-Meterai</span>
+              {% elif can_manage_ematerai and submission.form_definition.slug == 'permohonan-kontrak' %}
+                {% if submission.stamped_document and submission.stamped_document.status in 'pending,in_progress' %}
+                  <span class="badge d-inline-flex align-items-center" style="background-color: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px;">
+                    <span class="spinner-border spinner-border-sm me-1" role="status" style="width: 10px; height: 10px; border-width: 1.5px;"></span>Memproses e-Meterai
+                  </span>
+                {% elif not submission.stamped_document or submission.stamped_document.status == 'failed' or submission.stamped_document.provider == 'MockMeteraiProvider' %}
+                  <span style="font-size: 12px; color: #b45309; font-weight: 500;">&bull; Menunggu e-Meterai</span>
+                {% endif %}
               {% endif %}
             {% endif %}
           </div>
@@ -298,8 +300,8 @@
     </div>
   </div>
 
-  {# ── Clean Enterprise Notice: e-Meterai Status & Action (Sales Support & Administrator Only) ── #}
-  {% if can_manage_ematerai and submission.status == 'approved' and submission.form_definition.slug == 'permohonan-kontrak' %}
+  {# ── Clean Enterprise Notice: e-Meterai Status & Action (Normal / Digital Flow Only) ── #}
+  {% if can_manage_ematerai and not is_manual_contract_flow and submission.status == 'approved' and submission.form_definition.slug == 'permohonan-kontrak' and submission.form_data.alur_proses_kontrak != 'manual_upload' and submission.form_data.alur_proses_kontrak != True and submission.form_data.alur_proses_kontrak != 'true' and submission.form_data.alur_proses_kontrak != 'True' %}
     {% if submission.stamped_document and submission.stamped_document.status in 'pending,in_progress' %}
       <div style="background: #f8fafc; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px 16px; margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
         <div style="display: flex; align-items: flex-start; gap: 12px; min-width: 0;">

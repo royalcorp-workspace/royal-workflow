@@ -1144,6 +1144,13 @@ def form_submit(request, slug):
                     pass
 
             if form_def.slug == "permohonan-kontrak":
+                # ↓↓↓ NORMALIZE alur_proses_kontrak: Convert checkbox boolean to string values ↓↓↓
+                alur_val = raw_data.get("alur_proses_kontrak") or request.POST.get("alur_proses_kontrak")
+                if alur_val in (True, "true", "True", "on", "1", "manual_upload"):
+                    raw_data["alur_proses_kontrak"] = "manual_upload"
+                else:
+                    raw_data["alur_proses_kontrak"] = "normal"
+                
                 is_supp = bool(request.POST.get("is_support_provided"))
                 raw_data["is_support_provided"] = is_supp
                 raw_data["has_support"] = is_supp
@@ -1276,6 +1283,13 @@ def form_submit(request, slug):
                     updated_data, form_def
                 )
                 if form_def.slug == "permohonan-kontrak":
+                    # ↓↓↓ NORMALIZE alur_proses_kontrak: Convert checkbox boolean to string values ↓↓↓
+                    alur_val = updated_data.get("alur_proses_kontrak")
+                    if alur_val in (True, "true", "True", "on", "1", "manual_upload"):
+                        updated_data["alur_proses_kontrak"] = "manual_upload"
+                    else:
+                        updated_data["alur_proses_kontrak"] = "normal"
+                    
                     is_supp = bool(updated_data.get("is_support_provided"))
                     updated_data["is_support_provided"] = is_supp
                     updated_data["has_support"] = is_supp
@@ -1336,6 +1350,13 @@ def form_submit(request, slug):
                 existing_file_data=_existing_files or None,
             )
             if form_def.slug == "permohonan-kontrak":
+                # ↓↓↓ NORMALIZE alur_proses_kontrak: Convert checkbox boolean to string values ↓↓↓
+                alur_val = submission.form_data.get("alur_proses_kontrak")
+                if alur_val in (True, "true", "True", "on", "1", "manual_upload"):
+                    submission.form_data["alur_proses_kontrak"] = "manual_upload"
+                else:
+                    submission.form_data["alur_proses_kontrak"] = "normal"
+                
                 from .company_profiles import (
                     format_official_spk_number,
                     get_next_spk_sequence,
@@ -2706,18 +2727,30 @@ def my_submissions(request):
     return redirect("/forms/permohonan-kontrak/")
 
 
+def _is_manual_contract_flow(submission) -> bool:
+    """Return True when submission uses Manual / Offline contract upload flow."""
+    if not submission:
+        return False
+    from .services.ematerai import EMeteraiService
+
+    return EMeteraiService.is_manual_contract_flow(submission)
+
+
 def user_can_manage_ematerai(user, submission=None) -> bool:
     """Check if the user has permission to manage (retry/stamp) e-Meterai on SPK submissions.
 
     STRICT BUSINESS RULE:
-    Action is exclusively restricted to:
-    - Superusers
-    - Members of 'Administrator' group
-    - Members of 'Sales Support' group
+    - Never enabled for Manual / Offline contract flow (uses uploaded signed document).
+    - Action is exclusively restricted to:
+      - Superusers
+      - Members of 'Administrator' group
+      - Members of 'Sales Support' group
 
     ASM, RSOM, Pemohon, GM, Direksi, and all other roles are strictly excluded.
     """
     if not user or not user.is_authenticated:
+        return False
+    if submission is not None and _is_manual_contract_flow(submission):
         return False
     if user.is_superuser:
         return True
@@ -3125,6 +3158,7 @@ def submission_detail(request, submission_id):
             "approval_step_sections": approval_step_sections,
             "can_approve_pdf": can_approve_pdf,
             "can_manage_ematerai": user_can_manage_ematerai(request.user, submission),
+            "is_manual_contract_flow": _is_manual_contract_flow(submission),
             "signing_token": signing_token,
             "signing_url": signing_url,
             "hide_approval_history": hide_approval_history,
@@ -4709,6 +4743,107 @@ def approve_submission(request, task_id):
             )
             return redirect("forms_workflows:approval_inbox")
 
+        # ↓↓↓ FILE UPLOAD HANDLING FOR SALES SUPPORT UPLOAD STAGE ↓↓↓
+        if (
+            decision == "approve"
+            and task.workflow_stage
+            and task.workflow_stage.name == "Menunggu Upload Kontrak Ditandatangani"
+        ):
+            import os
+            import hashlib
+            from .models import ManagedFile
+            from django.core.files.storage import default_storage
+            
+            # Validate mandatory file upload
+            uploaded_file = request.FILES.get("contract_file")
+            if not uploaded_file:
+                messages.error(
+                    request,
+                    "File kontrak ditandatangani wajib diunggah untuk menyelesaikan tahap ini."
+                )
+                return redirect("forms_workflows:approve_submission", task_id=task.id)
+            
+            # Validate file extension
+            allowed_extensions = [".pdf", ".jpg", ".jpeg", ".png"]
+            file_ext = os.path.splitext(uploaded_file.name)[1].lower()
+            if file_ext not in allowed_extensions:
+                messages.error(
+                    request,
+                    f"Format file tidak didukung. Gunakan: {', '.join(allowed_extensions)}"
+                )
+                return redirect("forms_workflows:approve_submission", task_id=task.id)
+            
+            # Validate file size (10 MB)
+            max_size = 10 * 1024 * 1024  # 10 MB
+            if uploaded_file.size > max_size:
+                messages.error(
+                    request,
+                    "Ukuran file melebihi batas maksimal 10 MB."
+                )
+                return redirect("forms_workflows:approve_submission", task_id=task.id)
+            
+            # Generate unique filename to prevent collisions
+            timestamp = timezone.now().strftime("%Y%m%d_%H%M%S")
+            safe_filename = f"kontrak_signed_{submission.id}_{timestamp}{file_ext}"
+            storage_path = f"submissions/{submission.id}/contracts/{safe_filename}"
+            
+            # Save file to storage
+            file_path = default_storage.save(storage_path, uploaded_file)
+            
+            # Calculate file hash for integrity
+            uploaded_file.seek(0)
+            file_hash = hashlib.sha256(uploaded_file.read()).hexdigest()
+            uploaded_file.seek(0)
+            
+            # Determine MIME type
+            mime_map = {
+                ".pdf": "application/pdf",
+                ".jpg": "image/jpeg",
+                ".jpeg": "image/jpeg",
+                ".png": "image/png",
+            }
+            mime_type = mime_map.get(file_ext, "application/octet-stream")
+            
+            # Create ManagedFile record
+            managed_file = ManagedFile.objects.create(
+                submission=submission,
+                original_filename=uploaded_file.name,
+                stored_filename=safe_filename,
+                file_path=file_path,
+                file_size=uploaded_file.size,
+                mime_type=mime_type,
+                file_hash=file_hash,
+                uploaded_by=request.user,
+                status="approved",  # Auto-approved for upload stage
+                metadata={
+                    "upload_stage": "Sales Support Upload",
+                    "upload_stage_order": task.workflow_stage.order,
+                    "description": "Kontrak Ditandatangani (Offline)",
+                    "is_contract_document": True,
+                },
+            )
+            
+            # Create AuditLog entry for file upload
+            uploader_name = request.user.get_full_name() or request.user.username
+            upload_time = timezone.now().strftime("%d %b %Y, %H:%M WIB")
+            
+            AuditLog.objects.create(
+                action="file_upload",
+                object_type="ApprovalTask",
+                object_id=task.id,
+                user=request.user,
+                user_ip=get_client_ip(request),
+                comments=f"Dokumen kontrak ditandatangani diunggah oleh {uploader_name} pada {upload_time}",
+                changes={
+                    "submission_id": submission.id,
+                    "stage": task.workflow_stage.name,
+                    "filename": uploaded_file.name,
+                    "file_size": uploaded_file.size,
+                    "file_hash": file_hash,
+                    "managed_file_id": managed_file.id,
+                },
+            )
+        
         # If there are approval step fields and decision is approve, validate them
         if has_approval_step_fields and decision == "approve":
             from .forms import ApprovalStepForm
@@ -4804,6 +4939,7 @@ def approve_submission(request, task_id):
                 _fd = _resolve_form_data_urls(submission.form_data)
                 _ctx = {
                     "can_manage_ematerai": user_can_manage_ematerai(request.user, submission),
+                    "is_manual_contract_flow": _is_manual_contract_flow(submission),
             "task": task,
                     "submission": submission,
                     "read_only": read_only,
@@ -4899,9 +5035,17 @@ def approve_submission(request, task_id):
         # Update submission status
         workflow = form_def.workflow
 
+        is_manual_flow = (
+            getattr(form_def, "slug", "") == "permohonan-kontrak"
+            and _is_manual_contract_flow(submission)
+        )
+        if is_manual_flow:
+            submission._skip_async_ematerai = True
+
         is_direksi_approval = (
             decision == "approve"
             and getattr(form_def, "slug", "") == "permohonan-kontrak"
+            and not is_manual_flow
             and task.workflow_stage
             and task.workflow_stage.order == 4
         )
@@ -5338,6 +5482,7 @@ def approve_submission(request, task_id):
             "task": task,
             "submission": submission,
             "can_manage_ematerai": user_can_manage_ematerai(request.user, submission),
+            "is_manual_contract_flow": _is_manual_contract_flow(submission),
             "rendered_doc_html": rendered_doc_html,
             "signing_token": signing_token,
             "signing_url": signing_url,
@@ -6574,6 +6719,7 @@ def form_next_spk_number(request, slug):
 
 
 @login_required
+@xframe_options_sameorigin
 def submission_pdf(request, submission_id, filename=None):
     """Generate and serve a PDF of a form submission.
 
@@ -6654,11 +6800,14 @@ def submission_pdf(request, submission_id, filename=None):
         effective_filename += ".pdf"
 
     is_download = request.GET.get("download") in ["1", "true", "True", True]
-    is_preview = request.GET.get("preview") in ["1", "true", "True", True]
+    is_preview = (
+        request.GET.get("preview") in ["1", "true", "True", True]
+        or request.GET.get("inline") in ["1", "true", "True", True]
+    )
     is_sync = request.GET.get("sync") in ["1", "true", "True", True] or request.GET.get("refresh") in ["1", "true", "True", True]
     as_attachment = is_download and not is_preview
 
-    if is_sync and hasattr(submission, "stamped_document"):
+    if is_sync and hasattr(submission, "stamped_document") and not _is_manual_contract_flow(submission):
         try:
             from .services.ematerai import EMeteraiService
             EMeteraiService.stamp_submission(submission=submission, force_retry=True, user=request.user)
@@ -10115,6 +10264,13 @@ def retry_ematerai_stamping(request, submission_id):
     """Manually trigger or retry e-Meterai stamping for an approved SPK submission (Non-blocking / Asynchronous)."""
     submission = get_object_or_404(FormSubmission, id=submission_id)
 
+    if _is_manual_contract_flow(submission):
+        messages.info(
+            request,
+            "Pengajuan Alur Manual (Offline) menggunakan dokumen kontrak unggahan dan tidak memerlukan pembubuhan e-Meterai otomatis.",
+        )
+        return redirect("forms_workflows:submission_detail", submission_id=submission.id)
+
     if not user_can_manage_ematerai(request.user, submission):
         messages.error(request, "Anda tidak memiliki wewenang untuk mengelola atau membubuhkan e-Meterai.")
         return HttpResponseForbidden("Forbidden: Akses e-Meterai terbatas untuk Sales Support dan Administrator.")
@@ -10172,3 +10328,99 @@ def retry_ematerai_stamping(request, submission_id):
         return redirect(referer)
     return redirect("forms_workflows:submission_detail", submission_id=submission.id)
 
+
+
+
+@login_required
+@xframe_options_sameorigin
+def download_managed_file(request, file_id):
+    """
+    Download a managed file uploaded during workflow.
+    
+    Security:
+    - User must be authenticated
+    - User must have access to the submission (submitter, approver, or admin)
+    """
+    from .models import ManagedFile
+    
+    # Get the managed file
+    managed_file = get_object_or_404(ManagedFile, id=file_id)
+    submission = managed_file.submission
+    
+    # Check access permissions
+    user = request.user
+    has_access = False
+    
+    # Check if user is the submitter
+    if submission.submitter == user:
+        has_access = True
+    
+    # Check if user is a superuser
+    if user.is_superuser:
+        has_access = True
+    
+    # Check if user has approval tasks for this submission
+    if not has_access:
+        user_group_ids = set(user.groups.values_list("id", flat=True))
+        has_approval_task = ApprovalTask.objects.filter(
+            submission=submission,
+        ).filter(
+            models.Q(assigned_to=user) |
+            models.Q(assigned_group_id__in=user_group_ids)
+        ).exists()
+        if has_approval_task:
+            has_access = True
+    
+    # Check if user can view the form
+    if not has_access:
+        if user_can_view_form(user, submission.form_definition):
+            has_access = True
+    
+    if not has_access:
+        return HttpResponseForbidden("Anda tidak memiliki izin untuk mengunduh file ini.")
+    
+    # Get the file from storage
+    try:
+        file_obj = default_storage.open(managed_file.file_path, 'rb')
+    except FileNotFoundError:
+        raise Http404("File tidak ditemukan di storage.")
+    
+    # Determine content type accurately (supporting inline PDF / image preview)
+    lower_name = (managed_file.original_filename or "").lower()
+    guessed_type = mimetypes.guess_type(managed_file.original_filename or "")[0]
+    if lower_name.endswith(".pdf"):
+        guessed_type = "application/pdf"
+    elif lower_name.endswith((".jpg", ".jpeg")):
+        guessed_type = "image/jpeg"
+    elif lower_name.endswith(".png"):
+        guessed_type = "image/png"
+
+    stored_mime = (managed_file.mime_type or "").strip()
+    if stored_mime and stored_mime != "application/octet-stream":
+        content_type = stored_mime
+    else:
+        content_type = guessed_type or "application/octet-stream"
+
+    is_inline = str(request.GET.get("inline", "")).lower() in ("1", "true", "yes") or str(
+        request.GET.get("preview", "")
+    ).lower() in ("1", "true", "yes")
+
+    # Create response (inline for embedded live preview, attachment for explicit download)
+    response = FileResponse(
+        file_obj,
+        as_attachment=not is_inline,
+        filename=managed_file.original_filename,
+        content_type=content_type,
+    )
+
+    if not is_inline:
+        AuditLog.objects.create(
+            action="download",
+            object_type="ManagedFile",
+            object_id=managed_file.id,
+            user=user,
+            user_ip=get_client_ip(request),
+            comments=f"Downloaded file: {managed_file.original_filename}",
+        )
+
+    return response

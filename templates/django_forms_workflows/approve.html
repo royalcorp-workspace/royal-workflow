@@ -14,7 +14,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'django_forms_workflows/css/forms.css' %}">
 <link rel="stylesheet" href="{% static 'css/enterprise-tables.css' %}">
-<link rel="stylesheet" href="{% static 'css/document-review.css' %}?v=3.5">
+<link rel="stylesheet" href="{% static 'css/document-review.css' %}?v=20261216_clean_ui_v1">
 <style>
 .btn-download-pdf {
     background-color: #fff5f5 !important;
@@ -240,17 +240,19 @@
             <span class="badge-status-pill badge-status-{{ submission.status }}">
               {{ submission.get_status_display }}
             </span>
-            {% if submission.stamped_document and submission.stamped_document.status == 'stamped' and submission.stamped_document.provider != 'MockMeteraiProvider' %}
-              <span class="badge d-inline-flex align-items-center" style="background-color: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px;">
-                <i class="bi bi-patch-check-fill me-1" style="color: #059669;"></i>e-Meterai Terpasang
-              </span>
-            {% elif can_manage_ematerai and submission.form_definition.slug == 'permohonan-kontrak' %}
-              {% if submission.stamped_document and submission.stamped_document.status in 'pending,in_progress' %}
-                <span class="badge d-inline-flex align-items-center" style="background-color: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px;">
-                  <span class="spinner-border spinner-border-sm me-1" role="status" style="width: 10px; height: 10px; border-width: 1.5px;"></span>Memproses e-Meterai
+            {% if not is_manual_contract_flow and submission.form_data.alur_proses_kontrak != 'manual_upload' and submission.form_data.alur_proses_kontrak != True and submission.form_data.alur_proses_kontrak != 'true' and submission.form_data.alur_proses_kontrak != 'True' %}
+              {% if submission.stamped_document and submission.stamped_document.status == 'stamped' and submission.stamped_document.provider != 'MockMeteraiProvider' %}
+                <span class="badge d-inline-flex align-items-center" style="background-color: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px;">
+                  <i class="bi bi-patch-check-fill me-1" style="color: #059669;"></i>e-Meterai Terpasang
                 </span>
-              {% elif not submission.stamped_document or submission.stamped_document.status == 'failed' or submission.stamped_document.provider == 'MockMeteraiProvider' %}
-                <span style="font-size: 12px; color: #b45309; font-weight: 500;">&bull; Menunggu e-Meterai</span>
+              {% elif can_manage_ematerai and submission.form_definition.slug == 'permohonan-kontrak' %}
+                {% if submission.stamped_document and submission.stamped_document.status in 'pending,in_progress' %}
+                  <span class="badge d-inline-flex align-items-center" style="background-color: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px;">
+                    <span class="spinner-border spinner-border-sm me-1" role="status" style="width: 10px; height: 10px; border-width: 1.5px;"></span>Memproses e-Meterai
+                  </span>
+                {% elif not submission.stamped_document or submission.stamped_document.status == 'failed' or submission.stamped_document.provider == 'MockMeteraiProvider' %}
+                  <span style="font-size: 12px; color: #b45309; font-weight: 500;">&bull; Menunggu e-Meterai</span>
+                {% endif %}
               {% endif %}
             {% endif %}
           </div>
@@ -260,6 +262,19 @@
             <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Submitted by{% else %}Diajukan oleh{% endif %} <strong>{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Anonymous{% endif %}</strong></span>
             <span>&bull;</span>
             <span><i class="bi bi-calendar3 me-1"></i>{{ submission.created_at|date:"Y-m-d H:i" }}</span>
+            {% if submission.form_definition.slug == 'permohonan-kontrak' and submission.form_data.alur_proses_kontrak %}
+              <span>&bull;</span>
+              <span class="d-inline-flex align-items-center gap-1">
+                <span class="text-muted">Jalur Proses:</span>
+                <span class="badge bg-light text-secondary border fw-medium" style="font-size: 11px;">
+                  {% if submission.form_data.alur_proses_kontrak == 'normal' or submission.form_data.alur_proses_kontrak == False or submission.form_data.alur_proses_kontrak == 'false' or submission.form_data.alur_proses_kontrak == 'False' %}
+                    Alur Normal (Digital)
+                  {% else %}
+                    Alur Manual (Offline)
+                  {% endif %}
+                </span>
+              </span>
+            {% endif %}
           </div>
         </div>
 
@@ -298,8 +313,8 @@
     </div>
   </div>
 
-  {# ── Clean Enterprise Notice: e-Meterai Status & Action (Sales Support & Administrator Only) ── #}
-  {% if can_manage_ematerai and submission.status == 'approved' and submission.form_definition.slug == 'permohonan-kontrak' %}
+  {# ── Clean Enterprise Notice: e-Meterai Status & Action (Normal / Digital Flow Only) ── #}
+  {% if can_manage_ematerai and not is_manual_contract_flow and submission.status == 'approved' and submission.form_definition.slug == 'permohonan-kontrak' and submission.form_data.alur_proses_kontrak != 'manual_upload' and submission.form_data.alur_proses_kontrak != True and submission.form_data.alur_proses_kontrak != 'true' and submission.form_data.alur_proses_kontrak != 'True' %}
     {% if submission.stamped_document and submission.stamped_document.status in 'pending,in_progress' %}
       <div style="background: #f8fafc; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px 16px; margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
         <div style="display: flex; align-items: flex-start; gap: 12px; min-width: 0;">
@@ -368,6 +383,100 @@
 
   {# ── Approval Pipeline Stepper (Linear Progress Tracker) ── #}
   {% if workflow_mode == "staged" and approval_stages and submission.form_definition.slug != 'pengajuan-biaya' %}
+    {% if submission.form_definition.slug == 'permohonan-kontrak' %}
+      <div class="doc-card mb-3">
+        <div class="doc-card-header py-2 px-3">
+          <span class="doc-card-title">Approval Pipeline</span>
+          <span class="text-muted small">Tahap {{ current_stage_number|default:1 }} dari {{ total_stages }}</span>
+        </div>
+        <div class="doc-card-body p-2.5 px-3">
+          <div class="pipeline-stepper pipeline-stepper-kontrak">
+            <div class="pipeline-step-item is-completed">
+              <div class="d-flex align-items-center justify-content-between gap-1 mb-1">
+                <span class="step-index-badge badge-completed"><i class="bi bi-check-lg"></i></span>
+                {% if submission.status == 'draft' %}
+                  <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">Draft</span>
+                {% elif submission.status == 'needs_revision' %}
+                  <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">Revisi</span>
+                {% else %}
+                  <span class="badge bg-success-subtle text-success text-uppercase stage-pill">Submitted</span>
+                {% endif %}
+              </div>
+              <div class="stage-name-title">Pemohon</div>
+              <div class="pipeline-meta-line text-truncate" title="{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Pemohon{% endif %}">
+                <span class="fw-medium text-dark">{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Pemohon{% endif %}</span>
+                {% if submission.submitted_at or submission.created_at %}
+                  <div class="text-muted">{{ submission.submitted_at|default:submission.created_at|date:"d M Y, H:i" }}</div>
+                {% endif %}
+              </div>
+            </div>
+            {% for stage in approval_stages %}
+              <div class="pipeline-step-item {% if stage.is_rejected %}is-rejected{% elif stage.is_returned %}is-returned{% elif stage.is_completed %}is-completed{% elif stage.is_current %}is-current{% endif %}" {% if stage.is_skipped_by_matrix %}style="opacity: 0.6;"{% endif %}>
+                <div class="d-flex align-items-center justify-content-between gap-1 mb-1">
+                  <span class="step-index-badge {% if stage.is_rejected %}badge-rejected{% elif stage.is_completed %}badge-completed{% elif stage.is_current %}badge-current{% else %}badge-pending{% endif %}">
+                    {% if stage.is_rejected %}
+                      <i class="bi bi-x-lg"></i>
+                    {% elif stage.is_returned %}
+                      <i class="bi bi-arrow-counterclockwise"></i>
+                    {% elif stage.is_completed %}
+                      <i class="bi bi-check-lg"></i>
+                    {% elif stage.is_skipped_by_matrix %}
+                      <i class="bi bi-dash"></i>
+                    {% else %}
+                      {{ stage.number }}
+                    {% endif %}
+                  </span>
+                  {% if stage.is_rejected %}
+                    <span class="badge bg-danger-subtle text-danger text-uppercase stage-pill">Ditolak</span>
+                  {% elif stage.is_returned %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">Revisi</span>
+                  {% elif stage.is_skipped_by_matrix %}
+                    <span class="badge bg-light text-secondary border text-uppercase stage-pill">Dilewati</span>
+                  {% elif stage.is_current %}
+                    <span class="badge bg-primary text-white text-uppercase stage-pill">Aktif</span>
+                  {% elif stage.is_completed %}
+                    <span class="badge bg-success-subtle text-success text-uppercase stage-pill">Approved</span>
+                  {% endif %}
+                </div>
+                <div class="stage-name-title">{{ stage.name }}</div>
+                {% if stage.is_completed %}
+                  {% with last_task=stage.tasks|last %}
+                    {% if last_task %}
+                      <div class="pipeline-meta-line">
+                        {% if last_task.completed_by %}
+                          <div class="fw-medium text-dark text-truncate">{{ last_task.completed_by.get_full_name|default:last_task.completed_by.username }}</div>
+                        {% elif last_task.assigned_to %}
+                          <div class="fw-medium text-dark text-truncate">{{ last_task.assigned_to.get_full_name|default:last_task.assigned_to.username }}</div>
+                        {% endif %}
+                        {% if last_task.completed_at %}
+                          <div class="text-muted">{{ last_task.completed_at|date:"d M Y, H:i" }}</div>
+                        {% endif %}
+                      </div>
+                    {% endif %}
+                  {% endwith %}
+                {% elif stage.is_current %}
+                  <div class="pipeline-meta-line">
+                    <div class="fw-medium text-dark text-truncate">
+                      {% with cur_task=stage.tasks|first %}
+                        {% if cur_task and cur_task.assigned_to %}
+                          {{ cur_task.assigned_to.get_full_name|default:cur_task.assigned_to.username }}
+                        {% elif cur_task and cur_task.assigned_group %}
+                          {{ cur_task.assigned_group.name }}
+                        {% elif task.assigned_to %}
+                          {{ task.assigned_to.get_full_name|default:task.assigned_to.username }}
+                        {% elif task.assigned_group %}
+                          {{ task.assigned_group.name }}
+                        {% endif %}
+                      {% endwith %}
+                    </div>
+                  </div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% else %}
     <div class="doc-card mb-3">
       <div class="doc-card-header">
         <span class="doc-card-title">Approval Pipeline</span>
@@ -502,6 +611,7 @@
         </div>
       </div>
     </div>
+    {% endif %}
   {% elif workflow_mode == "sequence" and approval_steps %}
     <div class="doc-card mb-3">
       <div class="doc-card-header">
@@ -556,6 +666,8 @@
       </div>
     </div>
   {% endif %}
+
+
 
   {# ── Submitted Form Payload (Key-Value Grid via Partial or Editable Crispy Form) ── #}
   <div class="doc-card mb-3" id="submittedFormPayloadCard">
@@ -870,6 +982,80 @@
             <hr class="my-3 border-slate-200">
           {% endif %}
 
+          {# ── File Upload Section for Sales Support Upload Stage (Clean Enterprise Input) ── #}
+          {% if task.workflow_stage.name == "Menunggu Upload Kontrak Ditandatangani" %}
+          <div class="mb-3 pb-3 border-bottom">
+            <label for="contract_file_upload" class="form-label fw-semibold text-dark mb-1.5">
+              Upload Dokumen Kontrak Ditandatangani <span class="text-danger">*</span>
+            </label>
+            <input 
+              type="file" 
+              class="form-control" 
+              id="contract_file_upload" 
+              name="contract_file" 
+              accept=".pdf,.jpg,.jpeg,.png"
+              required
+            >
+            <div class="form-text text-muted mt-1">
+              Format: PDF, JPG, PNG &bull; Maksimal 10 MB
+            </div>
+            <div class="invalid-feedback" id="contract_file_error">
+              File kontrak harus diunggah sebelum menyelesaikan tahap ini.
+            </div>
+          </div>
+
+          <script>
+          (function() {
+            const form = document.getElementById('approval-decision-form');
+            const fileInput = document.getElementById('contract_file_upload');
+            const fileError = document.getElementById('contract_file_error');
+            
+            if (form && fileInput) {
+              form.addEventListener('submit', function(e) {
+                // Validate file is selected
+                if (!fileInput.files || fileInput.files.length === 0) {
+                  e.preventDefault();
+                  fileInput.classList.add('is-invalid');
+                  fileError.textContent = 'File kontrak harus diunggah sebelum menyelesaikan tahap ini.';
+                  fileInput.focus();
+                  return false;
+                }
+                
+                // Validate file size (10 MB = 10 * 1024 * 1024 bytes)
+                const maxSize = 10 * 1024 * 1024;
+                if (fileInput.files[0].size > maxSize) {
+                  e.preventDefault();
+                  fileInput.classList.add('is-invalid');
+                  fileError.textContent = 'Ukuran file melebihi batas maksimal 10 MB.';
+                  fileInput.focus();
+                  return false;
+                }
+                
+                // Validate file extension
+                const allowedExts = ['.pdf', '.jpg', '.jpeg', '.png'];
+                const fileName = fileInput.files[0].name.toLowerCase();
+                const hasValidExt = allowedExts.some(ext => fileName.endsWith(ext));
+                if (!hasValidExt) {
+                  e.preventDefault();
+                  fileInput.classList.add('is-invalid');
+                  fileError.textContent = 'Format file tidak didukung. Gunakan PDF, JPG, atau PNG.';
+                  fileInput.focus();
+                  return false;
+                }
+                
+                // Clear error state if validation passes
+                fileInput.classList.remove('is-invalid');
+              });
+              
+              // Clear error on file selection
+              fileInput.addEventListener('change', function() {
+                fileInput.classList.remove('is-invalid');
+              });
+            }
+          })();
+          </script>
+          {% endif %}
+
           {# Reviewer Comments Field #}
           {% if not hide_comment_field %}
             <div class="mb-3">
@@ -1022,7 +1208,13 @@
                     style="padding: 0.45rem 1.25rem; font-weight: 600; font-size: 0.875rem; border-radius: 6px;"
                     data-bs-toggle="modal"
                     data-bs-target="#approveConfirmModal">
-                    <i class="bi bi-check2-circle me-1"></i> {% if submission.form_definition.slug == 'permohonan-kontrak' %}Approve{% else %}Submit{% endif %}
+                    {% if task.workflow_stage.name == "Menunggu Upload Kontrak Ditandatangani" %}
+                      <i class="bi bi-cloud-upload me-1"></i> Upload & Selesaikan Kontrak
+                    {% elif submission.form_definition.slug == 'permohonan-kontrak' %}
+                      <i class="bi bi-check2-circle me-1"></i> Approve
+                    {% else %}
+                      <i class="bi bi-check2-circle me-1"></i> Submit
+                    {% endif %}
                   </button>
                 {% endif %}
               </div>

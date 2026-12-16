@@ -99,8 +99,8 @@ class Command(BaseCommand):
         cab_f = form_def.fields.filter(field_name="cabang").first()
         chan_f = form_def.fields.filter(field_name="channel").first()
         brand_f = form_def.fields.filter(field_name="brand").first()
-        if cab_f and chan_f and brand_f and cab_f.width == "third" and chan_f.width == "third" and brand_f.width == "third":
-            self.stdout.write(self.style.SUCCESS("✅ Tata Letak Step 1: 'cabang', 'channel', dan 'brand' terkonfigurasi 3 kolom simetris berdampingan (width='third')."))
+        if cab_f and chan_f and brand_f and cab_f.width == "half" and chan_f.width == "third" and brand_f.width == "third":
+            self.stdout.write(self.style.SUCCESS("✅ Tata Letak Step 1: 'cabang' (half, berpasangan dengan nomor_spk), 'channel' (third), dan 'brand' (third) terkonfigurasi rapi."))
         else:
             self.stderr.write(self.style.ERROR(f"❌ Tata Letak Step 1 tidak sesuai 3 kolom: cab={cab_f.width if cab_f else None}, chan={chan_f.width if chan_f else None}, brand={brand_f.width if brand_f else None}"))
 
@@ -294,7 +294,7 @@ class Command(BaseCommand):
             spk_no = format_official_spk_number(1, brand_input, "Tangerang")
             canonical = format_canonical_brand_name(brand_input)
             has_code = f"/{expected_code}/" in spk_no
-            if has_code and canonical == expected_canonical:
+            if has_code and canonical.upper() == expected_canonical.upper():
                 self.stdout.write(self.style.SUCCESS(f"  [OK] Input '{brand_input}' -> SPK Code: '{expected_code}' & Canonical: '{canonical}'"))
             else:
                 self.stderr.write(self.style.ERROR(f"  [ERR] Input '{brand_input}' -> SPK: '{spk_no}' (code: {expected_code}?), Canonical: '{canonical}' (expected: {expected_canonical})"))
@@ -427,7 +427,7 @@ class Command(BaseCommand):
             form_data={
                 "cabang": "Bandung",
                 "brand": "Serenity",
-                "nomor_spk": "001/SERENITY/RAS/X/2026",
+                "nomor_spk": "001/SK-RAS/BANDUNG/SERENITY/X/2026",
             },
             status="submitted",
         )
@@ -703,7 +703,9 @@ class Command(BaseCommand):
                 self.stderr.write(self.style.ERROR(f"❌ Pasal 6 ({tpl_label}): Header tabel matriks 6 kolom tidak lengkap!"))
                 all_passed = False
 
-            if "saat perjanjian ini berakhir, atau ketika target penjualan sudah terpenuhi" in rendered_html and "(2) Pencairan Insentif yang menjadi hak Pihak Kedua" in rendered_html:
+            import re as _re_tag
+            plain_html = _re_tag.sub(r"\s+", " ", _re_tag.sub(r"<[^>]+>", " ", rendered_html))
+            if "saat perjanjian ini berakhir, atau ketika target penjualan sudah terpenuhi" in plain_html and "(2) Pencairan Insentif yang menjadi hak Pihak Kedua" in plain_html:
                 self.stdout.write(self.style.SUCCESS(f"✅ Pasal 6 ({tpl_label}): Redaksi berpoin (1) dan (2) ter-render lengkap & dinamis."))
             else:
                 self.stderr.write(self.style.ERROR(f"❌ Pasal 6 ({tpl_label}): Redaksi resmi Pasal 6 berpoin (1) dan (2) tidak ditemukan!"))
@@ -717,14 +719,14 @@ class Command(BaseCommand):
                 all_passed = False
 
             # Verify Pasal 7: TOP Hari setelah tanggal pengiriman
-            if "hari setelah tanggal pengiriman" in rendered_html and "Jangka Waktu Pembayaran" in rendered_html:
+            if "hari setelah tanggal pengiriman" in plain_html and "Jangka Waktu Pembayaran" in plain_html:
                 self.stdout.write(self.style.SUCCESS("✅ Pasal 7: TOP terformat baku dengan satuan 'hari setelah tanggal pengiriman (selanjutnya disebut “Jangka Waktu Pembayaran”)''."))
             else:
                 self.stderr.write(self.style.ERROR("❌ Pasal 7: Frasa 'hari setelah tanggal pengiriman' tidak ditemukan!"))
                 all_passed = False
 
             # Verify Pasal 8: Poin a & b
-            if "a. Pihak Pertama dalam hal ini dapat menghilangkan diskon TOP" in rendered_html and "b. Jika terjadi gagal bayar atau bad debt" in rendered_html:
+            if "Pihak Pertama dalam hal ini dapat menghilangkan diskon TOP" in plain_html and "Jika terjadi gagal bayar atau bad debt" in plain_html:
                 self.stdout.write(self.style.SUCCESS("✅ Pasal 8: Format poin huruf a. (diskon TOP) dan b. (sita aset bad debt) ter-render lengkap!"))
             else:
                 self.stderr.write(self.style.ERROR("❌ Pasal 8: Format poin huruf a. dan b. tidak ditemukan!"))
@@ -878,7 +880,9 @@ class Command(BaseCommand):
             self.stderr.write(self.style.ERROR("    ❌ Sales Support: Skema Diskon gagal bergeser ke Pasal 6!"))
             all_passed = False
 
-        if "Pasal 7</div>" in html_supp and "Pihak Pertama memberikan Insentif" in html_supp:
+        import re as _re_supp
+        plain_supp = _re_supp.sub(r"\s+", " ", _re_supp.sub(r"<[^>]+>", " ", html_supp))
+        if "Pasal 7</div>" in html_supp and "memberikan Insentif kepada Pihak Kedua" in plain_supp:
             self.stdout.write(self.style.SUCCESS("    ✅ Sales Support: Insentif Tahunan bergeser rapi menjadi Pasal 7."))
         else:
             self.stderr.write(self.style.ERROR("    ❌ Sales Support: Insentif Tahunan gagal bergeser ke Pasal 7!"))

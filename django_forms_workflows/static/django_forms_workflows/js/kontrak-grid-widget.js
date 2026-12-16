@@ -164,6 +164,15 @@
                     return;
                 }
 
+                // Handle branching workflow toggle switch restoration
+                if (name === 'alur_proses_kontrak') {
+                    if (typeof form._setBranchingWorkflowValue === 'function') {
+                        form._setBranchingWorkflowValue(val);
+                        console.log('[KontrakGridWidget] Restored branching workflow value:', val);
+                    }
+                    return;
+                }
+
                 const el = form.querySelector(`[name="${name}"]`);
                 if (!el) return;
 
@@ -285,6 +294,9 @@
 
         // 2c. Setup Email Validation (Revisi Poin 16)
         try { setupEmailValidation(form); } catch (e) { console.error('[KontrakGridWidget] setupEmailValidation failed:', e); }
+
+        // 2d. Setup Branching Workflow Toggle Switch (alur_proses_kontrak)
+        try { setupBranchingToggleSwitch(form); } catch (e) { console.error('[KontrakGridWidget] setupBranchingToggleSwitch failed:', e); }
 
         // 3. Setup Durasi Calculation
         try { setupDurasiCalculation(form); } catch (e) { console.error('[KontrakGridWidget] setupDurasiCalculation failed:', e); }
@@ -1607,6 +1619,141 @@
         }
 
         form._validateEmail = validateEmail;
+    }
+
+    /* --------------------------------------------------------------------------
+     * 1d. Setup Branching Workflow Toggle Switch (alur_proses_kontrak)
+     * Maps checkbox ON/OFF to "manual_upload"/"normal" values
+     * -------------------------------------------------------------------------- */
+    function setupBranchingToggleSwitch(form) {
+        const checkboxInput = form.querySelector('input[name="alur_proses_kontrak"]');
+        if (!checkboxInput || checkboxInput.type !== 'checkbox') return;
+
+        console.log('[KontrakGridWidget] Setting up branching workflow toggle switch...');
+
+        // Create hidden input to store actual value ("normal" or "manual_upload")
+        let hiddenInput = form.querySelector('input[name="alur_proses_kontrak_value"]');
+        if (!hiddenInput) {
+            hiddenInput = document.createElement('input');
+            hiddenInput.type = 'hidden';
+            hiddenInput.name = 'alur_proses_kontrak_value';
+            checkboxInput.parentNode.insertBefore(hiddenInput, checkboxInput.nextSibling);
+        }
+
+        // Get wrapper for styling
+        const wrapper = checkboxInput.closest('.field-wrapper') || checkboxInput.closest('.mb-3') || checkboxInput.parentElement;
+        
+        // Create toggle switch card UI
+        const toggleCard = document.createElement('div');
+        toggleCard.className = 'kontrak-method-toggle-switch-card';
+        
+        const infoDiv = document.createElement('div');
+        infoDiv.className = 'toggle-switch-info';
+        
+        const title = document.createElement('h4');
+        title.className = 'toggle-switch-title';
+        title.textContent = 'Kontrak Manual / Offline';
+        
+        const description = document.createElement('p');
+        description.className = 'toggle-switch-description';
+        description.textContent = 'Jalur Normal (Persetujuan digital sampai Direksi)';
+        
+        infoDiv.appendChild(title);
+        infoDiv.appendChild(description);
+        
+        const controlDiv = document.createElement('div');
+        controlDiv.className = 'toggle-switch-control';
+        
+        const formCheck = document.createElement('div');
+        formCheck.className = 'form-check form-switch';
+        
+        // Move checkbox into the switch container
+        const originalParent = checkboxInput.parentNode;
+        formCheck.appendChild(checkboxInput);
+        controlDiv.appendChild(formCheck);
+        
+        toggleCard.appendChild(infoDiv);
+        toggleCard.appendChild(controlDiv);
+        
+        // Replace original field wrapper content
+        if (wrapper) {
+            // Hide original label
+            const originalLabel = wrapper.querySelector('label');
+            if (originalLabel) originalLabel.style.display = 'none';
+            
+            // Hide help text
+            const helpText = wrapper.querySelector('.form-text');
+            if (helpText) helpText.style.display = 'none';
+            
+            // Insert toggle card
+            wrapper.insertBefore(toggleCard, wrapper.firstChild);
+        } else {
+            originalParent.insertBefore(toggleCard, checkboxInput);
+        }
+
+        // Function to update UI and hidden value based on checkbox state
+        function updateToggleState() {
+            const isChecked = checkboxInput.checked;
+            
+            if (isChecked) {
+                // ON = manual_upload
+                hiddenInput.value = 'manual_upload';
+                toggleCard.classList.add('toggle-active');
+                description.textContent = 'Jalur Manual (Upload dokumen kontrak setelah persetujuan RSOM)';
+            } else {
+                // OFF = normal
+                hiddenInput.value = 'normal';
+                toggleCard.classList.remove('toggle-active');
+                description.textContent = 'Jalur Normal (Persetujuan digital sampai Direksi)';
+            }
+            
+            console.log('[KontrakGridWidget] Toggle state updated:', {
+                checked: isChecked,
+                value: hiddenInput.value
+            });
+        }
+
+        // Initialize state from existing value (for draft/revision ONLY)
+        // For fresh new submissions, always default to OFF (normal flow)
+        const urlParams = new URLSearchParams(window.location.search);
+        const isExplicitDraft = urlParams.has('draft') || urlParams.has('draft_id');
+        const isRevisionMode = form.dataset.isRevision === 'true' || urlParams.has('revision') || urlParams.has('revision_id');
+        
+        // Only restore saved state if loading draft or revision
+        if (isExplicitDraft || isRevisionMode) {
+            const existingValue = checkboxInput.value || checkboxInput.dataset.initialValue || '';
+            if (existingValue === 'manual_upload' || existingValue === 'on' || existingValue === 'true') {
+                checkboxInput.checked = true;
+            } else {
+                checkboxInput.checked = false;
+            }
+        } else {
+            // Fresh new submission: ALWAYS default to OFF (normal flow)
+            checkboxInput.checked = false;
+            console.log('[KontrakGridWidget] Fresh submission detected - toggle defaulted to OFF (normal)');
+        }
+        
+        // Set initial state
+        updateToggleState();
+
+        // Listen for checkbox changes
+        checkboxInput.addEventListener('change', updateToggleState);
+
+        // Expose function for external access
+        form._getBranchingWorkflowValue = function() {
+            return hiddenInput.value || 'normal';
+        };
+
+        form._setBranchingWorkflowValue = function(value) {
+            if (value === 'manual_upload') {
+                checkboxInput.checked = true;
+            } else {
+                checkboxInput.checked = false;
+            }
+            updateToggleState();
+        };
+
+        console.log('[KontrakGridWidget] Branching toggle switch initialized. Initial value:', hiddenInput.value);
     }
 
     /* --------------------------------------------------------------------------
@@ -3941,7 +4088,25 @@
         cardPeriode.card.id = 'cardClausePeriode';
         
         const infoBlock = extractFieldElement('info_kontrak_lama');
-        if (infoBlock) cardPeriode.body.appendChild(infoBlock);
+        if (infoBlock) {
+            const hiddenInfoInput = infoBlock.querySelector('input[name="info_kontrak_lama"]') || form.querySelector('input[name="info_kontrak_lama"]');
+            const rawStatusText = (hiddenInfoInput && hiddenInfoInput.value ? hiddenInfoInput.value : infoBlock.textContent || '')
+                .replace(/^Informasi Kontrak Sebelumnya\s*/i, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+            const cleanInfoRow = document.createElement('div');
+            cleanInfoRow.id = 'div_id_info_kontrak_lama';
+            cleanInfoRow.className = 'spk-prev-contract-inline';
+            const cleanedBody = rawStatusText.replace(/^Status Kontrak:\s*/i, '').trim();
+            cleanInfoRow.innerHTML = '<span class="spk-prev-contract-label">Status Kontrak:</span> <span class="spk-prev-contract-value"></span>';
+            cleanInfoRow.querySelector('.spk-prev-contract-value').textContent = cleanedBody || 'Kontrak baru / perpanjangan aktif.';
+            if (hiddenInfoInput) {
+                hiddenInfoInput.type = 'hidden';
+                cleanInfoRow.appendChild(hiddenInfoInput);
+            }
+            infoBlock.remove();
+            cardPeriode.body.appendChild(cleanInfoRow);
+        }
 
         // Default Grace Period if empty
         const graceInput = form.querySelector('[name="grace_period"]');
@@ -3949,18 +4114,41 @@
             graceInput.value = '1 Bulan';
         }
 
+        // Create 2x2 grid: Row 1 (Tanggal Mulai | Tanggal Berakhir), Row 2 (Durasi | Grace Period)
         const rowDates = document.createElement('div');
-        rowDates.className = 'row g-3 mb-2';
-        ['tanggal_mulai', 'tanggal_berakhir', 'durasi', 'grace_period'].forEach(fn => {
-            const el = extractFieldElement(fn);
-            if (el) {
-                const col = document.createElement('div');
-                col.className = 'col-md-6 col-12';
-                el.classList.remove('col-md-3', 'col-md-4', 'col-md-6', 'col-md-12');
-                col.appendChild(el);
-                rowDates.appendChild(col);
+        rowDates.className = 'spk-periode-grid mb-1';
+        
+        const fieldNames = ['tanggal_mulai', 'tanggal_berakhir', 'durasi', 'grace_period'];
+        fieldNames.forEach((fn) => {
+            const rawWrapper = extractFieldElement(fn);
+            const input = form.querySelector(`[name="${fn}"]`) || form.querySelector(`#id_${fn}`);
+            const coreGroup = (input && input.closest(`#div_id_${fn}`))
+                || (rawWrapper && rawWrapper.querySelector(`#div_id_${fn}`))
+                || rawWrapper;
+            if (coreGroup) {
+                const cell = document.createElement('div');
+                cell.className = 'spk-periode-cell';
+
+                coreGroup.classList.remove('col-md-3', 'col-md-4', 'col-md-6', 'col-md-12', 'col-12', 'col', 'w-50', 'width-half', 'mb-3');
+                coreGroup.classList.add('mb-0');
+                coreGroup.style.width = '';
+                coreGroup.style.maxWidth = '';
+                coreGroup.style.flex = '';
+                coreGroup.style.flexBasis = '';
+
+                if (input) {
+                    input.classList.add('form-control');
+                    input.removeAttribute('style');
+                }
+
+                cell.appendChild(coreGroup);
+                if (rawWrapper && rawWrapper !== coreGroup && rawWrapper.parentNode) {
+                    rawWrapper.remove();
+                }
+                rowDates.appendChild(cell);
             }
         });
+        
         cardPeriode.body.appendChild(rowDates);
 
         // 3. Card Diskon: Skema Diskon Produk (Pasal 5 / 6)
@@ -4603,6 +4791,18 @@
 
                 // Build FormData from current form inputs
                 const fd = new FormData(form);
+                
+                // Override alur_proses_kontrak with hidden value instead of checkbox
+                const branchingHiddenValue = form.querySelector('input[name="alur_proses_kontrak_value"]');
+                if (branchingHiddenValue && branchingHiddenValue.value) {
+                    fd.set('alur_proses_kontrak', branchingHiddenValue.value);
+                } else {
+                    // Fallback: map checkbox directly
+                    const branchingCheckbox = form.querySelector('input[name="alur_proses_kontrak"]');
+                    if (branchingCheckbox && branchingCheckbox.type === 'checkbox') {
+                        fd.set('alur_proses_kontrak', branchingCheckbox.checked ? 'manual_upload' : 'normal');
+                    }
+                }
 
                 // CSRF Token
                 const tokenInput = form.querySelector('[name="csrfmiddlewaretoken"]');
@@ -5599,6 +5799,15 @@
             const name = el.name;
             if (!name || name === 'csrfmiddlewaretoken' || name === 'action') return;
             if (name === 'komponen_biaya_support_chk' || name === 'tipe_kontrak_switch') return;
+            
+            // Skip the checkbox for alur_proses_kontrak, use the hidden value instead
+            if (name === 'alur_proses_kontrak' && el.type === 'checkbox') {
+                return; // Skip, will be handled below
+            }
+            if (name === 'alur_proses_kontrak_value') {
+                return; // Skip hidden input, will be handled below
+            }
+            
             if (name === 'komponen_biaya') {
                 if (!Array.isArray(data.komponen_biaya)) {
                     data.komponen_biaya = [];
@@ -5616,6 +5825,18 @@
                 data[name] = el.value;
             }
         });
+
+        // Handle branching workflow toggle switch
+        const branchingCheckbox = form.querySelector('input[name="alur_proses_kontrak"]');
+        if (branchingCheckbox && branchingCheckbox.type === 'checkbox') {
+            const hiddenValue = form.querySelector('input[name="alur_proses_kontrak_value"]');
+            if (hiddenValue) {
+                data.alur_proses_kontrak = hiddenValue.value || 'normal';
+            } else {
+                // Fallback: map checkbox state directly
+                data.alur_proses_kontrak = branchingCheckbox.checked ? 'manual_upload' : 'normal';
+            }
+        }
 
         const toggleSwitch = form.querySelector('#toggleSalesSupportSwitch');
         if (toggleSwitch) {

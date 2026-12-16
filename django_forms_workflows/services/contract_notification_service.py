@@ -789,3 +789,207 @@ def send_manual_stage_reminder(submission, sender_user, custom_note: str = "") -
             "recipient_summary": rec_summary,
             "recipient_emails": recipient_emails,
         }
+
+
+# -----------------------------------------------------------------------------
+# Branching Workflow: Sales Support Upload Stage Notifications
+# -----------------------------------------------------------------------------
+
+def dispatch_upload_stage_assignment_async(submission_id: int, stage_id: int):
+    """
+    Dispatch notifications when Sales Support Upload stage is assigned.
+    Called by workflow engine after RSOM approval in manual flow.
+    """
+    from ..models import FormSubmission, WorkflowStage
+    
+    try:
+        submission = FormSubmission.objects.select_related(
+            "form_definition", "submitter"
+        ).get(id=submission_id)
+        
+        stage = WorkflowStage.objects.get(id=stage_id)
+        
+        User = get_user_model()
+        
+        # Get all assigned Sales Support users
+        assigned_users = User.objects.filter(
+            groups__in=stage.approval_groups.all()
+        ).distinct()
+        
+        # Extract metadata for notification
+        form_data = submission.form_data or {}
+        nomor_spk = form_data.get("nomor_spk", f"#{submission.id}")
+        nama_toko = form_data.get("nama_toko", "Toko")
+        submitter_name = submission.submitter.get_full_name() if submission.submitter else "Pemohon"
+        
+        # Build notification context
+        base_url = _resolve_base_url()
+        detail_url = f"{base_url}/forms/submissions/{submission.id}/"
+        
+        subject = f"Kontrak Toko - Menunggu Upload Kontrak Ditandatangani: {nomor_spk} ({nama_toko})"
+        
+        message_body = f"""
+        <html>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
+                <h2 style="color: #0056b3; border-bottom: 2px solid #0056b3; padding-bottom: 10px;">
+                    Pengajuan Kontrak Memerlukan Upload Dokumen
+                </h2>
+                
+                <p>Pengajuan kontrak dengan nomor <strong>{nomor_spk}</strong> untuk toko <strong>{nama_toko}</strong> 
+                telah mencapai tahap upload dokumen kontrak ditandatangani (alur manual/offline).</p>
+                
+                <div style="background-color: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin: 20px 0;">
+                    <strong>Detail Pengajuan:</strong>
+                    <ul style="margin: 10px 0;">
+                        <li><strong>Nomor SPK:</strong> {nomor_spk}</li>
+                        <li><strong>Nama Toko:</strong> {nama_toko}</li>
+                        <li><strong>Pemohon:</strong> {submitter_name}</li>
+                        <li><strong>Jalur Proses:</strong> Alur Manual / Offline</li>
+                    </ul>
+                </div>
+                
+                <p>Silakan akses portal untuk mengunggah dokumen kontrak yang telah ditandatangani secara offline.</p>
+                
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="{detail_url}" 
+                       style="display: inline-block; padding: 12px 30px; background-color: #28a745; color: white; 
+                              text-decoration: none; border-radius: 5px; font-weight: bold;">
+                        Buka Halaman Upload
+                    </a>
+                </div>
+                
+                <hr style="border: none; border-top: 1px solid #ddd; margin: 20px 0;">
+                
+                <p style="font-size: 12px; color: #666;">
+                    Email ini dikirim otomatis oleh sistem Royal Workflow.<br>
+                    Jika Anda memiliki pertanyaan, silakan hubungi administrator sistem.
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+        
+        # Send email to all assigned users
+        recipient_list = [user.email for user in assigned_users if _is_valid_email(user.email)]
+        
+        if recipient_list:
+            _send_email_message(
+                subject=subject,
+                to_list=recipient_list,
+                html_content=message_body,
+                notification_type="upload_stage_assignment",
+                submission_id=submission.id,
+            )
+            logger.info(
+                f"[UPLOAD_STAGE_NOTIFICATION] Sent upload stage assignment notification for submission {submission.id} to {len(recipient_list)} users"
+            )
+        else:
+            logger.warning(
+                f"[UPLOAD_STAGE_NOTIFICATION] No valid recipient emails found for upload stage assignment (submission {submission.id})"
+            )
+        
+    except Exception as e:
+        logger.error(
+            f"[UPLOAD_STAGE_NOTIFICATION] Failed to send upload stage notification for submission {submission_id}: {e}",
+            exc_info=True
+        )
+
+
+def dispatch_upload_completion_async(submission_id: int, uploader_id: int):
+    """
+    Dispatch notification to Pengaju when Sales Support completes upload stage.
+    Called after successful file upload and stage completion.
+    """
+    from ..models import FormSubmission
+    
+    User = get_user_model()
+    
+    try:
+        submission = FormSubmission.objects.select_related(
+            "form_definition", "submitter"
+        ).get(id=submission_id)
+        
+        uploader = User.objects.get(id=uploader_id)
+        
+        if not submission.submitter or not _is_valid_email(submission.submitter.email):
+            logger.warning(f"[UPLOAD_COMPLETION] Submitter has no valid email for submission {submission.id}")
+            return
+        
+        # Extract metadata
+        form_data = submission.form_data or {}
+        nomor_spk = form_data.get("nomor_spk", f"#{submission.id}")
+        nama_toko = form_data.get("nama_toko", "Toko")
+        uploader_name = uploader.get_full_name() or uploader.username
+        submitter_email = submission.submitter.email
+        submitter_name = submission.submitter.get_full_name() or submission.submitter.username
+        
+        # Build notification context
+        base_url = _resolve_base_url()
+        detail_url = f"{base_url}/forms/submissions/{submission.id}/"
+        
+        subject = f"Kontrak Toko Selesai - Dokumen {nomor_spk} Telah Diunggah"
+        
+        message_body = f"""
+        <html>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
+                <h2 style="color: #28a745; border-bottom: 2px solid #28a745; padding-bottom: 10px;">
+                    Pengajuan Kontrak Selesai
+                </h2>
+                
+                <p>Yth. <strong>{submitter_name}</strong>,</p>
+                
+                <p>Pengajuan kontrak dengan nomor <strong>{nomor_spk}</strong> untuk toko <strong>{nama_toko}</strong> 
+                telah selesai diproses. Dokumen kontrak yang telah ditandatangani secara offline telah berhasil 
+                diunggah ke sistem oleh tim Sales Support.</p>
+                
+                <div style="background-color: #d4edda; border-left: 4px solid #28a745; padding: 15px; margin: 20px 0;">
+                    <strong>Informasi Upload:</strong>
+                    <ul style="margin: 10px 0;">
+                        <li><strong>Nomor SPK:</strong> {nomor_spk}</li>
+                        <li><strong>Nama Toko:</strong> {nama_toko}</li>
+                        <li><strong>Diunggah oleh:</strong> {uploader_name} (Sales Support)</li>
+                        <li><strong>Status:</strong> Selesai (Approved)</li>
+                    </ul>
+                </div>
+                
+                <p>Anda dapat melihat dan mengunduh dokumen kontrak yang telah diunggah melalui halaman detail pengajuan.</p>
+                
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="{detail_url}" 
+                       style="display: inline-block; padding: 12px 30px; background-color: #0056b3; color: white; 
+                              text-decoration: none; border-radius: 5px; font-weight: bold;">
+                        Lihat Detail Pengajuan
+                    </a>
+                </div>
+                
+                <hr style="border: none; border-top: 1px solid #ddd; margin: 20px 0;">
+                
+                <p style="font-size: 12px; color: #666;">
+                    Email ini dikirim otomatis oleh sistem Royal Workflow.<br>
+                    Jika Anda memiliki pertanyaan, silakan hubungi administrator sistem.
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+        
+        # Send email to submitter
+        _send_email_message(
+            subject=subject,
+            to_list=[submitter_email],
+            html_content=message_body,
+            notification_type="upload_completion",
+            submission_id=submission.id,
+        )
+        
+        logger.info(
+            f"[UPLOAD_COMPLETION] Sent upload completion notification for submission {submission.id} to submitter {submitter_email}"
+        )
+        
+    except Exception as e:
+        logger.error(
+            f"[UPLOAD_COMPLETION] Failed to send upload completion notification for submission {submission_id}: {e}",
+            exc_info=True
+        )

@@ -294,13 +294,19 @@ def _finalize_submission(submission: FormSubmission) -> None:
     if submission.status == "approved":
         _notify_final_approval(submission)
 
-        # Trigger automatic e-Meterai stamping for SPK contracts (Stage 4 Approved)
+        # Trigger automatic e-Meterai stamping for SPK contracts (Normal / Digital Flow Only)
         try:
             form_slug = getattr(submission.form_definition, "slug", "")
             if (form_slug == "permohonan-kontrak" or "spk" in form_slug) and not getattr(submission, "_skip_async_ematerai", False):
                 from .services.ematerai import EMeteraiService
-                EMeteraiService.stamp_submission_async(submission.id)
-                logger.info("Triggered final e-Meterai stamping (Stage 4 Approved) for submission %s", submission.id)
+                if EMeteraiService.is_manual_contract_flow(submission):
+                    logger.info(
+                        "Skipping automatic e-Meterai stamping for manual/offline contract submission %s",
+                        submission.id,
+                    )
+                else:
+                    EMeteraiService.stamp_submission_async(submission.id)
+                    logger.info("Triggered final e-Meterai stamping (Stage 4 Approved) for submission %s", submission.id)
         except Exception as stamp_err:
             logger.error("Failed to trigger e-meterai for sub %s: %s", submission.id, stamp_err)
 
@@ -1232,6 +1238,35 @@ def _advance_to_next_stage(
         if s.order == next_order
         and evaluate_conditions(s.trigger_conditions, form_data)
     ]
+    
+    # ↓↓↓ LOG SKIPPED STAGES (NOT MEETING TRIGGER CONDITIONS) ↓↓↓
+    skipped_stages = [
+        s
+        for s in future_stages
+        if s.order == next_order
+        and not evaluate_conditions(s.trigger_conditions, form_data)
+    ]
+    for skipped_stage in skipped_stages:
+        # Create AuditLog entry for skipped stage
+        from .models import AuditLog
+        AuditLog.objects.create(
+            action="skipped",
+            object_type="WorkflowStage",
+            object_id=skipped_stage.id,
+            user=None,  # System action
+            comments=f"Tahap '{skipped_stage.name}' dilewati (tidak memenuhi kondisi trigger)",
+            changes={
+                "submission_id": submission.id,
+                "stage_name": skipped_stage.name,
+                "stage_order": skipped_stage.order,
+                "trigger_conditions": skipped_stage.trigger_conditions,
+                "reason": "Trigger conditions not met",
+            },
+        )
+        logger.info(
+            f"[WORKFLOW] Stage '{skipped_stage.name}' (order={skipped_stage.order}) skipped for submission {submission.id} - trigger conditions not met"
+        )
+    
     if not eligible_stages:
         # No eligible stages at the next order — check further orders
         # or finalize if nothing remains.
@@ -1252,6 +1287,25 @@ def _advance_to_next_stage(
 
     for stage in eligible_stages:
         _create_stage_tasks(submission, stage, due_date=due_date)
+    
+    # ↓↓↓ TRIGGER NOTIFICATION FOR SALES SUPPORT UPLOAD STAGE ↓↓↓
+    form_def_slug = getattr(submission.form_definition, "slug", "")
+    if form_def_slug == "permohonan-kontrak":
+        for stage in eligible_stages:
+            if stage.name == "Menunggu Upload Kontrak Ditandatangani":
+                # Dispatch upload stage assignment notification
+                try:
+                    from .services.contract_notification_service import dispatch_upload_stage_assignment_async
+                    dispatch_upload_stage_assignment_async(submission.id, stage.id)
+                    logger.info(
+                        f"[WORKFLOW] Triggered upload stage notification for submission {submission.id}, stage '{stage.name}'"
+                    )
+                except Exception as notif_err:
+                    logger.error(
+                        f"[WORKFLOW] Failed to trigger upload stage notification for submission {submission.id}: {notif_err}",
+                        exc_info=True
+                    )
+                break
 
 
 # --- Public API -------------------------------------------------------------

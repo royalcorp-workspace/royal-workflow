@@ -124,6 +124,12 @@ urlpatterns = [
         views.retry_ematerai_stamping,
         name="retry_ematerai_stamping",
     ),
+    # Managed file download
+    path(
+        "files/<int:file_id>/download/",
+        views.download_managed_file,
+        name="download_managed_file",
+    ),
 
     # Bulk export
     path(
