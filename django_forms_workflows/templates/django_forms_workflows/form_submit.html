@@ -14,9 +14,6 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'django_forms_workflows/css/forms.css' %}">
-{% if form_def.slug == 'permohonan-kontrak' %}
-<link rel="stylesheet" href="{% static 'django_forms_workflows/css/kontrak-form.css' %}?v=20261123_footer_fix">
-{% endif %}
 {% if form_def.slug == 'pengajuan-biaya' or form_def.slug == 'release-credit-limit' %}
 <link rel="stylesheet" href="{% static 'django_forms_workflows/css/pengajuan-biaya-form.css' %}?v=20261209_v16">
 {% endif %}

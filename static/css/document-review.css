@@ -378,6 +378,49 @@
   background-color: #0f172a;
   color: #ffffff;
 }
+
+/* Compact 1-Row Enterprise Approval Pipeline (Scoped to Permohonan Kontrak) */
+.pipeline-stepper.pipeline-stepper-kontrak {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 0.5rem;
+  overflow-x: visible;
+  padding-bottom: 0;
+}
+.pipeline-stepper.pipeline-stepper-kontrak .pipeline-step-item {
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  justify-content: flex-start;
+  gap: 0.25rem;
+}
+.pipeline-stepper.pipeline-stepper-kontrak .stage-name-title {
+  font-size: 12px;
+  line-height: 1.3;
+  margin-bottom: 0;
+}
+.pipeline-stepper.pipeline-stepper-kontrak .pipeline-meta-line {
+  font-size: 11px;
+  line-height: 1.35;
+  color: #64748b;
+}
+@media (max-width: 991.98px) {
+  .pipeline-stepper.pipeline-stepper-kontrak {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow-x: visible;
+  }
+  .pipeline-stepper.pipeline-stepper-kontrak .pipeline-step-item {
+    min-width: 0;
+  }
+}
+@media (max-width: 575.98px) {
+  .pipeline-stepper.pipeline-stepper-kontrak {
+    grid-template-columns: 1fr;
+    overflow-x: visible;
+  }
+  .pipeline-stepper.pipeline-stepper-kontrak .pipeline-step-item {
+    min-width: 0;
+  }
+}
 .step-index-badge.badge-pending {
   background-color: #f1f5f9;
   color: #94a3b8;

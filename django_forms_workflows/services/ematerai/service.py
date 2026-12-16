@@ -1221,6 +1221,27 @@ class EMeteraiService:
         buffer.seek(0)
         return buffer.getvalue()
 
+    @staticmethod
+    def is_manual_contract_flow(submission) -> bool:
+        """Return True when submission uses Manual / Offline contract upload flow."""
+        if not submission:
+            return False
+        form_data = getattr(submission, "form_data", None) or {}
+        alur_val = form_data.get("alur_proses_kontrak")
+        if isinstance(alur_val, bool):
+            return alur_val
+        if isinstance(alur_val, (int, float)):
+            return bool(alur_val)
+        return str(alur_val or "").strip().lower() in (
+            "manual_upload",
+            "manual",
+            "offline",
+            "true",
+            "1",
+            "yes",
+            "on",
+        )
+
     @classmethod
     def stamp_submission(
         cls,
@@ -1239,6 +1260,14 @@ class EMeteraiService:
         6. Save stamped PDF to media storage and mark status='stamped'.
         7. Audit log the execution.
         """
+        # Safeguard 0: Alur Manual / Offline menggunakan dokumen kontrak fisik yang diunggah Sales Support
+        if cls.is_manual_contract_flow(submission):
+            logger.info(
+                "Skipping e-Meterai stamping for submission #%s: manual/offline contract flow.",
+                getattr(submission, "id", None),
+            )
+            return None
+
         # Safeguard: Pembubuhan e-Meterai resmi hanya diizinkan untuk pengajuan yang telah disetujui final (Approved)
         sub_status = getattr(submission, "status", "")
         if sub_status != "approved":
@@ -1449,6 +1478,13 @@ class EMeteraiService:
             try:
                 submission = FormSubmission.objects.filter(id=submission_id).first()
                 if not submission:
+                    return
+
+                if cls.is_manual_contract_flow(submission):
+                    logger.info(
+                        "Skipping async e-Meterai worker for submission #%s: manual/offline contract flow.",
+                        submission_id,
+                    )
                     return
 
                 user = None

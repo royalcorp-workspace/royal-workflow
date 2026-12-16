@@ -297,7 +297,7 @@ def _send_html_email_from_string(
             comments=str(context.get("comments", "") or ""),
             action_url=str(
                 context.get("action_url")
-                or context.get("approval_url")
+                or context.get("approval_url")  
                 or context.get("submission_url")
                 or ""
             ),

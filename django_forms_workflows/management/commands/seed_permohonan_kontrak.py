@@ -164,7 +164,7 @@ class Command(BaseCommand):
             {
                 "title": "Informasi Pengajuan & Toko",
                 "fields": [
-                    "nomor_spk", "cabang", "channel", "brand", "perusahaan",
+                    "alur_proses_kontrak", "nomor_spk", "cabang", "channel", "brand", "perusahaan",
                     "kode_customer_jde", "nama_toko", "nama_pemilik", "alamat_toko",
                     "no_telepon", "email", "kota", "nomor_nik", "nomor_npwp",
                     "asset_toko", "market_share"
@@ -303,7 +303,7 @@ class Command(BaseCommand):
         )
         self._set_stage_groups(st3, [groups["Sales Area Manager"], groups["General Manager Sales"]])
 
-        # Stage 4: Final Review & Approval (Final Stage)
+        # Stage 4: Final Review & Approval (Director) - CONDITIONAL (Normal Flow Only)
         st4 = self._ensure_stage(
             workflow,
             name="Final Review & Approval",
@@ -315,7 +315,12 @@ class Command(BaseCommand):
                 "allow_send_back": True,
                 "allow_reassign": False,
                 "approve_label": "Approve SPK",
-                "trigger_conditions": None,
+                # ↓↓↓ ADD TRIGGER CONDITION FOR NORMAL FLOW ↓↓↓
+                "trigger_conditions": {
+                    "field": "alur_proses_kontrak",
+                    "operator": "equals",
+                    "value": "normal"
+                },
             },
         )
         self._set_stage_groups(st4, [groups["Direksi"]])
@@ -324,6 +329,28 @@ class Command(BaseCommand):
         from django_forms_workflows.workflow_engine import ensure_signing_token_for_stage
         for task in ApprovalTask.objects.filter(workflow_stage=st4, status="pending").select_related("submission"):
             ensure_signing_token_for_stage(task.submission, st4, task)
+
+        # Stage 5: Sales Support Upload File - CONDITIONAL (Manual Flow Only)
+        st5 = self._ensure_stage(
+            workflow,
+            name="Menunggu Upload Kontrak Ditandatangani",
+            order=5,
+            defaults={
+                "approval_logic": "any",
+                "requires_manager_approval": False,
+                "allow_edit_form_data": False,
+                "allow_send_back": False,  # Cannot send back from upload stage
+                "allow_reassign": False,   # Cannot reassign upload task
+                "approve_label": "Upload & Selesaikan Kontrak",
+                # ↓↓↓ TRIGGER CONDITION FOR MANUAL FLOW ↓↓↓
+                "trigger_conditions": {
+                    "field": "alur_proses_kontrak",
+                    "operator": "equals",
+                    "value": "manual_upload"
+                },
+            },
+        )
+        self._set_stage_groups(st5, [groups["Sales Support"]])
 
         # 7. Document Template (Surat Perjanjian Kerjasama)
         self._ensure_document_template(form)
@@ -380,11 +407,15 @@ class Command(BaseCommand):
         self.stdout.write("      - Stage 1 Approver : area.sales.manager (Sales Area Manager / Branch Manager)")
         self.stdout.write("      - Stage 2 Approver : Sales Support (Review & Penomoran SPK)")
         self.stdout.write("      - Stage 3 Approver : general.manager (RSOM / General Manager Sales)")
-        self.stdout.write("      - Stage 4 Approver : aalvin / Direksi (Final Review & e-Meterai)")
-        self.stdout.write("  • Form Definition : 'permohonan-kontrak' (3 steps, 39 fields, 5 dynamic grids)")
+        self.stdout.write("      - Stage 4 Approver : aalvin / Direksi (Final Review - Normal Flow)")
+        self.stdout.write("      - Stage 5 Approver : Sales Support (Upload Kontrak - Manual Flow)")
+        self.stdout.write("  • Form Definition : 'permohonan-kontrak' (3 steps, 40 fields with branching workflow)")
         self.stdout.write("  • Mock JDE Lookup : /api/lookup/jde-customer/?code=150731")
         self.stdout.write("  • Document Template: 'Surat Perjanjian Kerjasama' (SPK)")
-        self.stdout.write("  • Workflow Stages : 4 stages (ASM -> Sales Support -> RSOM -> Direksi Final)")
+        self.stdout.write("  • Workflow Stages : 5 stages with branching logic:")
+        self.stdout.write("      - Shared Stages (1-3): ASM → Sales Support → RSOM")
+        self.stdout.write("      - Normal Flow: Stage 4 (Director)")
+        self.stdout.write("      - Manual Flow: Stage 5 (Sales Support Upload)")
 
     # -------------------------------------------------------------------------
     # Helper Methods
@@ -1278,11 +1309,25 @@ class Command(BaseCommand):
             # -----------------------------------------------------------------
             # Step 1: Informasi Pengajuan & Toko
             # -----------------------------------------------------------------
+            # ↓↓↓ BRANCHING WORKFLOW: Toggle Switch untuk Pilihan Jalur Proses (di paling atas, 1 baris penuh) ↓↓↓
+            {
+                "field_name": "alur_proses_kontrak",
+                "field_label": "Kontrak Manual / Offline",
+                "field_type": "checkbox",
+                "width": "full",
+                "order": 0.5,  # Di paling atas Step 1, sebelum nomor_spk
+                "step_number": 1,
+                "required": False,  # Changed to False karena unchecked = "normal" (default)
+                "readonly": False,
+                "default_value": "",  # Empty string = unchecked = "normal"
+                "help_text": "",  # Kosongkan help_text karena deskripsi sudah ada di dalam toggle card
+                "css_class": "kontrak-method-toggle-switch",
+            },
             {
                 "field_name": "nomor_spk",
                 "field_label": "Nomor SPK",
                 "field_type": "text",
-                "width": "full",
+                "width": "half",  # Kembalikan ke half (2 kolom) seperti semula
                 "order": 1,
                 "step_number": 1,
                 "required": False,
@@ -1295,7 +1340,7 @@ class Command(BaseCommand):
                 "field_name": "cabang",
                 "field_label": "Cabang / Area",
                 "field_type": "select",
-                "width": "third",
+                "width": "half",  # Kembalikan ke half (pasangan nomor_spk)
                 "order": 2,
                 "step_number": 1,
                 "required": False,
@@ -1474,7 +1519,7 @@ class Command(BaseCommand):
                     {"value": "true", "label": "Sales Support"},
                 ],
                 "width": "full",
-                "order": 14,
+                "order": 20,  # Perbaiki order duplikat
                 "step_number": 2,
                 "required": False,
                 "default_value": "false",
@@ -1485,7 +1530,7 @@ class Command(BaseCommand):
                 "field_label": "Komponen Biaya Support",
                 "field_type": "select_multiple",
                 "width": "half",
-                "order": 14,
+                "order": 21,  # Perbaiki order duplikat
                 "step_number": 2,
                 "required": False,
                 "shared_option_list": sol_komponen_support,
@@ -1496,7 +1541,7 @@ class Command(BaseCommand):
                 "field_label": "Persentase Support Promosi (%)",
                 "field_type": "number",
                 "width": "half",
-                "order": 14,
+                "order": 22,  # Perbaiki order duplikat
                 "step_number": 2,
                 "required": False,
                 "default_value": "5",
