@@ -272,7 +272,7 @@
         <i class="bi bi-calculator text-primary"></i>
         <span>Informasi Credit Accounting Cabang</span>
       </div>
-      <span class="text-muted fw-normal" style="font-size: 11.5px;">* Total Over Credit wajib diisi sebelum menyetujui</span>
+      <span class="text-muted fw-normal" style="font-size: 11.5px;">* Total Over Credit &amp; Rata-rata Omzet Toko wajib diisi sebelum menyetujui</span>
     </div>
     <div class="card-body p-3 p-md-4">
       <div class="alert alert-danger py-2 px-3 small d-none mb-3" id="rclAccValidationAlert" role="alert"></div>
@@ -318,11 +318,11 @@
           </div>
           <div class="col-12 col-md-6">
             <label for="id_acc_rata_rata_omzet" class="form-label fw-semibold small text-dark">
-              Rata-rata Omzet Toko
+              Rata-rata Omzet Toko <span class="text-danger">*</span>
             </label>
             <div class="input-group">
               <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
-              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_rata_rata_omzet" name="acc_rata_rata_omzet" value="{{ rcl_ctx.accounting_data.rata_rata_omzet_input }}" data-field-label="Rata-rata Omzet Toko" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off">
+              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_rata_rata_omzet" name="acc_rata_rata_omzet" value="{{ rcl_ctx.accounting_data.rata_rata_omzet_input }}" data-field-label="Rata-rata Omzet Toko" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off" required>
             </div>
           </div>
         </div>
@@ -941,7 +941,9 @@
       rupiahInputs.forEach(function (inp) {
         const isRequired = inp.required || inp.hasAttribute('required');
         const digits = String(inp.value || '').replace(/[^\d]/g, '');
-        if (isRequired && !digits) {
+        const numVal = digits ? parseInt(digits, 10) : 0;
+        const requiresPositive = inp.id === 'id_acc_total_over_credit';
+        if (isRequired && (!digits || (requiresPositive && numVal <= 0))) {
           inp.classList.add('is-invalid');
           missing.push(inp.getAttribute('data-field-label') || 'Field wajib');
           if (!firstInvalid) firstInvalid = inp;

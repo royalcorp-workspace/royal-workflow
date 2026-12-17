@@ -24,6 +24,9 @@ class FormEnhancements {
         };
         
         this.autoSaveTimer = null;
+        this._isAutoSaving = false;
+        const existingDraftInput = this.form ? this.form.querySelector('input[name="draft_id"]') : null;
+        this.activeDraftId = (existingDraftInput && existingDraftInput.value) ? String(existingDraftInput.value) : null;
         this.validationTimers = {};
         this.fieldValues = {};
         this.currentStep = 0;
@@ -1149,6 +1152,11 @@ class FormEnhancements {
      * Perform auto-save
      */
     async performAutoSave() {
+        if (this._isAutoSaving) {
+            return;
+        }
+        this._isAutoSaving = true;
+
         const indicator = document.getElementById('autoSaveIndicator');
         const status = document.getElementById('autoSaveStatus');
 
@@ -1183,6 +1191,10 @@ class FormEnhancements {
                 }
             }
 
+            if (this.activeDraftId && !data.draft_id) {
+                data.draft_id = this.activeDraftId;
+            }
+
             const response = await fetch(this.options.autoSaveEndpoint, {
                 method: 'POST',
                 headers: {
@@ -1193,15 +1205,40 @@ class FormEnhancements {
             });
 
             if (response.ok) {
-                if (indicator) {
-                    indicator.className = 'auto-save-indicator saved';
-                    if (status) status.innerHTML = '<i class="bi bi-cloud-check"></i> Saved';
+                let result = null;
+                try {
+                    result = await response.json();
+                } catch (_) {
+                    result = null;
+                }
 
-                    // Reset to normal after 3 seconds
-                    setTimeout(() => {
+                if (result && result.success && result.draft_id) {
+                    this.activeDraftId = String(result.draft_id);
+                    let draftInput = this.form.querySelector('input[name="draft_id"]');
+                    if (!draftInput) {
+                        draftInput = document.createElement('input');
+                        draftInput.type = 'hidden';
+                        draftInput.name = 'draft_id';
+                        draftInput.setAttribute('data-auto-created-draft', '1');
+                        this.form.appendChild(draftInput);
+                    }
+                    draftInput.value = this.activeDraftId;
+                }
+
+                if (indicator) {
+                    if (result && result.ignored) {
                         indicator.className = 'auto-save-indicator';
                         if (status) status.innerHTML = '<i class="bi bi-cloud-check"></i> Auto-save enabled';
-                    }, 3000);
+                    } else {
+                        indicator.className = 'auto-save-indicator saved';
+                        if (status) status.innerHTML = '<i class="bi bi-cloud-check"></i> Saved';
+
+                        // Reset to normal after 3 seconds
+                        setTimeout(() => {
+                            indicator.className = 'auto-save-indicator';
+                            if (status) status.innerHTML = '<i class="bi bi-cloud-check"></i> Auto-save enabled';
+                        }, 3000);
+                    }
                 }
             } else {
                 throw new Error('Save failed');
@@ -1212,6 +1249,8 @@ class FormEnhancements {
                 indicator.className = 'auto-save-indicator error';
                 if (status) status.innerHTML = '<i class="bi bi-exclamation-triangle"></i> Save failed';
             }
+        } finally {
+            this._isAutoSaving = false;
         }
 
         // Reset timer for next auto-save

@@ -1124,7 +1124,7 @@ def form_submit(request, slug):
                 )
                 return redirect(request.get_full_path())
 
-            _skip = {"csrfmiddlewaretoken", "save_draft", "submit", "action", "_stashed_files"}
+            _skip = {"csrfmiddlewaretoken", "save_draft", "submit", "action", "_stashed_files", "draft_id"}
             raw_data = {}
             for k in request.POST:
                 if k in _skip:
@@ -1949,7 +1949,7 @@ def form_auto_save(request, slug):
     try:
         # Parse JSON data and strip any browser/Django meta-keys that should
         # never be stored as form data (defense-in-depth alongside the JS fix).
-        _auto_save_skip = {"csrfmiddlewaretoken", "save_draft", "submit"}
+        _auto_save_skip = {"csrfmiddlewaretoken", "save_draft", "submit", "draft_id"}
         raw = json.loads(request.body)
         data = {k: v for k, v in raw.items() if k not in _auto_save_skip}
 
@@ -3431,7 +3431,8 @@ def release_credit_limit_review_action(request, submission_id):
         fd = dict(submission.form_data or {})
         missing_labels = []
         invalid_numeric_errors = []
-        mandatory_acc_keys = {"acc_total_over_credit"}
+        mandatory_acc_keys = {"acc_total_over_credit", "acc_rata_rata_omzet"}
+        positive_acc_keys = {"acc_total_over_credit"}
         for key, lbl in acc_field_map:
             raw_val = (request.POST.get(key) or "").strip()
             if raw_val == "":
@@ -3445,7 +3446,7 @@ def release_credit_limit_review_action(request, submission_id):
             except ValueError as num_err:
                 invalid_numeric_errors.append(str(num_err))
                 continue
-            if key in mandatory_acc_keys and parsed_num <= 0:
+            if key in positive_acc_keys and parsed_num <= 0:
                 missing_labels.append(lbl)
             else:
                 fd[key] = parsed_num
