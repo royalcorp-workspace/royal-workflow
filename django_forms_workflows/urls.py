@@ -12,17 +12,17 @@ app_name = "forms_workflows"
 urlpatterns = [
     # Public signing portal for external store partners (Stage 4 SPK)
     path(
-        "spk/sign/<uuid:token>/",
+        "spk/sign/<str:token>/",
         signing_views.public_spk_signing_view,
         name="public_spk_signing",
     ),
     path(
-        "spk/sign/<uuid:token>/submit/",
+        "spk/sign/<str:token>/submit/",
         signing_views.public_spk_submit_signature,
         name="public_spk_submit_signature",
     ),
     path(
-        "spk/sign/<uuid:token>/reject/",
+        "spk/sign/<str:token>/reject/",
         signing_views.public_spk_reject_view,
         name="public_spk_reject",
     ),

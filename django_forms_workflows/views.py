@@ -42,11 +42,34 @@ from .models import (
 from .utils import (
     check_rate_limit,
     user_can_approve,
+    user_can_initiate_kontrak_toko,
     user_can_submit_form,
     user_can_view_form,
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _render_kontrak_approver_only_forbidden(request, form_def):
+    """Return a clean HTTP 403 response (without traceback) when an approver-only role accesses Kontrak Toko initiator routes."""
+    is_ajax = (
+        request.headers.get("x-requested-with") == "XMLHttpRequest"
+        or request.content_type == "application/json"
+    )
+    if is_ajax:
+        return JsonResponse(
+            {
+                "success": False,
+                "error": "Akses ditolak: Role Anda hanya memiliki kewenangan sebagai Approver untuk Kontrak Toko.",
+            },
+            status=403,
+        )
+    return render(
+        request,
+        "django_forms_workflows/kontrak_access_denied.html",
+        {"form_def": form_def},
+        status=403,
+    )
 
 
 def _get_accessible_category_pks(user):
@@ -245,6 +268,10 @@ def form_list(request):
         forms = FormDefinition.objects.filter(
             is_active=True, is_listed=True
         ).select_related("category")
+        if not request.user.is_superuser:
+            pk_fd = FormDefinition.objects.filter(slug="permohonan-kontrak").first()
+            if pk_fd and not user_can_initiate_kontrak_toko(request.user, pk_fd):
+                forms = forms.exclude(slug="permohonan-kontrak")
     else:
         user_groups = request.user.groups.all()
         accessible_cat_pks = _get_accessible_category_pks(request.user)
@@ -1047,6 +1074,8 @@ def form_submit(request, slug):
             )
     else:
         # Authenticated permission checks for new submissions
+        if form_def.slug == "permohonan-kontrak" and not user_can_initiate_kontrak_toko(request.user, form_def):
+            return _render_kontrak_approver_only_forbidden(request, form_def)
         if not user_can_view_form(request.user, form_def):
             messages.error(request, "Anda tidak memiliki izin untuk mengakses formulir ini.")
             return redirect("forms_workflows:form_list")
@@ -2339,6 +2368,8 @@ def form_submission_hub(request, slug):
     """
     form_def = get_object_or_404(FormDefinition, slug=slug, is_active=True)
     user = request.user
+    if form_def.slug == "permohonan-kontrak" and not user_can_initiate_kontrak_toko(user, form_def):
+        return _render_kontrak_approver_only_forbidden(request, form_def)
     user_groups = user.groups.all()
 
     submissions_qs = _filter_hub_submissions_for_user_scope(form_def, user)
@@ -3128,6 +3159,10 @@ def submission_detail(request, submission_id):
                     rcl_target_level,
                     exclude_skipped=True,
                 )
+            elif form_def and form_def.slug == "permohonan-kontrak":
+                approval_stages, current_stage_number = _build_kontrak_approval_stages(
+                    submission, stages, all_sub_tasks
+                )
             else:
                 approval_stages = _build_staged_approval_wizard(
                     submission, stages, all_sub_tasks, current_stage_number
@@ -3208,6 +3243,7 @@ def submission_detail(request, submission_id):
             "signing_url": signing_url,
             "hide_approval_history": hide_approval_history,
             "is_approver_user": is_approver_user,
+            "can_submit_this_form": user_can_submit_form(request.user, form_def) if form_def else False,
             "workflow_mode": workflow_mode,
             "approval_stages": approval_stages,
             "current_stage_number": current_stage_number,
@@ -3751,6 +3787,253 @@ def _build_staged_approval_wizard(submission, stages, all_sub_tasks, current_sta
             }
         )
     return approval_stages
+
+
+def _build_kontrak_approval_stages(submission, stages, all_sub_tasks):
+    """Build dynamic Approval Pipeline for Kontrak Toko (Digital vs Manual flow)."""
+    fd = submission.form_data or {}
+    alur_raw = fd.get("alur_proses_kontrak")
+    is_manual = (
+        alur_raw in (True, "true", "True", "1", "on", "manual_upload", "manual")
+        or str(alur_raw or "").strip().lower() in ("manual_upload", "manual", "offline", "true", "1", "on")
+    )
+
+    stages_by_order = {s.order: s for s in stages}
+    tasks_by_stage: dict = {}
+    for t in all_sub_tasks:
+        tasks_by_stage.setdefault(t.workflow_stage_id, []).append(t)
+
+    if is_manual:
+        manual_db_stages = [s for s in stages if s.order in (1, 2, 3, 5)]
+        fallback_curr = 1
+        for idx_m, st_m in enumerate(manual_db_stages, start=1):
+            if any(t.status == "pending" for t in tasks_by_stage.get(st_m.id, [])):
+                fallback_curr = idx_m
+                break
+        if submission.status == "approved":
+            fallback_curr = len(manual_db_stages)
+
+        built = _build_staged_approval_wizard(submission, manual_db_stages, all_sub_tasks, fallback_curr)
+        for item in built:
+            if "Upload Kontrak" in item["name"] and item["is_completed"]:
+                item["pill_label"] = "Uploaded"
+        active_num = fallback_curr
+        for item in built:
+            if item["is_current"] or item["is_rejected"] or item["is_returned"]:
+                active_num = item["number"]
+                break
+        if submission.status == "approved" and built:
+            active_num = len(built)
+        return built, active_num
+
+    # ── Alur Normal / Digital (5 steps: ASM -> Sales Support -> RSOM -> TTD Toko -> Direksi) ──
+    pre_stages = [s for s in stages if s.order in (1, 2, 3)]
+    st4 = stages_by_order.get(4)
+    st4_tasks = tasks_by_stage.get(st4.id, []) if st4 else []
+    st4_pending = [t for t in st4_tasks if t.status == "pending"]
+    st4_approved = [t for t in st4_tasks if t.status == "approved"]
+    st4_rejected = [t for t in st4_tasks if t.status == "rejected"]
+    st4_returned = [t for t in st4_tasks if t.status in ("returned", "needs_revision")]
+
+    fallback_pre = 1
+    for idx_p, st_p in enumerate(pre_stages, start=1):
+        if any(t.status == "pending" for t in tasks_by_stage.get(st_p.id, [])):
+            fallback_pre = idx_p
+            break
+    if st4_pending or st4_approved or submission.status == "approved":
+        fallback_pre = 4
+
+    result_stages = _build_staged_approval_wizard(submission, pre_stages, all_sub_tasks, fallback_pre)
+    halted = any(s["is_rejected"] or s["is_returned"] or s["is_stopped"] for s in result_stages)
+    st3_completed = any(s["number"] == 3 and s["is_completed"] for s in result_stages)
+
+    tokens = list(submission.signing_tokens.order_by("-created_at"))
+    signed_tok = next((tk for tk in tokens if tk.status == "signed"), None)
+    latest_tok = tokens[0] if tokens else None
+    is_toko_signed = bool(signed_tok or fd.get("ttd_toko_image"))
+
+    # Step 4: Penandatanganan Toko
+    toko_completed = (not halted) and (
+        is_toko_signed or bool(st4_approved) or submission.status == "approved"
+    )
+    toko_returned = (
+        (not halted)
+        and (not toko_completed)
+        and bool(latest_tok and latest_tok.status == "rejected")
+        and submission.status not in ("rejected", "withdrawn")
+    )
+    toko_current = (
+        (not halted)
+        and (not toko_completed)
+        and (not toko_returned)
+        and submission.status not in ("approved", "rejected", "needs_revision", "withdrawn")
+        and (bool(st4_pending) or st3_completed)
+    )
+    toko_stopped = halted
+    toko_pending = not (toko_completed or toko_returned or toko_current or toko_stopped)
+
+    if toko_completed:
+        toko_actor = (
+            (signed_tok.signer_name if signed_tok and signed_tok.signer_name else "")
+            or fd.get("ttd_toko_signer_name")
+            or fd.get("nama_pemilik")
+            or fd.get("nama_toko")
+            or "Mitra Toko"
+        )
+        toko_time = signed_tok.signed_at if (signed_tok and signed_tok.signed_at) else None
+        toko_time_str = fd.get("ttd_toko_signed_at") or "" if not toko_time else ""
+        toko_status_lbl = "Ditandatangani Toko"
+        toko_pill = "Signed"
+    elif toko_returned:
+        toko_actor = (
+            (latest_tok.signer_name if latest_tok and latest_tok.signer_name else "")
+            or fd.get("nama_toko")
+            or "Mitra Toko"
+        )
+        toko_time = None
+        toko_time_str = ""
+        toko_status_lbl = "Catatan Revisi Toko"
+        toko_pill = "Revisi Toko"
+    else:
+        toko_actor = fd.get("nama_toko") or fd.get("nama_pemilik") or "Mitra Toko"
+        toko_time = None
+        toko_time_str = ""
+        toko_status_lbl = "Menunggu TTD Toko" if toko_current else "Berikutnya"
+        toko_pill = "Menunggu TTD" if toko_current else ""
+
+    if toko_returned:
+        halted = True
+
+    result_stages.append(
+        {
+            "number": 4,
+            "name": "Penandatanganan Toko",
+            "role_name": "Mitra Toko",
+            "actor_name": toko_actor,
+            "action_time": toko_time,
+            "action_time_str": toko_time_str,
+            "status_label": toko_status_lbl,
+            "pill_label": toko_pill,
+            "approval_logic": "any",
+            "total_stages": 5,
+            "is_current": toko_current,
+            "is_completed": toko_completed,
+            "is_rejected": False,
+            "is_returned": toko_returned,
+            "is_skipped_by_matrix": False,
+            "is_stopped": toko_stopped,
+            "is_pending": toko_pending,
+            "tasks": [],
+            "approved_count": 1 if toko_completed else 0,
+            "total_count": 1,
+        }
+    )
+
+    # Step 5: Approval & TTD Direksi (from DB stage order=4)
+    dir_rejected = bool(st4_rejected)
+    dir_returned = (not dir_rejected) and bool(st4_returned)
+    dir_completed = (not dir_rejected) and (not dir_returned) and (
+        bool(st4_approved) or submission.status == "approved"
+    )
+    dir_current = (
+        (not halted)
+        and (not dir_rejected)
+        and (not dir_returned)
+        and (not dir_completed)
+        and toko_completed
+        and bool(st4_pending)
+        and submission.status not in ("approved", "rejected", "needs_revision", "withdrawn")
+    )
+    dir_stopped = halted and not (dir_completed or dir_rejected or dir_returned)
+    dir_pending = not (dir_completed or dir_rejected or dir_returned or dir_current or dir_stopped)
+
+    dir_role = "Direksi"
+    if st4:
+        first_g = st4.approval_groups.first()
+        if first_g:
+            dir_role = first_g.name
+
+    dir_done_pool = st4_rejected or st4_returned or st4_approved
+    dir_last_done = (
+        sorted(dir_done_pool, key=lambda t: (t.completed_at or t.created_at))[-1]
+        if dir_done_pool
+        else None
+    )
+    dir_actor = ""
+    dir_time = None
+    if dir_last_done:
+        if dir_last_done.completed_by:
+            dir_actor = dir_last_done.completed_by.get_full_name() or dir_last_done.completed_by.username
+        elif dir_last_done.assigned_to:
+            dir_actor = dir_last_done.assigned_to.get_full_name() or dir_last_done.assigned_to.username
+        elif dir_last_done.assigned_group:
+            dir_actor = dir_last_done.assigned_group.name
+        dir_time = dir_last_done.completed_at
+    elif st4_pending:
+        pt = st4_pending[0]
+        if pt.assigned_to:
+            dir_actor = pt.assigned_to.get_full_name() or pt.assigned_to.username
+        elif pt.assigned_group:
+            dir_actor = pt.assigned_group.name
+    if not dir_actor:
+        dir_actor = dir_role
+
+    if dir_rejected:
+        dir_status_lbl = "Ditolak"
+        dir_pill = "Ditolak"
+    elif dir_returned:
+        dir_status_lbl = "Dikembalikan Revisi"
+        dir_pill = "Revisi"
+    elif dir_completed:
+        dir_status_lbl = "Disahkan Direksi"
+        dir_pill = "Approved"
+    elif dir_current:
+        dir_status_lbl = "Menunggu Pengesahan Direksi"
+        dir_pill = "Aktif"
+    elif dir_stopped:
+        dir_status_lbl = "Tertunda"
+        dir_pill = ""
+    else:
+        dir_status_lbl = "Berikutnya"
+        dir_pill = ""
+
+    result_stages.append(
+        {
+            "number": 5,
+            "name": "Approval & TTD Direksi",
+            "role_name": dir_role,
+            "actor_name": dir_actor,
+            "action_time": dir_time,
+            "action_time_str": "",
+            "status_label": dir_status_lbl,
+            "pill_label": dir_pill,
+            "approval_logic": st4.approval_logic if st4 else "any",
+            "total_stages": 5,
+            "is_current": dir_current,
+            "is_completed": dir_completed,
+            "is_rejected": dir_rejected,
+            "is_returned": dir_returned,
+            "is_skipped_by_matrix": False,
+            "is_stopped": dir_stopped,
+            "is_pending": dir_pending,
+            "tasks": st4_tasks,
+            "approved_count": len(st4_approved),
+            "total_count": len(st4_tasks) or 1,
+        }
+    )
+
+    for s_item in result_stages:
+        s_item["total_stages"] = 5
+
+    active_num = 1
+    for s_item in result_stages:
+        if s_item["is_current"] or s_item["is_rejected"] or s_item["is_returned"]:
+            active_num = s_item["number"]
+            break
+    if submission.status == "approved":
+        active_num = 5
+
+    return result_stages, active_num
 
 
 def _user_can_view_pwvm_section(user) -> bool:
@@ -4815,12 +5098,36 @@ def approve_submission(request, task_id):
                 )
                 return redirect("forms_workflows:approve_submission", task_id=task.id)
             
-            # Validate file size (10 MB)
+            # Validate file size (> 0 and <= 10 MB)
+            if uploaded_file.size <= 0:
+                messages.error(
+                    request,
+                    "File kontrak tidak boleh kosong (0 byte)."
+                )
+                return redirect("forms_workflows:approve_submission", task_id=task.id)
+
             max_size = 10 * 1024 * 1024  # 10 MB
             if uploaded_file.size > max_size:
                 messages.error(
                     request,
                     "Ukuran file melebihi batas maksimal 10 MB."
+                )
+                return redirect("forms_workflows:approve_submission", task_id=task.id)
+
+            # Validate magic bytes (file header) and always seek(0) back before storage save
+            header_bytes = uploaded_file.read(16)
+            uploaded_file.seek(0)
+            valid_magic = False
+            if file_ext == ".pdf":
+                valid_magic = header_bytes.startswith(b"%PDF-")
+            elif file_ext in (".jpg", ".jpeg"):
+                valid_magic = header_bytes.startswith(b"\xff\xd8\xff")
+            elif file_ext == ".png":
+                valid_magic = header_bytes.startswith(b"\x89PNG\r\n\x1a\n")
+            if not valid_magic:
+                messages.error(
+                    request,
+                    "Isi file tidak sesuai dengan format PDF, JPG, atau PNG yang valid."
                 )
                 return redirect("forms_workflows:approve_submission", task_id=task.id)
             
@@ -5319,6 +5626,7 @@ def approve_submission(request, task_id):
     approval_stages: list = []
     parallel_tasks: list = []
     workflow_mode = "none"
+    current_stage_number = task.stage_number or 1
     workflow = form_def.workflow
 
     if workflow:
@@ -5327,7 +5635,6 @@ def approve_submission(request, task_id):
         if stages:
             # -------- staged workflow --------
             workflow_mode = "staged"
-            current_stage_number = task.stage_number or 1
             all_sub_tasks = list(
                 submission.approval_tasks.select_related(
                     "workflow_stage", "assigned_group", "assigned_to"
@@ -5343,6 +5650,10 @@ def approve_submission(request, task_id):
                     all_sub_tasks,
                     rcl_target_level,
                     exclude_skipped=True,
+                )
+            elif form_def and form_def.slug == "permohonan-kontrak":
+                approval_stages, current_stage_number = _build_kontrak_approval_stages(
+                    submission, stages, all_sub_tasks
                 )
             else:
                 approval_stages = _build_staged_approval_wizard(
@@ -5536,7 +5847,7 @@ def approve_submission(request, task_id):
             "approval_field_names": all_approval_field_names,
             # staged
             "approval_stages": approval_stages,
-            "current_stage_number": task.stage_number or 1,
+            "current_stage_number": current_stage_number,
             "total_stages": len(approval_stages),
             # parallel legacy
             "parallel_tasks": parallel_tasks,

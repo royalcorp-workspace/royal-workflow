@@ -36,12 +36,50 @@ def user_can_access_category(user, category) -> bool:
     return True
 
 
+def user_can_initiate_kontrak_toko(user, form_def: FormDefinition) -> bool:
+    """Return True strictly if user is an authorized submitter/initiator for Kontrak Toko.
+
+    Note: ``user.is_staff`` does NOT bypass ``submit_groups`` here because manager/approver
+    accounts (ASM, GM, Legal, Finance) carry ``is_staff=True`` without initiator rights.
+    Only ``is_superuser``, ``admin_groups``, or explicit ``submit_groups`` members qualify.
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False):
+        return True
+
+    user_group_ids = list(user.groups.values_list("id", flat=True))
+    try:
+        if form_def.admin_groups.filter(id__in=user_group_ids).exists():
+            return True
+    except Exception:
+        pass
+
+    try:
+        has_submit_groups = form_def.submit_groups.exists()
+    except Exception:
+        has_submit_groups = False
+
+    if has_submit_groups:
+        if not form_def.submit_groups.filter(id__in=user_group_ids).exists():
+            return False
+
+    if getattr(form_def, "category_id", None):
+        try:
+            if not user_can_access_category(user, form_def.category):
+                return False
+        except Exception:
+            pass
+
+    return True
+
+
 def user_can_submit_form(user, form_def: FormDefinition) -> bool:
     """Return True if the user is allowed to submit the given form.
 
     Rules (applied in order):
     0. Anonymous users may submit public forms (requires_login=False).
-    1. Superusers and staff bypass all restrictions.
+    1. Superusers and staff bypass all restrictions (except permohonan-kontrak, where only superuser/submit_groups may initiate).
     2. The user must satisfy the form-level ``submit_groups`` restriction (if any).
     3. The user must satisfy the category-level ``allowed_groups`` restriction for
        every ancestor of the form's category (same hierarchy logic as the form
@@ -50,6 +88,9 @@ def user_can_submit_form(user, form_def: FormDefinition) -> bool:
     # Anonymous users can only submit public forms
     if user is None or not getattr(user, "is_authenticated", False):
         return not form_def.requires_login
+
+    if getattr(form_def, "slug", "") == "permohonan-kontrak":
+        return user_can_initiate_kontrak_toko(user, form_def)
 
     if getattr(user, "is_superuser", False) or getattr(user, "is_staff", False):
         return True

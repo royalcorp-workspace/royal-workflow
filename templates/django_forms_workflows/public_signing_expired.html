@@ -1,3 +1,4 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -61,17 +62,19 @@
             <i class="bi bi-clock-history fs-5"></i>
         </div>
 
-        <h1 class="h5 fw-bold text-dark mb-1">Tautan Tidak Aktif</h1>
-        <p class="text-secondary small mb-3">Tautan penandatanganan SPK ini sudah kedaluwarsa atau tidak lagi berlaku.</p>
+        <h1 class="h5 fw-bold text-dark mb-1">{{ error_heading|default:"Tautan Tidak Aktif" }}</h1>
+        <p class="text-secondary small mb-3">{{ error_message|default:"Tautan penandatanganan SPK ini sudah kedaluwarsa atau tidak lagi berlaku." }}</p>
 
         <p class="text-secondary small mb-3">
-            Demi keamanan dokumen perjanjian, tautan penandatanganan dibatasi oleh masa kedaluwarsa. Silakan hubungi Sales Representative atau Sales Support kami untuk penerbitan tautan baru.
+            {{ error_detail|default:"Demi keamanan dokumen perjanjian, tautan penandatanganan dibatasi oleh masa kedaluwarsa. Silakan hubungi Sales Representative atau Sales Support kami untuk penerbitan tautan baru." }}
         </p>
 
+        {% if submission %}
         <div class="p-2.5 bg-light rounded border text-muted small" style="font-size: 12px;">
             <div><strong>Nomor Berkas:</strong> {{ submission.form_data.nomor_spk|default:submission.id }}</div>
-            <div><strong>Mitra:</strong> {{ submission.form_data.nama_toko }}</div>
+            <div><strong>Mitra:</strong> {{ submission.form_data.nama_toko|default:"-" }}</div>
         </div>
+        {% endif %}
     </div>
 
 </body>

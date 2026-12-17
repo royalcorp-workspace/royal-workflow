@@ -99,7 +99,7 @@ def forms_workflows(request):
                 )
 
         sidebar_cache_key = (
-            f"rw:sidebar:{user.id}:{int(user.is_superuser)}:"
+            f"rw:sidebar:v2:{user.id}:{int(user.is_superuser)}:"
             f"{int(user.is_staff)}:{','.join(map(str, user_group_ids))}"
         )
         cached_sidebar = cache.get(sidebar_cache_key)
@@ -110,15 +110,17 @@ def forms_workflows(request):
                 from .models import FormCategory, FormDefinition
                 from django.urls import reverse
 
+                from .utils import user_can_initiate_kontrak_toko
+
                 # Fetch active forms accessible to the user
-                if user.is_superuser or user.is_staff:
+                if user.is_superuser:
                     forms_qs = (
                         FormDefinition.objects.filter(is_active=True)
                         .select_related("category")
                         .order_by("category__order", "category__name", "name")
                     )
                 else:
-                    is_contract_role = bool(
+                    is_rcl_role = bool(
                         user_group_names.intersection({
                             "Sales Support",
                             "Area Sales Manager (L1)",
@@ -146,8 +148,8 @@ def forms_workflows(request):
                         | (Q(view_groups__isnull=True) & Q(submit_groups__isnull=True))
                     )
 
-                    if is_contract_role:
-                        access_filter |= Q(slug__in=["permohonan-kontrak", "release-credit-limit"])
+                    if is_rcl_role:
+                        access_filter |= Q(slug="release-credit-limit")
 
                     forms_qs = (
                         FormDefinition.objects.filter(is_active=True)
@@ -159,6 +161,10 @@ def forms_workflows(request):
 
                 cat_map = {}
                 for form in forms_qs:
+                    # Strictly hide Kontrak Toko from sidebar for Approver-Only users
+                    if form.slug == "permohonan-kontrak" and not user_can_initiate_kontrak_toko(user, form):
+                        continue
+
                     cat = form.category
                     cat_key = cat.id if cat else 0
                     if cat_key not in cat_map:
@@ -182,7 +188,7 @@ def forms_workflows(request):
                         "hub_url": hub_url,
                     })
 
-                sidebar_categories = list(cat_map.values())
+                sidebar_categories = [c for c in cat_map.values() if c.get("forms")]
                 cache.set(sidebar_cache_key, sidebar_categories, 60)
             except Exception:
                 sidebar_categories = []
