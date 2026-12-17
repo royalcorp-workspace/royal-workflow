@@ -697,7 +697,9 @@
 /* ── Dynamic Auto-Fit Zoom SPK Viewport & Scaler ── */
 .spk-sheet-viewport {
   width: 100%;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -797,11 +799,20 @@
 
 .contract-paper table.spk-signatures-table {
   width: 100% !important;
+  table-layout: fixed !important;
 }
 
 .contract-paper table.spk-signatures-table td {
-  width: 50% !important;
   vertical-align: top !important;
+}
+
+.contract-paper table.spk-signatures-table td:nth-child(1),
+.contract-paper table.spk-signatures-table td:nth-child(3) {
+  width: 38% !important;
+}
+
+.contract-paper table.spk-signatures-table td:nth-child(2) {
+  width: 24% !important;
 }
 
 .contract-paper h2,

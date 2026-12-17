@@ -1303,6 +1303,8 @@ class EMeteraiService:
         stamped_doc.save(update_fields=["status", "provider", "error_message", "updated_at"])
 
         try:
+            import time as _time_em
+            _t0 = _time_em.perf_counter()
             # 0. Direct Download Recovery (Quota-Saving Check):
             # Jika dokumen ini sudah memiliki provider_document_id dari permintaan stempel sebelumnya
             # (misal karena unduhan sebelumnya terputus/timeout saat Peruri masih memproses),
@@ -1341,7 +1343,9 @@ class EMeteraiService:
 
             if not stamped_bytes:
                 # 1. Generate clean SPK PDF bytes (leaving slot open for provider stamping)
+                _t_pdf0 = _time_em.perf_counter()
                 pdf_bytes, page_count = cls.generate_spk_pdf_bytes(submission, for_stamping=True)
+                _t_pdf1 = _time_em.perf_counter()
                 target_page = page_count  # Always stamp on the last page
                 llx, lly, urx, ury = cls.get_stamping_coordinates(pdf_bytes=pdf_bytes)
 
@@ -1349,6 +1353,7 @@ class EMeteraiService:
 
                 # 2. Upload to Provider
                 upload_res: UploadResult = provider.upload_document(pdf_bytes, filename)
+                _t_up1 = _time_em.perf_counter()
                 if not upload_res.success or not upload_res.file_key:
                     raise RuntimeError(f"Provider Upload Failed: {upload_res.message}")
 
@@ -1363,6 +1368,7 @@ class EMeteraiService:
                     urx=urx,
                     ury=ury,
                 )
+                _t_st1 = _time_em.perf_counter()
                 if not stamp_res.success:
                     raise RuntimeError(f"Provider Stamping Failed: {stamp_res.message}")
 
@@ -1379,6 +1385,16 @@ class EMeteraiService:
                     stamped_bytes = stamp_res.stamped_pdf_bytes
                 else:
                     stamped_bytes = provider.download_stamped_document(doc_id)
+                _t_dl1 = _time_em.perf_counter()
+                logger.info(
+                    "[PERF] e-Meterai sub #%s (%s): pdf_gen=%.3fs, upload=%.3fs, stamp=%.3fs, download=%.3fs",
+                    submission.id,
+                    active_provider_name,
+                    _t_pdf1 - _t_pdf0,
+                    _t_up1 - _t_pdf1,
+                    _t_st1 - _t_up1,
+                    _t_dl1 - _t_st1,
+                )
 
             if not stamped_bytes or not stamped_bytes.startswith(b"%PDF") or len(stamped_bytes) <= 1000:
                 raise ValueError("Downloaded file is empty or not a valid PDF")
@@ -1419,7 +1435,12 @@ class EMeteraiService:
                 comments=f"e-Meterai resmi berhasil dibubuhkan via {active_provider_name}.",
             )
 
-            logger.info("Successfully stamped e-Meterai on submission #%s (saved to %s)", submission.id, saved_path)
+            logger.info(
+                "Successfully stamped e-Meterai on submission #%s (saved to %s, total=%.3fs)",
+                submission.id,
+                saved_path,
+                _time_em.perf_counter() - _t0,
+            )
 
             # Trigger 3: Send final SPK approved notifications with PDF attachment (Submitter, Sales Support, Store Owner)
             try:
