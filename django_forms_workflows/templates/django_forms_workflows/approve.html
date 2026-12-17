@@ -899,7 +899,7 @@
           </span>
         </div>
         {% if submission.form_definition.slug == 'permohonan-kontrak' %}
-        <span class="badge bg-dark text-white small">Action Required</span>
+        <span class="badge bg-dark text-white small">Perlu Tindakan</span>
         {% endif %}
       </div>
 
@@ -1429,47 +1429,43 @@
                 {% if submission.form_definition.slug == 'pengajuan-biaya' %}
                   <button
                     type="button"
-                    class="btn btn-sm btn-danger btn-decision-final-reject d-inline-flex align-items-center justify-content-center gap-1.5 flex-fill flex-md-grow-0"
-                    style="padding: 0.45rem 1rem; font-weight: 600; font-size: 0.875rem; border-radius: 6px;"
+                    class="btn btn-sm btn-danger btn-decision-final-reject rw-btn flex-fill flex-md-grow-0"
                     data-bs-toggle="modal"
                     data-bs-target="#finalRejectModal">
-                    <i class="bi bi-x-circle me-1"></i> Tolak
+                    <i class="bi bi-x-circle"></i> Tolak
                   </button>
                 {% endif %}
 
                 <button
                   type="button"
-                  class="btn btn-sm btn-outline-danger btn-decision-reject d-inline-flex align-items-center justify-content-center gap-1.5 flex-fill flex-md-grow-0"
-                  style="padding: 0.45rem 1rem; font-weight: 500; font-size: 0.875rem; border-radius: 6px;"
+                  class="btn btn-sm btn-outline-danger btn-decision-reject rw-btn flex-fill flex-md-grow-0"
                   data-bs-toggle="modal"
                   data-bs-target="#rejectModal">
-                  <i class="bi bi-arrow-counterclockwise me-1"></i> {% if submission.form_definition.slug == 'permohonan-kontrak' %}Reject{% else %}Kembalikan Revisi{% endif %}
+                  <i class="bi bi-arrow-counterclockwise"></i> Kembalikan Revisi
                 </button>
 
                 {% if task.workflow_stage and task.workflow_stage.order == 4 and submission.form_definition.slug == 'permohonan-kontrak' %}
                   <button
                     type="button"
-                    class="btn btn-sm btn-primary btn-decision-approve d-inline-flex align-items-center justify-content-center gap-1.5 flex-fill flex-md-grow-0"
-                    style="padding: 0.45rem 1.25rem; font-weight: 600; font-size: 0.875rem; border-radius: 6px;"
+                    class="btn btn-sm btn-primary btn-decision-approve rw-btn flex-fill flex-md-grow-0"
                     data-bs-toggle="modal"
                     data-bs-target="#direkturSignModal">
-                    <i class="bi bi-pen me-1"></i> Approve
+                    <i class="bi bi-pen"></i> Setujui
                   </button>
                 {% else %}
                   <button
                     type="button"
                     id="btnTriggerApproveModal"
-                    class="btn btn-sm btn-primary btn-decision-approve d-inline-flex align-items-center justify-content-center gap-1.5 flex-fill flex-md-grow-0 shadow-sm"
-                    style="padding: 0.45rem 1.25rem; font-weight: 600; font-size: 0.875rem; border-radius: 6px;"
+                    class="btn btn-sm btn-primary btn-decision-approve rw-btn flex-fill flex-md-grow-0"
                     {% if task.workflow_stage.name == "Menunggu Upload Kontrak Ditandatangani" %}disabled aria-disabled="true"{% endif %}
                     data-bs-toggle="modal"
                     data-bs-target="#approveConfirmModal">
                     {% if task.workflow_stage.name == "Menunggu Upload Kontrak Ditandatangani" %}
-                      <i class="bi bi-cloud-upload me-1"></i> Upload & Selesaikan Kontrak
+                      <i class="bi bi-cloud-upload"></i> Upload &amp; Selesaikan Kontrak
                     {% elif submission.form_definition.slug == 'permohonan-kontrak' %}
-                      <i class="bi bi-check2-circle me-1"></i> Approve
+                      <i class="bi bi-check2-circle"></i> Setujui
                     {% else %}
-                      <i class="bi bi-check2-circle me-1"></i> Submit
+                      <i class="bi bi-check2-circle"></i> Submit
                     {% endif %}
                   </button>
                 {% endif %}
@@ -1761,12 +1757,12 @@
 
           {# Modal Footer #}
           <div class="modal-footer d-flex justify-content-between align-items-center flex-wrap gap-2" style="border-top: 1px solid #f1f5f9; padding: 14px 24px; background: #fafafa;">
-            <button type="button" class="btn" data-bs-dismiss="modal" id="btnCancelApprove" style="border: 1px solid #cbd5e1; color: #475569; background: #ffffff; font-weight: 500; border-radius: 6px; padding: 7px 18px; font-size: 13.5px; transition: all 0.15s ease;">
-              {% if submission.form_definition.slug == 'permohonan-kontrak' %}Cancel{% else %}Batal{% endif %}
+            <button type="button" class="btn btn-outline-secondary rw-btn" data-bs-dismiss="modal" id="btnCancelApprove">
+              Batal
             </button>
-            <button type="button" class="btn text-white d-inline-flex align-items-center gap-1.5" id="btnConfirmApproveSubmit" style="background-color: #059669; border-color: #059669; font-weight: 600; padding: 7px 20px; border-radius: 6px; font-size: 13.5px; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); transition: all 0.15s ease;">
-              <i class="bi bi-check-lg" style="font-size: 1rem;"></i>
-              <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Approve{% else %}Submit{% endif %}</span>
+            <button type="button" class="btn btn-success rw-btn" id="btnConfirmApproveSubmit">
+              <i class="bi bi-check-lg"></i>
+              <span>Submit</span>
             </button>
           </div>
 

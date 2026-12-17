@@ -2,75 +2,29 @@
 {% load forms_workflows_tags %}
 {% load static %}
 
-{% block title %}Approval Inbox - {{ site_name }}{% include 'django_forms_workflows/partials/_finance_export_biaya_modal.html' %}
-{% endblock %}
+{% block title %}Inbox Approval - {{ site_name }}{% endblock %}
 
-{% block topbar_title %}Approval Inbox{% include 'django_forms_workflows/partials/_finance_export_biaya_modal.html' %}
-{% endblock %}
+{% block topbar_title %}Inbox Approval{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
-<link rel="stylesheet" href="{% static 'css/enterprise-tables.css' %}?v=20261207_v2">
-{% include 'django_forms_workflows/partials/_finance_export_biaya_modal.html' %}
+<link rel="stylesheet" href="{% static 'css/enterprise-tables.css' %}?v=2.6">
 {% endblock %}
 
 {% block content %}
 <div class="approvals-container">
 
-  {# ── Page Title Header ── #}
-  <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-2 mb-3">
-    <div>
-      <h1 class="h4 fw-bold text-dark mb-1">Approvals Inbox</h1>
-      <p class="text-muted small mb-0">Review authorization tasks and process pending workflow requests.</p>
-    </div>
-    {% if any_exportable or any_pdf_exportable or can_push_notifications or can_export_pengajuan_biaya %}
-    <div class="d-flex align-items-center gap-2">
-      {% if can_export_pengajuan_biaya %}
-      <button type="button"
-              id="btnFinanceExportBiayaInbox"
-              class="btn btn-sm btn-outline-dark fw-semibold d-inline-flex align-items-center gap-1.5"
-              data-bs-toggle="modal"
-              data-bs-target="#financeExportBiayaModal">
-        <i class="bi bi-file-earmark-spreadsheet"></i>
-        <span>Export Data Pengajuan Biaya</span>
-      </button>
-      {% endif %}
-      {% if can_push_notifications %}
-      <button type="button" class="btn btn-sm btn-warning text-dark fw-semibold d-inline-flex align-items-center gap-1.5 d-none" id="headerPushNotifBtn">
-        <i class="bi bi-bell-fill"></i>
-        <span>Push Notifikasi</span>
-      </button>
-      {% endif %}
-      {% if any_exportable %}
-      <button type="submit" form="bulkExportForm" class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1.5" id="exportBtn" disabled>
-        <i class="bi bi-file-earmark-spreadsheet"></i>
-        <span>Export Excel</span>
-      </button>
-      {% endif %}
-      {% if any_pdf_exportable %}
-      <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1.5" id="pdfExportBtn" disabled data-bs-toggle="modal" data-bs-target="#bulkPdfModeModal">
-        <i class="bi bi-file-earmark-pdf"></i>
-        <span>Export PDF</span>
-      </button>
-      {% endif %}
-      <span class="text-muted small fw-medium" id="selectedCount"></span>
-    </div>
-    {% endif %}
-  </div>
-
-  {# ── Unified Top Toolbar (Partial) ── #}
-  {% include 'django_forms_workflows/partials/_inbox_toolbar.html' with active_tab='pending' %}
-
   {# ── Hidden Bulk Forms & Export Modals (Partial) ── #}
   {% include 'django_forms_workflows/partials/_export_modals.html' %}
 
   {% if any_exportable or any_pdf_exportable %}
-  <form id="bulkExportForm" method="post" action="{% url 'forms_workflows:bulk_export_submissions' %}" data-download-spinner="Generating Excel…">
+  <form id="bulkExportForm" method="post" action="{% url 'forms_workflows:bulk_export_submissions' %}" data-download-spinner="Membuat Excel…">
     {% csrf_token %}
   {% endif %}
 
-  {# ── Table Card Container ── #}
+  {# ── Table Card Container (Unified Toolbar + Table + Footer) ── #}
   <div class="table-card mb-4">
+    {% include 'django_forms_workflows/partials/_inbox_toolbar.html' with active_tab='pending' %}
     <div class="table-responsive">
       <table class="table align-middle table-hover mb-0" id="approvalsTable"
              data-ajax-url="{% url 'forms_workflows:approval_inbox_ajax' %}"
@@ -87,18 +41,19 @@
           <tr>
             {% if any_exportable or any_pdf_exportable or can_push_notifications %}
             <th class="text-center" style="width: 38px;">
-              <input type="checkbox" id="selectAll" class="form-check-input" title="Select all on page">
+              <input type="checkbox" id="selectAll" class="form-check-input" title="Pilih semua di halaman ini">
             </th>
             {% endif %}
+            <th class="text-center" style="width: 48px;">NO</th>
             <th style="width: 23%;">DOKUMEN / NO. PENGAJUAN</th>
-            <th style="width: 14%;">SUBMITTER</th>
-            <th style="width: 18%;">CURRENT STEP</th>
-            <th style="width: 14%;">ASSIGNED ROLE</th>
-            <th style="width: 13%;">SUBMITTED DATE</th>
+            <th style="width: 14%;">PEMOHON</th>
+            <th style="width: 18%;">TAHAP SAAT INI</th>
+            <th style="width: 14%;">PERAN PENINJAU</th>
+            <th style="width: 13%;">TANGGAL DIAJUKAN</th>
             {% for field in form_fields %}
             <th class="extra-form-col" data-field="{{ field.field_name }}">{{ field.field_label }}</th>
             {% endfor %}
-            <th class="text-end" style="min-width: 165px;">ACTIONS</th>
+            <th class="text-end" style="min-width: 165px;">AKSI</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -170,6 +125,5 @@
 <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous"></script>
 <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js" integrity="sha384-k5vbMeKHbxEZ0AEBTSdR7UjAgWCcUfrS8c0c5b2AfIh7olfhNkyCZYwOfzOQhauK" crossorigin="anonymous"></script>
 <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js" integrity="sha384-PgPBH0hy6DTJwu7pTf6bkRqPlf/+pjUBExpr/eIfzszlGYFlF9Wi9VTAJODPhgCO" crossorigin="anonymous"></script>
-<script src="{% static 'js/approvals-datatable.js' %}?v=20261207_lazy_v2"></script>
-{% include 'django_forms_workflows/partials/_finance_export_biaya_modal.html' %}
+<script src="{% static 'js/approvals-datatable.js' %}?v=20261217_v6"></script>
 {% endblock %}

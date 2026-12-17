@@ -202,12 +202,13 @@
     // Custom Pagination Renderer
     function renderCustomPagination(table, pageLenKey) {
         var info = table.page.info();
-        var entityName = table.table().node().id === 'completedTable' ? 'submissions' : 'approvals';
 
         // 1. Info text
-        var infoText = 'Showing ' + (info.recordsTotal > 0 ? (info.start + 1) : 0) + ' to ' + info.end + ' of ' + info.recordsDisplay + ' ' + entityName;
+        var infoText = info.recordsDisplay > 0
+            ? ('Menampilkan ' + (info.start + 1) + '–' + info.end + ' dari ' + info.recordsDisplay + ' data')
+            : 'Menampilkan 0–0 dari 0 data';
         if (info.recordsTotal !== info.recordsDisplay) {
-            infoText += ' (filtered from ' + info.recordsTotal + ' total)';
+            infoText += ' (difilter dari ' + info.recordsTotal + ' total data)';
         }
         $('#footerInfoSlot').html('<span class="dataTables_info">' + infoText + '</span>');
 
@@ -215,9 +216,9 @@
         var $controls = $('<div class="d-flex align-items-center gap-3"></div>');
 
         var lengthHtml = '<div class="d-flex align-items-center gap-2 me-1">' +
-            '<label class="text-muted small mb-0" style="font-size: 12px;">Show:</label>' +
+            '<label class="text-muted small mb-0" style="font-size: 12px;">Tampilkan:</label>' +
             '<select class="form-select form-select-sm page-len-select" id="customLengthSelect">' +
-            '<option value="10">10</option>' +
+            '<option value="15">15</option>' +
             '<option value="25">25</option>' +
             '<option value="50">50</option>' +
             '<option value="100">100</option>' +
@@ -237,8 +238,8 @@
         var currentPage = info.page;
         var $ul = $('<ul class="pagination pagination-sm mb-0"></ul>');
 
-        // Previous button
-        var $prevLi = $('<li class="page-item ' + (currentPage === 0 ? 'disabled' : '') + '"><a class="page-link" href="#">&lsaquo;</a></li>');
+        // Tombol Sebelumnya
+        var $prevLi = $('<li class="page-item ' + (currentPage === 0 ? 'disabled' : '') + '"><a class="page-link" href="#">&lsaquo; Sebelumnya</a></li>');
         $prevLi.find('a').on('click', function(e) {
             e.preventDefault();
             if (currentPage > 0) table.page('previous').draw('page');
@@ -264,8 +265,8 @@
             $ul.append($pLi);
         }
 
-        // Next button
-        var $nextLi = $('<li class="page-item ' + (currentPage >= totalPages - 1 || totalPages === 0 ? 'disabled' : '') + '"><a class="page-link" href="#">&rsaquo;</a></li>');
+        // Tombol Berikutnya
+        var $nextLi = $('<li class="page-item ' + (currentPage >= totalPages - 1 || totalPages === 0 ? 'disabled' : '') + '"><a class="page-link" href="#">Berikutnya &rsaquo;</a></li>');
         $nextLi.find('a').on('click', function(e) {
             e.preventDefault();
             if (currentPage < totalPages - 1) table.page('next').draw('page');
@@ -392,6 +393,49 @@
         } else if ($completedTable.length) {
             initCompletedApprovalsTable($completedTable);
         }
+
+        // Right Drawer (Filter Lanjutan Approvals)
+        var $inboxDrawer = $('#inboxAdvancedFilterDrawer');
+        if ($inboxDrawer.length) {
+            function toIso(dt) {
+                return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+            }
+            function updateDrawerBadge() {
+                var active = Boolean($('#stageFilterSelect').val() || $('#inboxDrawerCabang').val() || $('#inboxDrawerDateFrom').val() || $('#inboxDrawerDateTo').val());
+                $('#inboxDrawerFilterBadge').toggleClass('d-none', !active);
+            }
+            function redrawActiveTable() {
+                var tblEl = $('#approvalsTable').length ? $('#approvalsTable') : $('#completedTable');
+                if (tblEl.length && $.fn.DataTable.isDataTable(tblEl)) {
+                    tblEl.DataTable().draw();
+                }
+            }
+            $inboxDrawer.on('click', '.js-inbox-date-preset', function() {
+                var preset = $(this).data('preset');
+                var now = new Date();
+                var fromDt = new Date(now);
+                if (preset === '7d') fromDt.setDate(now.getDate() - 6);
+                else if (preset === 'month') fromDt = new Date(now.getFullYear(), now.getMonth(), 1);
+                $('#inboxDrawerDateFrom').val(toIso(fromDt));
+                $('#inboxDrawerDateTo').val(toIso(now));
+            });
+            $('#btnInboxDrawerApply').on('click', function() {
+                updateDrawerBadge();
+                var oc = window.bootstrap && window.bootstrap.Offcanvas ? window.bootstrap.Offcanvas.getInstance($inboxDrawer[0]) : null;
+                if (oc) oc.hide();
+                redrawActiveTable();
+            });
+            $('#btnInboxDrawerReset').on('click', function() {
+                $('#stageFilterSelect').val('');
+                $('#inboxDrawerCabang').val('');
+                $('#inboxDrawerDateFrom').val('');
+                $('#inboxDrawerDateTo').val('');
+                updateDrawerBadge();
+                var oc = window.bootstrap && window.bootstrap.Offcanvas ? window.bootstrap.Offcanvas.getInstance($inboxDrawer[0]) : null;
+                if (oc) oc.hide();
+                redrawActiveTable();
+            });
+        }
     });
 
     // ── Table 1: Approvals Inbox Table (#approvalsTable) ──
@@ -416,9 +460,10 @@
             colIndexMap[$(this).data('field')] = idx;
         });
 
-        var actionColIdx = hasExport ? (6 + extraColTargets.length) : (5 + extraColTargets.length);
+        var actionColIdx = hasExport ? (7 + extraColTargets.length) : (6 + extraColTargets.length);
+        var rowNumColIdx = hasExport ? 1 : 0;
         var colDefs = [
-            { orderable: false, targets: [actionColIdx] }
+            { orderable: false, targets: [rowNumColIdx, actionColIdx] }
         ];
         if (hasExport) {
             colDefs.push({ orderable: false, targets: 0 });
@@ -439,6 +484,16 @@
                 }
             });
         }
+        columnsConfig.push({
+            data: null,
+            name: '',
+            orderable: false,
+            className: 'text-center align-middle rw-tabular',
+            render: function(data, type, row, meta) {
+                var num = (meta.settings && meta.settings._iDisplayStart ? meta.settings._iDisplayStart : 0) + meta.row + 1;
+                return '<span class="rw-row-num-pill">' + num + '</span>';
+            }
+        });
 
         columnsConfig.push(
             {
@@ -446,15 +501,7 @@
                 name: 'submission__form_definition__name',
                 className: 'align-middle',
                 render: function(data, type, row) {
-                    var catHtml = row.category || '—';
-                    var isSpk = data && (data.indexOf('No.') === 0 || data.indexOf('/') !== -1);
-                    var titleStyle = isSpk
-                        ? 'font-weight: 600; color: #1e293b; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px;'
-                        : 'font-weight: 600; color: #0f172a; font-size: 14px;';
-                    return '<div class="d-flex flex-column py-0.5">' +
-                           '<span style="line-height: 1.35; ' + titleStyle + '">' + data + '</span>' +
-                           '<span class="text-muted small mt-1 d-inline-flex align-items-center" style="font-size: 12px;">' + catHtml + '</span>' +
-                           '</div>';
+                    return '<span style="font-weight: 600; color: #0369a1; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.75px; letter-spacing: -0.015em;">' + data + '</span>';
                 }
             },
             {
@@ -462,12 +509,7 @@
                 name: 'submission__submitter__last_name',
                 className: 'align-middle',
                 render: function(data) {
-                    return '<div class="d-flex align-items-center gap-2">' +
-                           '<div class="bg-light text-secondary border rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 26px; height: 26px; font-size: 12px;">' +
-                           '<i class="bi bi-person-fill"></i>' +
-                           '</div>' +
-                           '<span class="text-dark fw-medium" style="font-size: 13px;">' + data + '</span>' +
-                           '</div>';
+                    return '<span class="text-dark fw-medium" style="font-size: 13px;">' + data + '</span>';
                 }
             },
             {
@@ -535,21 +577,27 @@
                 if (activeRole && activeRole !== 'mine') d.role = activeRole;
                 var stageFilter = $('#stageFilterSelect').val();
                 if (stageFilter) d.stage_filter = stageFilter;
+                var dCab = $('#inboxDrawerCabang').val();
+                if (dCab) d.cabang = dCab;
+                var dFrom = $('#inboxDrawerDateFrom').val();
+                if (dFrom) d.date_from = dFrom;
+                var dTo = $('#inboxDrawerDateTo').val();
+                if (dTo) d.date_to = dTo;
             }),
             columns: columnsConfig,
-            order: [[hasExport ? 5 : 4, 'desc']],
+            order: [[hasExport ? 6 : 5, 'desc']],
             columnDefs: colDefs,
             pageLength: savedPageLen,
             dom: 'tr',
             language: {
                 search: '',
-                searchPlaceholder: 'Search approvals...',
-                emptyTable: 'No pending approvals found.',
-                zeroRecords: 'No matching approvals found.',
-                info: 'Showing _START_ to _END_ of _TOTAL_ approvals',
-                infoEmpty: 'Showing 0 to 0 of 0 approvals',
-                infoFiltered: '(filtered from _MAX_ total approvals)',
-                processing: '<div class="text-center py-3"><div class="spinner-border spinner-border-sm text-secondary" role="status"></div> <span class="ms-1 small text-muted">Loading…</span></div>',
+                searchPlaceholder: 'Cari pengajuan...',
+                emptyTable: 'Data tidak ditemukan.',
+                zeroRecords: 'Data tidak ditemukan.',
+                info: 'Menampilkan _START_–_END_ dari _TOTAL_ data',
+                infoEmpty: 'Menampilkan 0–0 dari 0 data',
+                infoFiltered: '(difilter dari _MAX_ total data)',
+                processing: '<div class="text-center py-3"><div class="spinner-border spinner-border-sm text-secondary" role="status"></div> <span class="ms-1 small text-muted">Memuat…</span></div>',
                 paginate: {
                     first: '&laquo;',
                     last: '&raquo;',
@@ -729,9 +777,10 @@
             colIndexMap[$(this).data('field')] = idx;
         });
 
-        var actionColIdx = hasExport ? (6 + extraColTargets.length) : (5 + extraColTargets.length);
+        var actionColIdx = hasExport ? (7 + extraColTargets.length) : (6 + extraColTargets.length);
+        var rowNumColIdx = hasExport ? 1 : 0;
         var colDefs = [
-            { orderable: false, targets: [actionColIdx] }
+            { orderable: false, targets: [rowNumColIdx, actionColIdx] }
         ];
         if (hasExport) {
             colDefs.push({ orderable: false, targets: 0 });
@@ -752,6 +801,16 @@
                 }
             });
         }
+        columnsConfig.push({
+            data: null,
+            name: '',
+            orderable: false,
+            className: 'text-center align-middle rw-tabular',
+            render: function(data, type, row, meta) {
+                var num = (meta.settings && meta.settings._iDisplayStart ? meta.settings._iDisplayStart : 0) + meta.row + 1;
+                return '<span class="rw-row-num-pill">' + num + '</span>';
+            }
+        });
 
         columnsConfig.push(
             {
@@ -759,15 +818,7 @@
                 name: 'form_definition__name',
                 className: 'align-middle',
                 render: function(data, type, row) {
-                    var catHtml = row.category || '—';
-                    var isSpk = data && (data.indexOf('No.') === 0 || data.indexOf('/') !== -1);
-                    var titleStyle = isSpk
-                        ? 'font-weight: 600; color: #1e293b; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px;'
-                        : 'font-weight: 600; color: #0f172a; font-size: 14px;';
-                    return '<div class="d-flex flex-column py-0.5">' +
-                           '<span style="line-height: 1.35; ' + titleStyle + '">' + data + '</span>' +
-                           '<span class="text-muted small mt-1 d-inline-flex align-items-center" style="font-size: 12px;">' + catHtml + '</span>' +
-                           '</div>';
+                    return '<span style="font-weight: 600; color: #0369a1; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.75px; letter-spacing: -0.015em;">' + data + '</span>';
                 }
             },
             {
@@ -775,12 +826,7 @@
                 name: 'submitter__last_name',
                 className: 'align-middle',
                 render: function(data) {
-                    return '<div class="d-flex align-items-center gap-2">' +
-                           '<div class="bg-light text-secondary border rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 26px; height: 26px; font-size: 12px;">' +
-                           '<i class="bi bi-person-fill"></i>' +
-                           '</div>' +
-                           '<span class="text-dark fw-medium" style="font-size: 13px;">' + data + '</span>' +
-                           '</div>';
+                    return '<span class="text-dark fw-medium" style="font-size: 13px;">' + data + '</span>';
                 }
             },
             {
@@ -817,14 +863,14 @@
             className: 'text-end align-middle',
             render: function(data) {
                 if (!data) return '';
-                var viewMatch = data.match(/href="([^"]+)"[^>]*>\s*<i[^>]*><\/i>\s*View/i);
+                var viewMatch = data.match(/href="([^"]+)"[^>]*>\s*<i[^>]*><\/i>\s*(?:View|Detail)/i);
                 var viewUrl = viewMatch ? viewMatch[1] : '';
                 if (!viewUrl) {
                     var anyHref = data.match(/href="([^"]+)"/i);
                     viewUrl = anyHref ? anyHref[1] : '#';
                 }
                 return '<div class="d-inline-flex align-items-center justify-content-end gap-2 text-nowrap">' +
-                       '<a href="' + viewUrl + '" class="btn-action-view"><i class="bi bi-eye"></i> View</a>' +
+                       '<a href="' + viewUrl + '" class="btn-action-view"><i class="bi bi-eye"></i> Detail</a>' +
                        '</div>';
             }
         });
@@ -851,6 +897,12 @@
                 if (statusFilter) d.status = statusFilter;
                 var stageFilter = $('#stageFilterSelect').val();
                 if (stageFilter) d.stage_filter = stageFilter;
+                var dCab = $('#inboxDrawerCabang').val();
+                if (dCab) d.cabang = dCab;
+                var dFrom = $('#inboxDrawerDateFrom').val();
+                if (dFrom) d.date_from = dFrom;
+                var dTo = $('#inboxDrawerDateTo').val();
+                if (dTo) d.date_to = dTo;
             }),
             columns: columnsConfig,
             order: [[completedColIdx, 'desc']],
@@ -859,13 +911,13 @@
             dom: 'tr',
             language: {
                 search: '',
-                searchPlaceholder: 'Search submissions...',
-                emptyTable: 'No completed submissions found.',
-                zeroRecords: 'No matching submissions found.',
-                info: 'Showing _START_ to _END_ of _TOTAL_ submissions',
-                infoEmpty: 'Showing 0 to 0 of 0 submissions',
-                infoFiltered: '(filtered from _MAX_ total submissions)',
-                processing: '<div class="text-center py-3"><div class="spinner-border spinner-border-sm text-secondary" role="status"></div> <span class="ms-1 small text-muted">Loading…</span></div>',
+                searchPlaceholder: 'Cari riwayat...',
+                emptyTable: 'Data tidak ditemukan.',
+                zeroRecords: 'Data tidak ditemukan.',
+                info: 'Menampilkan _START_–_END_ dari _TOTAL_ data',
+                infoEmpty: 'Menampilkan 0–0 dari 0 data',
+                infoFiltered: '(difilter dari _MAX_ total data)',
+                processing: '<div class="text-center py-3"><div class="spinner-border spinner-border-sm text-secondary" role="status"></div> <span class="ms-1 small text-muted">Memuat…</span></div>',
                 paginate: {
                     first: '&laquo;',
                     last: '&raquo;',

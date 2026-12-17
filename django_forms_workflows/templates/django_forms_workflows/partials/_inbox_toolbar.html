@@ -1,0 +1,215 @@
+{# ── Reusable Inbox & History Toolbar Partial (Unified Dropdown Style) ── #}
+<div class="inbox-toolbar-card">
+  {# Row 1: Tabs (Menunggu / Riwayat Persetujuan) #}
+  <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-2 pb-3 inbox-toolbar-main">
+    <div class="inbox-nav-pills" role="tablist">
+      <a class="nav-link {% if active_tab == 'pending' %}active{% endif %}"
+         href="{% url 'forms_workflows:approval_inbox' %}" role="tab"
+         aria-selected="{% if active_tab == 'pending' %}true{% else %}false{% endif %}">
+        <i class="bi {% if active_tab == 'pending' %}bi-inbox-fill text-primary{% else %}bi-inbox{% endif %}"></i>
+        <span>Menunggu</span>
+        <span class="badge-counter">{% if active_tab == 'history' %}{{ pending_tasks_count|default:0 }}{% else %}{{ total_tasks_count|default:0 }}{% endif %}</span>
+      </a>
+      <a class="nav-link {% if active_tab == 'history' %}active{% endif %}"
+         href="{% url 'forms_workflows:completed_approvals' %}" role="tab"
+         aria-selected="{% if active_tab == 'history' %}true{% else %}false{% endif %}">
+        <i class="bi bi-clock-history {% if active_tab == 'history' %}text-primary{% endif %}"></i>
+        <span>Riwayat Persetujuan</span>
+        <span class="badge-counter">{% if active_tab == 'history' %}{{ total_count|default:0 }}{% else %}{{ completed_count|default:0 }}{% endif %}</span>
+      </a>
+    </div>
+    <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
+      {% if can_export_pengajuan_biaya %}
+      <button type="button"
+              id="btnFinanceExportBiayaInbox"
+              class="btn btn-sm btn-outline-secondary fw-semibold d-inline-flex align-items-center gap-1.5"
+              style="min-height: 36px; border-radius: 10px;"
+              data-bs-toggle="modal"
+              data-bs-target="#financeExportBiayaModal">
+        <i class="bi bi-file-earmark-spreadsheet"></i>
+        <span>Export Data</span>
+      </button>
+      {% elif any_exportable %}
+      <button type="submit" form="bulkExportForm" class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1.5" style="min-height: 36px; border-radius: 10px;" id="exportBtn" disabled>
+        <i class="bi bi-file-earmark-spreadsheet"></i>
+        <span>Export Excel</span>
+      </button>
+      {% endif %}
+      {% if active_tab == 'pending' and can_push_notifications %}
+      <button type="button" class="btn btn-sm btn-warning text-dark fw-semibold d-inline-flex align-items-center gap-1.5 d-none" style="min-height: 36px; border-radius: 10px;" id="headerPushNotifBtn">
+        <i class="bi bi-bell-fill"></i>
+        <span>Push Notifikasi</span>
+      </button>
+      {% endif %}
+      {% if any_pdf_exportable %}
+      <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1.5" style="min-height: 36px; border-radius: 10px;" id="pdfExportBtn" disabled data-bs-toggle="modal" data-bs-target="#bulkPdfModeModal">
+        <i class="bi bi-file-earmark-pdf"></i>
+        <span>Export PDF</span>
+      </button>
+      {% endif %}
+      <span class="text-muted small fw-medium" id="selectedCount"></span>
+      <div id="colPickerSlot" class="d-flex align-items-center justify-content-end"></div>
+    </div>
+  </div>
+
+  {# Row 2: Unified Single-Row Filter Dropdowns (Cari + Kategori + Status/Cakupan + Tahapan + Reset Filter) #}
+  <div class="pt-3">
+    <div class="d-flex flex-wrap align-items-center gap-2" id="toolbarRightSlot">
+      <div class="input-group inbox-search-group position-relative" id="searchContainer" style="max-width: 280px; flex: 1 1 220px;">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input type="text" class="form-control" id="customSearchInput"
+               placeholder="{% if active_tab == 'history' %}Cari riwayat...{% else %}Cari pengajuan...{% endif %}"
+               aria-label="Cari" autocomplete="off" style="padding-right: 30px; height: 36px; font-size: 13px;">
+        <button type="button" id="customSearchClear"
+                class="btn btn-link p-0 text-secondary position-absolute top-50 translate-middle-y"
+                style="right: 10px; z-index: 5; display: none; font-size: 14px; line-height: 1; text-decoration: none;"
+                title="Hapus kata kunci pencarian" aria-label="Hapus kata kunci pencarian">
+          <i class="bi bi-x-circle-fill"></i>
+        </button>
+      </div>
+
+      {% if category_counts %}
+      <select id="inboxCategorySelect" class="form-select filter-status-select" style="width: auto; min-width: 170px; height: 36px; border-radius: 10px; font-size: 13px;" aria-label="Filter kategori"
+              onchange="if(this.value) window.location.href=this.value;">
+        <option value="?{% if role_qs %}{{ role_qs }}{% elif status_filter %}status={{ status_filter }}{% endif %}" {% if not category_slug %}selected{% endif %}>
+          Kategori: Semua ({% if active_tab == 'history' %}{{ total_count|default:0 }}{% else %}{{ total_tasks_count|default:0 }}{% endif %})
+        </option>
+        {% for cat in category_counts %}
+        <option value="?{% if role_qs %}{{ role_qs }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}category={{ cat.slug }}" {% if category_slug == cat.slug %}selected{% endif %}>
+          {{ cat.name }} ({{ cat.count }})
+        </option>
+        {% endfor %}
+      </select>
+      {% endif %}
+
+      <button type="button"
+              id="btnInboxAdvancedDrawer"
+              class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5"
+              style="height: 36px; border-radius: 10px; font-size: 13px; white-space: nowrap;"
+              data-bs-toggle="offcanvas"
+              data-bs-target="#inboxAdvancedFilterDrawer"
+              aria-controls="inboxAdvancedFilterDrawer">
+        <i class="bi bi-sliders2"></i>
+        <span>Filter Lanjutan</span>
+        <span id="inboxDrawerFilterBadge" class="badge rounded-pill bg-primary text-white {% if not status_filter and not form_slug and not active_role or active_role == 'mine' and not status_filter and not form_slug %}d-none{% endif %}" style="font-size: 10px; padding: 2px 6px;">Aktif</span>
+      </button>
+
+      {% if category_slug or status_filter or form_slug or active_role and active_role != 'mine' %}
+      <a href="?" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" style="height: 36px; border-radius: 10px; font-size: 12.5px; white-space: nowrap;">
+        <i class="bi bi-arrow-counterclockwise"></i>
+        <span>Reset Filter</span>
+      </a>
+      {% endif %}
+    </div>
+    <div id="inboxSearchHint" class="text-muted mt-1" style="display: none; font-size: 11.5px;">
+      <i class="bi bi-info-circle me-1"></i>Ketik minimal 3 huruf untuk mencari...
+    </div>
+  </div>
+</div>
+
+<!-- Right Drawer: Filter Lanjutan Approvals -->
+<div class="offcanvas offcanvas-end border-0 shadow-lg" tabindex="-1" id="inboxAdvancedFilterDrawer" aria-labelledby="inboxAdvancedFilterDrawerLabel" style="width: 400px; border-top-left-radius: 18px; border-bottom-left-radius: 18px; background-color: #faf9f7;">
+  <div class="offcanvas-header border-bottom px-4 py-3">
+    <h6 class="offcanvas-title fw-bold text-dark d-flex align-items-center gap-2 mb-0" id="inboxAdvancedFilterDrawerLabel">
+      <i class="bi bi-sliders2 text-primary"></i>
+      <span>Filter Lanjutan</span>
+    </h6>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup"></button>
+  </div>
+  <div class="offcanvas-body px-4 py-3 d-flex flex-column gap-3">
+    {% if active_tab == 'pending' and available_role_filters %}
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1" for="inboxRoleSelect">Cakupan Peran</label>
+      <select id="inboxRoleSelect" class="form-select form-select-sm" onchange="if(this.value) window.location.href=this.value;">
+        <option value="?{% if category_slug %}category={{ category_slug }}{% endif %}" {% if active_role == 'mine' or not active_role %}selected{% endif %}>Tugas Saya</option>
+        {% if 'reviewing' in available_role_filters %}
+        <option value="?role=reviewing{% if category_slug %}&category={{ category_slug }}{% endif %}" {% if active_role == 'reviewing' %}selected{% endif %}>Peninjau</option>
+        {% endif %}
+        {% if 'overseeing' in available_role_filters %}
+        <option value="?role=overseeing{% if category_slug %}&category={{ category_slug }}{% endif %}" {% if active_role == 'overseeing' %}selected{% endif %}>Pantau / Admin</option>
+        {% endif %}
+      </select>
+    </div>
+    {% elif active_tab == 'history' %}
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1" for="inboxStatusSelect">Status Persetujuan</label>
+      <select id="inboxStatusSelect" class="form-select form-select-sm" onchange="if(this.value) window.location.href=this.value;">
+        <option value="?{% if category_slug %}category={{ category_slug }}{% endif %}" {% if not status_filter %}selected{% endif %}>Semua Status</option>
+        <option value="?status=approved{% if category_slug %}&category={{ category_slug }}{% endif %}" {% if status_filter == 'approved' %}selected{% endif %}>Disetujui</option>
+        <option value="?status=rejected{% if category_slug %}&category={{ category_slug }}{% endif %}" {% if status_filter == 'rejected' %}selected{% endif %}>Ditolak</option>
+      </select>
+    </div>
+    {% endif %}
+
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1" for="stageFilterSelect">Tahapan Workflow</label>
+      <select id="stageFilterSelect" class="form-select form-select-sm" aria-label="Filter tahapan workflow">
+        <option value="">Semua Tahapan</option>
+        <option value="stage_1_asm">1. Review ASM</option>
+        <option value="stage_2_support">2. Review Sales Support</option>
+        <option value="stage_3_rsom">3. Review RSOM</option>
+        <option value="waiting_toko">Menunggu TTD Mitra Toko</option>
+        <option value="stage_4_direksi">4. Approval Direksi</option>
+        {% if active_tab == 'history' %}
+        <option value="approved">Disetujui</option>
+        <option value="rejected">Ditolak</option>
+        {% endif %}
+      </select>
+    </div>
+
+    {% if form_counts %}
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1" for="inboxFormSelect">Formulir</label>
+      <select id="inboxFormSelect" class="form-select form-select-sm" onchange="if(this.value) window.location.href=this.value;">
+        <option value="?{% if role_qs %}{{ role_qs }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}category={{ category_slug }}" {% if not form_slug %}selected{% endif %}>Semua Formulir</option>
+        {% for form_item in form_counts %}
+        <option value="?{% if role_qs %}{{ role_qs }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}category={{ category_slug }}&form={{ form_item.slug }}" {% if form_slug == form_item.slug %}selected{% endif %}>{{ form_item.name }} ({{ form_item.count }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1" for="inboxDrawerCabang">Cabang</label>
+      <select id="inboxDrawerCabang" class="form-select form-select-sm">
+        <option value="">Semua Cabang</option>
+        <option value="Bandung">Bandung</option>
+        <option value="Jakarta Pusat">Jakarta Pusat</option>
+        <option value="Jakarta Barat">Jakarta Barat</option>
+        <option value="Surabaya">Surabaya</option>
+        <option value="Kantor Pusat (HO)">Kantor Pusat (HO)</option>
+      </select>
+    </div>
+
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-2">Rentang Tanggal Pengajuan</label>
+      <div class="row g-2">
+        <div class="col-6">
+          <label class="form-label text-muted mb-1" style="font-size: 11.5px;" for="inboxDrawerDateFrom">Dari Tanggal</label>
+          <input type="date" id="inboxDrawerDateFrom" class="form-control form-control-sm">
+        </div>
+        <div class="col-6">
+          <label class="form-label text-muted mb-1" style="font-size: 11.5px;" for="inboxDrawerDateTo">Sampai Tanggal</label>
+          <input type="date" id="inboxDrawerDateTo" class="form-control form-control-sm">
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <label class="form-label text-muted mb-1" style="font-size: 11.5px;">Pilihan Cepat Periode</label>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary js-inbox-date-preset" data-preset="today">Hari Ini</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary js-inbox-date-preset" data-preset="7d">7 Hari Terakhir</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary js-inbox-date-preset" data-preset="month">Bulan Ini</button>
+      </div>
+    </div>
+  </div>
+  <div class="offcanvas-footer border-top px-4 py-3 d-flex align-items-center justify-content-between gap-2 bg-light">
+    <button type="button" id="btnInboxDrawerReset" class="btn btn-sm btn-outline-secondary px-3">
+      <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Filter
+    </button>
+    <button type="button" id="btnInboxDrawerApply" class="btn btn-sm btn-primary px-4 fw-semibold">
+      <i class="bi bi-check2 me-1"></i>Terapkan Filter
+    </button>
+  </div>
+</div>

@@ -425,7 +425,7 @@
         </div>
 
         {# Right: Top Action Bar (Status Badge for RCL, Download PDF & Back to Submissions) #}
-        <div class="d-flex align-items-center gap-2 flex-wrap flex-sm-nowrap flex-shrink-0 justify-content-start justify-content-md-end">
+        <div class="rw-header-actions flex-shrink-0">
           {% if submission.form_definition.slug == 'release-credit-limit' and rcl_ctx %}
             {% if submission.status == 'approved' %}
               <span class="badge-status-pill badge-status-approved"><i class="bi bi-check-circle me-1"></i>{{ rcl_ctx.rcl_status_badge }}</span>
@@ -480,7 +480,7 @@
           {% else %}
             <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1.5 flex-grow-1 flex-md-grow-0" style="white-space: nowrap;">
               <i class="bi bi-arrow-left"></i>
-              <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Back{% else %}Kembali{% endif %}</span>
+              <span>Kembali</span>
             </a>
           {% endif %}
         </div>
@@ -1538,7 +1538,7 @@
         {% else %}
           <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5">
             <i class="bi bi-arrow-left"></i>
-            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Back{% else %}Kembali{% endif %}</span>
+            <span>Kembali</span>
           </a>
         {% endif %}
       {% endif %}
@@ -1546,37 +1546,37 @@
 
     <div class="d-flex align-items-center gap-2 flex-wrap">
       {% if submission.status == 'draft' and submission.submitter == user %}
-        <a href="{% url 'forms_workflows:form_submit' submission.form_definition.slug %}?draft_id={{ submission.id }}" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1">
+        <a href="{% url 'forms_workflows:form_submit' submission.form_definition.slug %}?draft_id={{ submission.id }}" class="btn btn-sm btn-primary rw-btn">
           <i class="bi bi-pencil"></i>
-          <span>{% if submission.form_definition.slug == 'pengajuan-biaya' %}Lanjutkan Edit{% else %}Continue Editing{% endif %}</span>
+          <span>Lanjutkan Edit</span>
         </a>
-        <a href="{% url 'forms_workflows:discard_draft' submission.id %}" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
+        <a href="{% url 'forms_workflows:discard_draft' submission.id %}" class="btn btn-sm btn-outline-danger rw-btn">
           <i class="bi bi-trash3"></i>
-          <span>{% if submission.form_definition.slug == 'pengajuan-biaya' %}Hapus Draft{% else %}Discard Draft{% endif %}</span>
+          <span>Hapus Draft</span>
         </a>
       {% endif %}
 
       {% if submission.status == 'submitted' or submission.status == 'pending_approval' or submission.status == 'needs_revision' %}
         {% if submission.form_definition.allow_withdrawal and submission.submitter == user %}
-          <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#withdrawModal">
+          <button type="button" class="btn btn-sm btn-outline-danger rw-btn" data-bs-toggle="modal" data-bs-target="#withdrawModal">
             <i class="bi bi-x-circle"></i>
-            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Withdraw{% elif submission.form_definition.slug == 'pengajuan-biaya' %}Batalkan Pengajuan{% else %}Withdraw Submission{% endif %}</span>
+            <span>Batalkan Pengajuan</span>
           </button>
         {% endif %}
       {% endif %}
 
       {% if submission.status == 'needs_revision' and submission.submitter == user %}
-        <a href="{% url 'forms_workflows:form_submit' submission.form_definition.slug %}?revision={{ submission.id }}" class="btn btn-sm btn-warning fw-semibold text-dark d-inline-flex align-items-center gap-1 shadow-sm">
+        <a href="{% url 'forms_workflows:form_submit' submission.form_definition.slug %}?revision={{ submission.id }}" class="btn btn-sm btn-warning fw-semibold text-dark rw-btn">
           <i class="bi bi-pencil-square"></i>
-          <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Edit &amp; Resubmit{% else %}Perbaiki Pengajuan{% endif %}</span>
+          <span>Perbaiki Pengajuan</span>
         </a>
       {% endif %}
 
       {% if submission.status == 'rejected' and submission.form_definition.slug != 'pengajuan-biaya' or submission.status == 'withdrawn' %}
         {% if submission.form_definition.allow_resubmit and submission.submitter == user %}
-          <a href="{% url 'forms_workflows:resubmit_submission' submission.id %}" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1">
+          <a href="{% url 'forms_workflows:resubmit_submission' submission.id %}" class="btn btn-sm btn-primary rw-btn">
             <i class="bi bi-arrow-repeat"></i>
-            <span>Resubmit Form</span>
+            <span>Ajukan Ulang</span>
           </a>
         {% endif %}
       {% endif %}

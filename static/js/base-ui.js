@@ -218,17 +218,31 @@
             resetNavFeedback();
         }, true);
 
-        // Mobile sidebar drawer toggle handler
+        // Sidebar toggle handler (Desktop collapse + Mobile drawer)
         var sidebarToggle = document.getElementById('mobileSidebarToggle');
         var sidebarWrapper = document.querySelector('.sidebar-wrapper');
         var sidebarBackdrop = document.getElementById('sidebarBackdrop');
 
-        if (sidebarToggle && sidebarWrapper) {
+        try {
+            if (window.innerWidth >= 992 && localStorage.getItem('rw_sidebar_collapsed') === '1') {
+                document.body.classList.add('sidebar-collapsed');
+            }
+        } catch (e) {}
+
+        if (sidebarToggle && sidebarWrapper && !sidebarToggle.dataset.rwBound) {
+            sidebarToggle.dataset.rwBound = '1';
             sidebarToggle.addEventListener('click', function(e) {
                 e.stopPropagation();
-                sidebarWrapper.classList.toggle('show');
-                if (sidebarBackdrop) {
-                    sidebarBackdrop.classList.toggle('show');
+                if (window.innerWidth >= 992) {
+                    var collapsed = document.body.classList.toggle('sidebar-collapsed');
+                    try {
+                        localStorage.setItem('rw_sidebar_collapsed', collapsed ? '1' : '0');
+                    } catch (err) {}
+                } else {
+                    sidebarWrapper.classList.toggle('show');
+                    if (sidebarBackdrop) {
+                        sidebarBackdrop.classList.toggle('show');
+                    }
                 }
             });
         }

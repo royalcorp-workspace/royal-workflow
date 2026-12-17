@@ -8,7 +8,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
-<link rel="stylesheet" href="{% static 'css/enterprise-tables.css' %}">
+<link rel="stylesheet" href="{% static 'css/enterprise-tables.css' %}?v=2.5">
 {% endblock %}
 
 {% block content %}
@@ -41,7 +41,7 @@
         <div class="filter-pills-scroll">
           <a href="?status=all{% if category_slug %}&category={{ category_slug }}{% endif %}"
              class="status-filter-pill {% if not status_filter or status_filter == 'all' %}active{% endif %}">
-            <span>All</span>
+            <span>Semua</span>
             <span class="badge">{{ status_counts.all }}</span>
           </a>
           <a href="?status=draft{% if category_slug %}&category={{ category_slug }}{% endif %}"
@@ -51,17 +51,17 @@
           </a>
           <a href="?status=pending{% if category_slug %}&category={{ category_slug }}{% endif %}"
              class="status-filter-pill {% if status_filter == 'pending' %}active{% endif %}">
-            <span>Pending</span>
+            <span>Menunggu</span>
             <span class="badge">{{ status_counts.pending }}</span>
           </a>
           <a href="?status=approved{% if category_slug %}&category={{ category_slug }}{% endif %}"
              class="status-filter-pill {% if status_filter == 'approved' %}active{% endif %}">
-            <span>Approved</span>
+            <span>Disetujui</span>
             <span class="badge">{{ status_counts.approved }}</span>
           </a>
           <a href="?status=rejected{% if category_slug %}&category={{ category_slug }}{% endif %}"
              class="status-filter-pill {% if status_filter == 'rejected' %}active{% endif %}">
-            <span>Rejected</span>
+            <span>Ditolak</span>
             <span class="badge">{{ status_counts.rejected }}</span>
           </a>
         </div>
@@ -71,7 +71,7 @@
       <div class="d-flex align-items-center gap-2" id="toolbarRightSlot">
         <div class="input-group submissions-search-group" id="searchContainer">
           <span class="input-group-text"><i class="bi bi-search"></i></span>
-          <input type="search" class="form-control" id="customSearchInput" placeholder="Search submissions..." aria-label="Search submissions">
+          <input type="search" class="form-control" id="customSearchInput" placeholder="Cari pengajuan..." aria-label="Cari pengajuan">
         </div>
         <div id="colPickerSlot"></div>
       </div>
@@ -80,11 +80,11 @@
     {# Optional Category Filter Pills underneath if available #}
     {% if category_counts %}
     <div class="filter-group-row mt-3 mb-0" role="toolbar" aria-label="Category filters">
-      <span class="filter-label"><i class="bi bi-funnel me-1"></i>Category:</span>
+      <span class="filter-label"><i class="bi bi-funnel me-1"></i>Kategori:</span>
       <div class="filter-pills-scroll">
         <a href="?{% if status_filter %}status={{ status_filter }}{% endif %}"
            class="status-filter-pill {% if not category_slug %}active{% endif %}">
-          <span>All Categories</span>
+          <span>Semua Kategori</span>
         </a>
         {% for cat in category_counts %}
         <a href="?category={{ cat.slug }}{% if status_filter %}&status={{ status_filter }}{% endif %}"
@@ -120,18 +120,19 @@
           <tr>
             {% if any_exportable %}
             <th class="text-center" style="width: 44px;">
-              <input type="checkbox" id="selectAll" class="form-check-input" title="Select all on page">
+              <input type="checkbox" id="selectAll" class="form-check-input" title="Pilih semua di halaman ini">
             </th>
             {% endif %}
-            <th style="width: 100px;">Ref / ID</th>
-            <th style="min-width: 250px;">Form Name</th>
-            <th style="min-width: 240px;">Current Step / Assignee</th>
-            <th style="width: 150px;">Status</th>
-            <th style="width: 160px;">Submitted Date</th>
+            <th class="text-center" style="width: 48px;">NO</th>
+            <th style="width: 100px;">NO. PENGAJUAN</th>
+            <th style="min-width: 250px;">FORMULIR</th>
+            <th style="min-width: 240px;">TAHAP SAAT INI</th>
+            <th style="width: 150px;">STATUS</th>
+            <th style="width: 160px;">TANGGAL DIAJUKAN</th>
             {% for field in form_fields %}
             <th class="extra-form-col" data-field="{{ field.field_name }}">{{ field.field_label }}</th>
             {% endfor %}
-            <th class="text-end" style="min-width: 160px; width: 170px;">Actions</th>
+            <th class="text-end" style="min-width: 160px; width: 170px;">AKSI</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -162,5 +163,5 @@
 <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous"></script>
 <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js" integrity="sha384-k5vbMeKHbxEZ0AEBTSdR7UjAgWCcUfrS8c0c5b2AfIh7olfhNkyCZYwOfzOQhauK" crossorigin="anonymous"></script>
 <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js" integrity="sha384-PgPBH0hy6DTJwu7pTf6bkRqPlf/+pjUBExpr/eIfzszlGYFlF9Wi9VTAJODPhgCO" crossorigin="anonymous"></script>
-<script src="{% static 'js/submissions-datatable.js' %}?v=20261207_lazy_v2"></script>
+<script src="{% static 'js/submissions-datatable.js' %}?v=20261217_v2"></script>
 {% endblock %}

@@ -273,9 +273,6 @@
               <i class="bi bi-file-earmark-text text-primary" style="font-size: 15px;"></i>
               <span>1. Informasi Pengajuan &amp; Pemohon</span>
             </div>
-            <span class="biaya-section-meta text-muted font-monospace">
-              <i class="bi bi-geo-alt text-danger me-1"></i>{{ form_data.cabang|default:"Cabang" }} &bull; {{ form_data.kategori_barang|default:"ATK" }}
-            </span>
           </div>
         </button>
       </h2>
@@ -355,9 +352,6 @@
               <i class="bi bi-speedometer2 text-primary" style="font-size: 15px;"></i>
               <span>2. Informasi Limit &amp; Anggaran</span>
             </div>
-            <span class="biaya-section-meta text-muted font-monospace">
-              Sisa Limit: <strong class="text-success">{{ form_data.sisa_limit|default:5500000|rupiah_format }}</strong>
-            </span>
           </div>
         </button>
       </h2>
@@ -406,9 +400,6 @@
               <i class="bi bi-table text-primary" style="font-size: 15px;"></i>
               <span>3. Detail Item Pengajuan</span>
             </div>
-            <span class="biaya-section-meta text-muted font-monospace">
-              Total: <strong class="text-primary">{{ form_data.total_nominal|default:0|rupiah_format }}</strong>
-            </span>
           </div>
         </button>
       </h2>
@@ -473,9 +464,6 @@
               <i class="bi bi-bank text-primary" style="font-size: 15px;"></i>
               <span>4. Informasi Pencairan Dana &amp; Rekening</span>
             </div>
-            <span class="biaya-section-meta text-muted font-monospace">
-              {{ form_data.metode_pembayaran|default:"Transfer Rekening Bank" }} &bull; {{ form_data.nama_bank|default:"Bank" }}
-            </span>
           </div>
         </button>
       </h2>
@@ -534,9 +522,6 @@
               <i class="bi bi-paperclip text-primary" style="font-size: 15px;"></i>
               <span>5. Dokumen Lampiran Pengajuan</span>
             </div>
-            <span class="biaya-section-meta text-muted font-monospace">
-              {% if form_data.lampiran_list %}{{ form_data.lampiran_list|length }} Berkas{% elif form_data.dokumen_pendukung %}1 Berkas{% else %}Tanpa Berkas{% endif %}
-            </span>
           </div>
         </button>
       </h2>
@@ -648,15 +633,6 @@
               <i class="bi bi-receipt text-primary" style="font-size: 15px;"></i>
               <span>6. Informasi Transfer Dana &amp; Realisasi Dokumen PWVM (JDE)</span>
             </div>
-            <span class="biaya-section-meta text-muted font-monospace">
-              {% if form_data.nomor_ppvm %}
-                PWVM: <strong class="text-primary">{{ form_data.nomor_ppvm }}</strong>
-              {% elif submission.current_stage_order >= 5 %}
-                <span class="text-warning fw-semibold">Menunggu Input PWVM</span>
-              {% else %}
-                <span class="text-muted">Menunggu Transfer</span>
-              {% endif %}
-            </span>
           </div>
         </button>
       </h2>
