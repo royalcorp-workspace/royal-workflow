@@ -5339,14 +5339,10 @@ def approve_submission(request, task_id):
             )
             submission.save()
 
-        # Capture Direksi signature image if provided in request.POST
+        # Capture Direksi signature + E-Signature / Digital Approval Stamp in a single DB write
+        import time as _time_perf
+        _t_approve_start = _time_perf.perf_counter()
         direksi_sig = (request.POST.get("ttd_direksi_image") or request.POST.get("signature_direksi") or "").strip()
-        if direksi_sig and decision == "approve":
-            submission.form_data = submission.form_data or {}
-            submission.form_data["ttd_direksi_image"] = direksi_sig
-            submission.save(update_fields=["form_data"])
-
-        # Capture E-Signature / Digital Approval Stamp for Pengajuan Biaya & multi-stage workflows
         e_sig = (
             request.POST.get("e_signature_stamp")
             or request.POST.get("approval_stamp")
@@ -5355,6 +5351,8 @@ def approve_submission(request, task_id):
         ).strip()
         if decision == "approve":
             submission.form_data = submission.form_data or {}
+            if direksi_sig:
+                submission.form_data["ttd_direksi_image"] = direksi_sig
             stamps = dict(submission.form_data.get("e_signatures") or {})
             stage_order = task.workflow_stage.order if task.workflow_stage else (task.stage_number or 1)
             stage_key = f"stage_{stage_order}"
@@ -5562,6 +5560,7 @@ def approve_submission(request, task_id):
         )
 
         if is_direksi_approval:
+            _t_workflow_done = _time_perf.perf_counter()
             # Direct synchronous e-Meterai stamping for final SPK Direksi approval
             try:
                 from .services.ematerai import EMeteraiService
@@ -5569,6 +5568,14 @@ def approve_submission(request, task_id):
                 stamped_doc = EMeteraiService.stamp_submission(
                     submission=submission,
                     user=request.user,
+                )
+                _t_stamp_done = _time_perf.perf_counter()
+                logger.info(
+                    "[PERF] Direksi final approval sub #%s: pre_stamp=%.3fs, stamp_submission=%.3fs, total=%.3fs",
+                    submission.id,
+                    _t_workflow_done - _t_approve_start,
+                    _t_stamp_done - _t_workflow_done,
+                    _t_stamp_done - _t_approve_start,
                 )
                 if stamped_doc and stamped_doc.status == "stamped":
                     messages.success(

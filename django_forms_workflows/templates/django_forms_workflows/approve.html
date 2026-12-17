@@ -14,7 +14,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'django_forms_workflows/css/forms.css' %}">
 <link rel="stylesheet" href="{% static 'css/enterprise-tables.css' %}">
-<link rel="stylesheet" href="{% static 'css/document-review.css' %}?v=20261216_clean_ui_v1">
+<link rel="stylesheet" href="{% static 'css/document-review.css' %}?v=20261217_clean_ui_v2">
 {% if submission.form_definition.slug == 'release-credit-limit' %}
 <link rel="stylesheet" href="{% static 'django_forms_workflows/css/release-credit-limit-form.css' %}?v=20261216_rcl_v2">
 {% endif %}
@@ -1024,13 +1024,16 @@
             </div>
 
             {# Live Single Document Preview Box (auto-shown on valid file selection) #}
-            <div id="contractFilePreviewBox" class="mt-3 border rounded-3 overflow-hidden bg-white d-none">
+            <div id="contractFilePreviewBox" class="mt-3 border rounded-3 overflow-hidden bg-white d-none w-100">
               <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 px-3 py-2 bg-light border-bottom">
-                <div class="min-w-0">
-                  <div class="fw-semibold text-dark small text-truncate" id="contractPreviewFileName">-</div>
+                <div style="flex: 1 1 180px; min-width: 0; max-width: 100%; overflow: hidden;">
+                  <div class="fw-semibold text-dark small" id="contractPreviewFileName" style="overflow-wrap: anywhere; word-break: break-word;">-</div>
                   <div class="text-muted" style="font-size: 11.5px;" id="contractPreviewFileMeta">-</div>
                 </div>
-                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <div class="d-flex align-items-center gap-2 flex-shrink-0 flex-wrap">
+                  <a href="#" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary d-none" id="btnOpenContractPdfTab" data-no-loading="true">
+                    <i class="bi bi-box-arrow-up-right me-1"></i>Buka PDF
+                  </a>
                   <button type="button" class="btn btn-sm btn-outline-secondary" id="btnReplaceContractFile">
                     <i class="bi bi-arrow-repeat me-1"></i>Ganti
                   </button>
@@ -1039,9 +1042,20 @@
                   </button>
                 </div>
               </div>
-              <div class="bg-light text-center" style="background: #f8fafc;">
-                <iframe id="contractFilePreviewPdf" title="Pratinjau Dokumen Kontrak Ditandatangani" class="d-none" style="width: 100%; height: 560px; border: 0; display: block; background: #f8fafc;"></iframe>
-                <div id="contractFilePreviewImgWrap" class="p-3 d-none" style="max-height: 560px; overflow: auto;">
+              <div class="bg-light w-100" style="background: #f8fafc;">
+                <iframe id="contractFilePreviewPdf" title="Pratinjau Dokumen Kontrak Ditandatangani" class="d-none" style="width: 100% !important; min-width: 100%; height: 62vh; min-height: 360px; max-height: 560px; border: 0; display: block; background: #f8fafc;"></iframe>
+                <div id="contractFilePreviewMobilePdf" class="p-3 d-none">
+                  <div class="bg-white border rounded-3 p-3 text-center">
+                    <i class="bi bi-file-earmark-pdf-fill text-danger fs-1 d-block mb-2"></i>
+                    <div class="fw-semibold text-dark small mb-1" id="contractMobilePdfName" style="overflow-wrap: anywhere; word-break: break-word;">-</div>
+                    <div class="text-muted mb-3" style="font-size: 11.5px;" id="contractMobilePdfMeta">Dokumen PDF siap diunggah</div>
+                    <a href="#" target="_blank" rel="noopener" class="btn btn-primary btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-1.5" id="btnOpenMobilePdfPreview" data-no-loading="true">
+                      <i class="bi bi-box-arrow-up-right"></i>
+                      <span>Buka Pratinjau PDF</span>
+                    </a>
+                  </div>
+                </div>
+                <div id="contractFilePreviewImgWrap" class="p-3 text-center d-none" style="max-height: 560px; overflow: auto;">
                   <img id="contractFilePreviewImg" alt="Pratinjau Dokumen Kontrak Ditandatangani" class="img-fluid rounded border bg-white" style="max-height: 528px; object-fit: contain;">
                 </div>
               </div>
@@ -1057,8 +1071,13 @@
             const previewName = document.getElementById('contractPreviewFileName');
             const previewMeta = document.getElementById('contractPreviewFileMeta');
             const previewPdf = document.getElementById('contractFilePreviewPdf');
+            const previewMobilePdf = document.getElementById('contractFilePreviewMobilePdf');
+            const mobilePdfName = document.getElementById('contractMobilePdfName');
+            const mobilePdfMeta = document.getElementById('contractMobilePdfMeta');
+            const openMobilePdfBtn = document.getElementById('btnOpenMobilePdfPreview');
             const previewImgWrap = document.getElementById('contractFilePreviewImgWrap');
             const previewImg = document.getElementById('contractFilePreviewImg');
+            const openPdfTabBtn = document.getElementById('btnOpenContractPdfTab');
             const replaceBtn = document.getElementById('btnReplaceContractFile');
             const removeBtn = document.getElementById('btnRemoveContractFile');
             function getSubmitBtn() {
@@ -1071,6 +1090,16 @@
             let activeObjectUrl = null;
 
             function revokeActivePreviewUrl() {
+              if (openPdfTabBtn) {
+                openPdfTabBtn.href = '#';
+                openPdfTabBtn.classList.add('d-none');
+              }
+              if (openMobilePdfBtn) {
+                openMobilePdfBtn.href = '#';
+              }
+              if (previewMobilePdf) {
+                previewMobilePdf.classList.add('d-none');
+              }
               if (activeObjectUrl) {
                 try { URL.revokeObjectURL(activeObjectUrl); } catch (_) {}
                 activeObjectUrl = null;
@@ -1179,14 +1208,37 @@
 
                 const lowerName = file.name.toLowerCase();
                 const isPdf = lowerName.endsWith('.pdf') || (file.type || '').toLowerCase() === 'application/pdf';
+                const isMobileViewport = Boolean(window.matchMedia && window.matchMedia('(max-width: 767.98px)').matches);
                 if (isPdf) {
                   if (previewImgWrap) previewImgWrap.classList.add('d-none');
                   if (previewImg) previewImg.removeAttribute('src');
-                  if (previewPdf) {
-                    previewPdf.src = activeObjectUrl;
-                    previewPdf.classList.remove('d-none');
+                  if (isMobileViewport && previewMobilePdf) {
+                    if (previewPdf) {
+                      previewPdf.src = 'about:blank';
+                      previewPdf.classList.add('d-none');
+                    }
+                    if (mobilePdfName) mobilePdfName.textContent = file.name;
+                    if (mobilePdfMeta) mobilePdfMeta.textContent = formatBytes(file.size) + ' • Dokumen PDF siap diunggah';
+                    if (openMobilePdfBtn) openMobilePdfBtn.href = activeObjectUrl;
+                    previewMobilePdf.classList.remove('d-none');
+                  } else {
+                    if (previewMobilePdf) previewMobilePdf.classList.add('d-none');
+                    if (previewPdf) {
+                      previewPdf.src = activeObjectUrl;
+                      previewPdf.classList.remove('d-none');
+                    }
+                  }
+                  if (openPdfTabBtn) {
+                    openPdfTabBtn.href = activeObjectUrl;
+                    openPdfTabBtn.classList.remove('d-none');
                   }
                 } else {
+                  if (previewMobilePdf) previewMobilePdf.classList.add('d-none');
+                  if (openMobilePdfBtn) openMobilePdfBtn.href = '#';
+                  if (openPdfTabBtn) {
+                    openPdfTabBtn.href = '#';
+                    openPdfTabBtn.classList.add('d-none');
+                  }
                   if (previewPdf) {
                     previewPdf.src = 'about:blank';
                     previewPdf.classList.add('d-none');

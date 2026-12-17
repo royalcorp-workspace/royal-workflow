@@ -292,7 +292,34 @@ def _finalize_submission(submission: FormSubmission) -> None:
     # Only send the final approval notification if the submission is still
     # approved (not rolled back to pending_approval by sub-workflows).
     if submission.status == "approved":
-        _notify_final_approval(submission)
+        form_slug = getattr(submission.form_definition, "slug", "")
+        is_digital_spk_sync = (
+            (form_slug == "permohonan-kontrak" or "spk" in form_slug)
+            and bool(getattr(submission, "_skip_async_ematerai", False))
+        )
+        # On digital SPK Direksi approval, EMeteraiService.stamp_submission already dispatches
+        # the official final email with the e-Meterai PDF attached, so skip redundant email rules
+        # and run non-critical webhooks/notifications asynchronously with clean DB connection cleanup.
+        def _run_final_notify_bg(sub_id: int, skip_email_rules: bool) -> None:
+            from django.db import connections
+            try:
+                sub_obj = FormSubmission.objects.select_related("form_definition", "submitter").filter(id=sub_id).first()
+                if not sub_obj:
+                    return
+                if not skip_email_rules:
+                    _dispatch_notification_rules(sub_obj, "workflow_approved")
+                _dispatch_workflow_webhooks(sub_obj, "submission.approved")
+            except Exception as _bg_err:
+                logger.warning("Async _notify_final_approval error for sub #%s: %s", sub_id, _bg_err)
+            finally:
+                connections.close_all()
+
+        import threading
+        threading.Thread(
+            target=_run_final_notify_bg,
+            args=(submission.id, is_digital_spk_sync),
+            daemon=True,
+        ).start()
 
         # Trigger automatic e-Meterai stamping for SPK contracts (Normal / Digital Flow Only)
         try:
