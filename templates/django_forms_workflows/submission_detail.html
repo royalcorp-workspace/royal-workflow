@@ -7,7 +7,11 @@
 {% block topbar_title %}
     <a href="{% url 'forms_workflows:form_list' %}" class="crumb-link">Forms</a>
     <span class="crumb-sep">/</span>
+    {% if submission.form_definition.slug == 'permohonan-kontrak' and is_approver_user and not can_submit_this_form %}
+    <a href="{% url 'forms_workflows:approval_inbox' %}" class="crumb-link">Approvals</a>
+    {% else %}
     <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="crumb-link">{{ submission.form_definition.name }}</a>
+    {% endif %}
     <span class="crumb-sep">/</span>
     <span>#{{ submission.id }}</span>
 {% endblock %}
@@ -784,7 +788,14 @@
                       <span>{{ mf.uploaded_by.get_full_name|default:mf.uploaded_by.username }}</span>
                     </div>
                   </div>
-                  <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                  <div class="d-flex align-items-center gap-2 flex-shrink-0 flex-wrap">
+                    <a href="{% url 'forms_workflows:submission_pdf' submission.id %}?download=1"
+                       download="SPK_Awal_{{ submission.id }}.pdf"
+                       class="btn btn-sm btn-outline-secondary"
+                       id="btnDownloadInitialContractDetail"
+                       data-no-loading="true">
+                      <i class="bi bi-file-earmark-pdf me-1"></i>Unduh Dokumen Kontrak Awal
+                    </a>
                     <a href="{% url 'forms_workflows:download_managed_file' mf.id %}?inline=1"
                        class="btn btn-sm btn-outline-secondary"
                        target="_blank"
@@ -969,43 +980,43 @@
                     {% endif %}
                   </span>
                   {% if stage.is_rejected %}
-                    <span class="badge bg-danger-subtle text-danger text-uppercase stage-pill">Ditolak</span>
+                    <span class="badge bg-danger-subtle text-danger text-uppercase stage-pill">{{ stage.pill_label|default:"Ditolak" }}</span>
                   {% elif stage.is_returned %}
-                    <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">Revisi</span>
+                    <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">{{ stage.pill_label|default:"Revisi" }}</span>
                   {% elif stage.is_skipped_by_matrix %}
                     <span class="badge bg-light text-secondary border text-uppercase stage-pill">Dilewati</span>
                   {% elif stage.is_current %}
-                    <span class="badge bg-primary text-white text-uppercase stage-pill">Aktif</span>
+                    <span class="badge bg-primary text-white text-uppercase stage-pill">{{ stage.pill_label|default:"Aktif" }}</span>
                   {% elif stage.is_completed %}
-                    <span class="badge bg-success-subtle text-success text-uppercase stage-pill">Approved</span>
+                    <span class="badge bg-success-subtle text-success text-uppercase stage-pill">{{ stage.pill_label|default:"Approved" }}</span>
                   {% endif %}
                 </div>
                 <div class="stage-name-title">{{ stage.name }}</div>
-                {% if stage.is_completed %}
-                  {% with last_task=stage.tasks|last %}
-                    {% if last_task %}
-                      <div class="pipeline-meta-line">
-                        {% if last_task.completed_by %}
-                          <div class="fw-medium text-dark text-truncate">{{ last_task.completed_by.get_full_name|default:last_task.completed_by.username }}</div>
-                        {% elif last_task.assigned_to %}
-                          <div class="fw-medium text-dark text-truncate">{{ last_task.assigned_to.get_full_name|default:last_task.assigned_to.username }}</div>
-                        {% endif %}
-                        {% if last_task.completed_at %}
-                          <div class="text-muted">{{ last_task.completed_at|date:"d M Y, H:i" }}</div>
-                        {% endif %}
-                      </div>
+                {% if stage.is_completed or stage.is_rejected or stage.is_returned %}
+                  <div class="pipeline-meta-line">
+                    {% if stage.actor_name %}
+                      <div class="fw-medium text-dark text-truncate">{{ stage.actor_name }}</div>
                     {% endif %}
-                  {% endwith %}
+                    {% if stage.action_time %}
+                      <div class="text-muted">{{ stage.action_time|date:"d M Y, H:i" }}</div>
+                    {% elif stage.action_time_str %}
+                      <div class="text-muted">{{ stage.action_time_str }}</div>
+                    {% endif %}
+                  </div>
                 {% elif stage.is_current %}
                   <div class="pipeline-meta-line">
                     <div class="fw-medium text-dark text-truncate">
-                      {% with cur_task=stage.tasks|first %}
-                        {% if cur_task and cur_task.assigned_to %}
-                          {{ cur_task.assigned_to.get_full_name|default:cur_task.assigned_to.username }}
-                        {% elif cur_task and cur_task.assigned_group %}
-                          {{ cur_task.assigned_group.name }}
-                        {% endif %}
-                      {% endwith %}
+                      {% if stage.actor_name %}
+                        {{ stage.actor_name }}
+                      {% else %}
+                        {% with cur_task=stage.tasks|first %}
+                          {% if cur_task and cur_task.assigned_to %}
+                            {{ cur_task.assigned_to.get_full_name|default:cur_task.assigned_to.username }}
+                          {% elif cur_task and cur_task.assigned_group %}
+                            {{ cur_task.assigned_group.name }}
+                          {% endif %}
+                        {% endwith %}
+                      {% endif %}
                     </div>
                   </div>
                 {% endif %}

@@ -64,9 +64,9 @@ urlpatterns = [
 
     # Direct root path for external store partner digital signature portal
     path('spk/sign/', include([
-        path('<uuid:token>/', fw_urls.signing_views.public_spk_signing_view, name='root_public_spk_signing'),
-        path('<uuid:token>/submit/', fw_urls.signing_views.public_spk_submit_signature, name='root_public_spk_submit_signature'),
-        path('<uuid:token>/reject/', fw_urls.signing_views.public_spk_reject_view, name='root_public_spk_reject'),
+        path('<str:token>/', fw_urls.signing_views.public_spk_signing_view, name='root_public_spk_signing'),
+        path('<str:token>/submit/', fw_urls.signing_views.public_spk_submit_signature, name='root_public_spk_submit_signature'),
+        path('<str:token>/reject/', fw_urls.signing_views.public_spk_reject_view, name='root_public_spk_reject'),
     ])),
 
     path('forms/', include('django_forms_workflows.urls')),

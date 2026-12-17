@@ -9,18 +9,54 @@ from __future__ import annotations
 
 import json
 import logging
-from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
-from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.csrf import csrf_exempt
+import uuid
+from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
-from .models import ContractSigningToken, DocumentTemplate, FormSubmission
+from .models import ContractSigningToken
 from .workflow_engine import (
     process_external_toko_rejection,
     process_external_toko_signature,
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _resolve_signing_token(token: str) -> ContractSigningToken | None:
+    """Validate UUID syntax and return ContractSigningToken without raising 404 traceback."""
+    try:
+        parsed_uuid = uuid.UUID(str(token).strip())
+    except (ValueError, TypeError, AttributeError):
+        return None
+    return (
+        ContractSigningToken.objects.select_related("submission", "submission__form_definition")
+        .filter(token=parsed_uuid)
+        .first()
+    )
+
+
+def _render_friendly_signing_error(
+    request: HttpRequest,
+    *,
+    status_code: int = 404,
+    heading: str = "Tautan Tidak Ditemukan",
+    message: str = "Tautan penandatanganan dokumen tidak valid atau tidak ditemukan.",
+    detail: str = "Pastikan Anda membuka tautan lengkap dari email undangan resmi, atau hubungi Sales Support kami untuk penerbitan tautan baru.",
+    submission=None,
+) -> HttpResponse:
+    return render(
+        request,
+        "django_forms_workflows/public_signing_expired.html",
+        {
+            "page_title": heading,
+            "error_heading": heading,
+            "error_message": message,
+            "error_detail": detail,
+            "submission": submission,
+        },
+        status=status_code,
+    )
 
 
 def get_client_ip(request: HttpRequest) -> str | None:
@@ -34,16 +70,19 @@ def get_client_ip(request: HttpRequest) -> str | None:
 @require_http_methods(["GET"])
 def public_spk_signing_view(request: HttpRequest, token: str) -> HttpResponse:
     """Render public signing portal or corresponding status page based on token state."""
-    token_obj = get_object_or_404(
-        ContractSigningToken.objects.select_related("submission", "submission__form_definition"),
-        token=token,
-    )
+    token_obj = _resolve_signing_token(token)
+    if not token_obj:
+        return _render_friendly_signing_error(request, status_code=404)
     submission = token_obj.submission
 
     # Status: Already signed -> Success confirmation page with full signed SPK preview
     if token_obj.status == "signed":
         form_def = submission.form_definition
-        doc_template = form_def.document_templates.filter(is_active=True).first()
+        if form_def.slug == "permohonan-kontrak":
+            from .company_profiles import resolve_spk_document_template
+            doc_template = resolve_spk_document_template(form_def, submission=submission)
+        else:
+            doc_template = form_def.document_templates.filter(is_active=True).first()
         rendered_spk_html = ""
         if doc_template:
             try:
@@ -92,7 +131,12 @@ def public_spk_signing_view(request: HttpRequest, token: str) -> HttpResponse:
             rendered_spk_html = doc_template.render(submission)
         except Exception as exc:
             logger.error("Error rendering SPK template for token %s: %s", token, exc)
-            rendered_spk_html = f"<div class='alert alert-danger'>Gagal memuat draf: {exc}</div>"
+            rendered_spk_html = (
+                "<div class='alert alert-danger'>"
+                "Maaf, draf dokumen kontrak sedang mengalami gangguan pemuatan. "
+                "Silakan muat ulang halaman atau hubungi tim Sales Support kami."
+                "</div>"
+            )
     else:
         rendered_spk_html = "<div class='alert alert-warning'>Draf dokumen Surat Perjanjian Kerjasama belum tersedia.</div>"
 
@@ -120,12 +164,13 @@ def public_spk_signing_view(request: HttpRequest, token: str) -> HttpResponse:
 @require_http_methods(["POST"])
 def public_spk_submit_signature(request: HttpRequest, token: str) -> HttpResponse:
     """Handle digital signature submission from the external store partner."""
-    token_obj = get_object_or_404(
-        ContractSigningToken.objects.select_related("submission", "submission__form_definition"),
-        token=token,
-    )
-
     is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest" or request.content_type == "application/json"
+    token_obj = _resolve_signing_token(token)
+    if not token_obj:
+        msg = "Tautan penandatanganan tidak valid atau tidak ditemukan."
+        if is_ajax:
+            return JsonResponse({"success": False, "error": msg}, status=404)
+        return _render_friendly_signing_error(request, status_code=404)
 
     if not token_obj.is_valid:
         msg = "Tautan penandatanganan ini sudah tidak aktif atau telah kedaluwarsa."
@@ -176,8 +221,18 @@ def public_spk_submit_signature(request: HttpRequest, token: str) -> HttpRespons
     except Exception as exc:
         logger.exception("Failed to process external signature for token %s: %s", token, exc)
         if is_ajax:
-            return JsonResponse({"success": False, "error": f"Terjadi kesalahan saat memproses tanda tangan: {exc}"}, status=500)
-        return redirect(f"/spk/sign/{token}/")
+            return JsonResponse(
+                {"success": False, "error": "Terjadi gangguan sistem saat menyimpan tanda tangan. Silakan coba beberapa saat lagi."},
+                status=500,
+            )
+        return _render_friendly_signing_error(
+            request,
+            status_code=500,
+            heading="Gangguan Sementara",
+            message="Terjadi gangguan sistem saat memproses tanda tangan digital Anda.",
+            detail="Tanda tangan Anda belum tersimpan. Silakan muat ulang halaman dan coba kembali, atau hubungi Sales Support kami.",
+            submission=token_obj.submission,
+        )
 
     if is_ajax:
         return JsonResponse({"success": True, "redirect_url": f"/spk/sign/{token}/"})
@@ -187,12 +242,13 @@ def public_spk_submit_signature(request: HttpRequest, token: str) -> HttpRespons
 @require_http_methods(["POST"])
 def public_spk_reject_view(request: HttpRequest, token: str) -> HttpResponse:
     """Handle contract rejection / revision request by the external store partner."""
-    token_obj = get_object_or_404(
-        ContractSigningToken.objects.select_related("submission", "submission__form_definition"),
-        token=token,
-    )
-
     is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest" or request.content_type == "application/json"
+    token_obj = _resolve_signing_token(token)
+    if not token_obj:
+        msg = "Tautan penandatanganan tidak valid atau tidak ditemukan."
+        if is_ajax:
+            return JsonResponse({"success": False, "error": msg}, status=404)
+        return _render_friendly_signing_error(request, status_code=404)
 
     if not token_obj.is_valid:
         msg = "Tautan ini sudah tidak aktif atau telah kedaluwarsa."
@@ -234,8 +290,18 @@ def public_spk_reject_view(request: HttpRequest, token: str) -> HttpResponse:
     except Exception as exc:
         logger.exception("Failed to process external rejection for token %s: %s", token, exc)
         if is_ajax:
-            return JsonResponse({"success": False, "error": f"Terjadi kesalahan saat memproses penolakan: {exc}"}, status=500)
-        return redirect(f"/spk/sign/{token}/")
+            return JsonResponse(
+                {"success": False, "error": "Terjadi gangguan sistem saat mengirim catatan revisi. Silakan coba beberapa saat lagi."},
+                status=500,
+            )
+        return _render_friendly_signing_error(
+            request,
+            status_code=500,
+            heading="Gangguan Sementara",
+            message="Terjadi gangguan sistem saat memproses permintaan revisi Anda.",
+            detail="Silakan muat ulang halaman dan coba kembali, atau hubungi Sales Support kami.",
+            submission=token_obj.submission,
+        )
 
     if is_ajax:
         return JsonResponse({"success": True, "redirect_url": f"/spk/sign/{token}/"})

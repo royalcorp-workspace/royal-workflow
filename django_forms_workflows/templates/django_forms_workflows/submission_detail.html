@@ -7,14 +7,18 @@
 {% block topbar_title %}
     <a href="{% url 'forms_workflows:form_list' %}" class="crumb-link">Forms</a>
     <span class="crumb-sep">/</span>
+    {% if submission.form_definition.slug == 'permohonan-kontrak' and is_approver_user and not can_submit_this_form %}
+    <a href="{% url 'forms_workflows:approval_inbox' %}" class="crumb-link">Approvals</a>
+    {% else %}
     <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="crumb-link">{{ submission.form_definition.name }}</a>
+    {% endif %}
     <span class="crumb-sep">/</span>
     <span>#{{ submission.id }}</span>
 {% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/enterprise-tables.css' %}">
-<link rel="stylesheet" href="{% static 'css/document-review.css' %}?v=2.2">
+<link rel="stylesheet" href="{% static 'css/document-review.css' %}?v=20261216_clean_ui_v1">
 {% if submission.form_definition.slug == 'release-credit-limit' %}
 <link rel="stylesheet" href="{% static 'django_forms_workflows/css/release-credit-limit-form.css' %}?v=20261216_rcl_v2">
 {% endif %}
@@ -403,6 +407,19 @@
               <span><i class="bi bi-person me-1"></i>{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Anonymous{% endif %}</span>
               <span>&bull;</span>
               <span><i class="bi bi-calendar3 me-1"></i>{{ submission.created_at|date:"Y-m-d H:i" }}</span>
+              {% if submission.form_definition.slug == 'permohonan-kontrak' and submission.form_data.alur_proses_kontrak %}
+                <span>&bull;</span>
+                <span class="d-inline-flex align-items-center gap-1">
+                  <span>Jalur Proses:</span>
+                  <span class="badge bg-light text-secondary border fw-medium" style="font-size: 11px;">
+                    {% if submission.form_data.alur_proses_kontrak == 'normal' or submission.form_data.alur_proses_kontrak == False or submission.form_data.alur_proses_kontrak == 'false' or submission.form_data.alur_proses_kontrak == 'False' %}
+                      Alur Normal (Digital)
+                    {% else %}
+                      Alur Manual (Offline)
+                    {% endif %}
+                  </span>
+                </span>
+              {% endif %}
             </div>
           {% endif %}
         </div>
@@ -746,6 +763,119 @@
       </div>
     </div>
   </div>
+
+  {% endif %}
+
+  {# ── Embedded Contract Document Live Preview (Permohonan Kontrak) ── #}
+  {% if submission.form_definition.slug == 'permohonan-kontrak' %}
+    {% with contract_files=submission.managed_files.all %}
+      {% if contract_files %}
+        {% for mf in contract_files %}
+          {% if mf.metadata.is_contract_document %}
+            {% with fname=mf.original_filename|lower mtype=mf.mime_type|lower %}
+              <div class="doc-card mb-3 overflow-hidden">
+                <div class="doc-card-header py-2.5 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                  <div class="min-w-0">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                      <span class="doc-card-title mb-0">Dokumen Kontrak Ditandatangani</span>
+                      <span class="text-dark fw-semibold small text-truncate">{{ mf.original_filename }}</span>
+                    </div>
+                    <div class="text-muted mt-0.5" style="font-size: 11.5px;">
+                      <span>{{ mf.file_size|filesizeformat }}</span>
+                      <span class="mx-1.5">&bull;</span>
+                      <span>{{ mf.uploaded_at|date:"d M Y, H:i" }} WIB</span>
+                      <span class="mx-1.5">&bull;</span>
+                      <span>{{ mf.uploaded_by.get_full_name|default:mf.uploaded_by.username }}</span>
+                    </div>
+                  </div>
+                  <div class="d-flex align-items-center gap-2 flex-shrink-0 flex-wrap">
+                    <a href="{% url 'forms_workflows:submission_pdf' submission.id %}?download=1"
+                       download="SPK_Awal_{{ submission.id }}.pdf"
+                       class="btn btn-sm btn-outline-secondary"
+                       id="btnDownloadInitialContractDetail"
+                       data-no-loading="true">
+                      <i class="bi bi-file-earmark-pdf me-1"></i>Unduh Dokumen Kontrak Awal
+                    </a>
+                    <a href="{% url 'forms_workflows:download_managed_file' mf.id %}?inline=1"
+                       class="btn btn-sm btn-outline-secondary"
+                       target="_blank"
+                       rel="noopener"
+                       data-no-loading="true">
+                      <i class="bi bi-box-arrow-up-right me-1"></i>Buka di Tab Baru
+                    </a>
+                    <a href="{% url 'forms_workflows:download_managed_file' mf.id %}"
+                       class="btn btn-sm btn-outline-primary"
+                       data-no-loading="true">
+                      <i class="bi bi-download me-1"></i>Download
+                    </a>
+                  </div>
+                </div>
+                <div class="doc-card-body p-0 border-top" style="background: #f8fafc;">
+                  {% if '.pdf' in fname or mtype == 'application/pdf' %}
+                    <iframe
+                      src="{% url 'forms_workflows:download_managed_file' mf.id %}?inline=1"
+                      title="Preview {{ mf.original_filename }}"
+                      style="width: 100%; height: 680px; border: 0; display: block; background: #f8fafc;"
+                      loading="lazy">
+                    </iframe>
+                  {% elif '.jpg' in fname or '.jpeg' in fname or '.png' in fname or 'image/' in mtype %}
+                    <div class="p-3 text-center" style="max-height: 680px; overflow: auto;">
+                      <img
+                        src="{% url 'forms_workflows:download_managed_file' mf.id %}?inline=1"
+                        alt="{{ mf.original_filename }}"
+                        class="img-fluid rounded border bg-white"
+                        style="max-height: 648px; object-fit: contain;">
+                    </div>
+                  {% else %}
+                    <div class="p-4 text-center text-muted small">
+                      Format berkas ini tidak mendukung pratinjau langsung. Silakan gunakan tombol <strong>Download</strong> di atas.
+                    </div>
+                  {% endif %}
+                </div>
+              </div>
+            {% endwith %}
+          {% endif %}
+        {% endfor %}
+      {% elif submission.status != 'draft' %}
+        <div class="doc-card mb-3 overflow-hidden">
+          <div class="doc-card-header py-2.5 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div class="min-w-0">
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="doc-card-title mb-0">Dokumen Kontrak (SPK)</span>
+                {% if submission.form_data.nomor_spk %}
+                  <span class="text-dark fw-semibold small font-monospace">{{ submission.form_data.nomor_spk }}</span>
+                {% endif %}
+              </div>
+              <div class="text-muted mt-0.5" style="font-size: 11.5px;">
+                Surat Perjanjian Kerjasama (PDF)
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+              <a href="{% url 'forms_workflows:submission_pdf' submission.id %}?preview=1"
+                 class="btn btn-sm btn-outline-secondary"
+                 target="_blank"
+                 rel="noopener"
+                 data-no-loading="true">
+                <i class="bi bi-box-arrow-up-right me-1"></i>Buka di Tab Baru
+              </a>
+              <a href="{% url 'forms_workflows:submission_pdf' submission.id %}?download=1"
+                 class="btn btn-sm btn-outline-primary"
+                 data-no-loading="true">
+                <i class="bi bi-download me-1"></i>Download
+              </a>
+            </div>
+          </div>
+          <div class="doc-card-body p-0 border-top" style="background: #f8fafc;">
+            <iframe
+              src="{% url 'forms_workflows:submission_pdf' submission.id %}?preview=1"
+              title="Preview Dokumen SPK #{{ submission.id }}"
+              style="width: 100%; height: 680px; border: 0; display: block; background: #f8fafc;"
+              loading="lazy">
+            </iframe>
+          </div>
+        </div>
+      {% endif %}
+    {% endwith %}
   {% endif %}
 
   {# ── Approval Pipeline Stepper (Linear Progress Tracker) ── #}
@@ -801,6 +931,95 @@
                     Berikutnya
                   {% endif %}
                 </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% elif submission.form_definition.slug == 'permohonan-kontrak' %}
+      <div class="doc-card mb-3">
+        <div class="doc-card-header py-2 px-3">
+          <span class="doc-card-title">Approval Pipeline</span>
+          <span class="text-muted small">Tahap {{ current_stage_number|default:1 }} dari {{ total_stages }}</span>
+        </div>
+        <div class="doc-card-body p-2.5 px-3">
+          <div class="pipeline-stepper pipeline-stepper-kontrak">
+            <div class="pipeline-step-item is-completed">
+              <div class="d-flex align-items-center justify-content-between gap-1 mb-1">
+                <span class="step-index-badge badge-completed"><i class="bi bi-check-lg"></i></span>
+                {% if submission.status == 'draft' %}
+                  <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">Draft</span>
+                {% elif submission.status == 'needs_revision' %}
+                  <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">Revisi</span>
+                {% else %}
+                  <span class="badge bg-success-subtle text-success text-uppercase stage-pill">Submitted</span>
+                {% endif %}
+              </div>
+              <div class="stage-name-title">Pemohon</div>
+              <div class="pipeline-meta-line text-truncate" title="{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Pemohon{% endif %}">
+                <span class="fw-medium text-dark">{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Pemohon{% endif %}</span>
+                {% if submission.submitted_at or submission.created_at %}
+                  <div class="text-muted">{{ submission.submitted_at|default:submission.created_at|date:"d M Y, H:i" }}</div>
+                {% endif %}
+              </div>
+            </div>
+            {% for stage in approval_stages %}
+              <div class="pipeline-step-item {% if stage.is_rejected %}is-rejected{% elif stage.is_returned %}is-returned{% elif stage.is_completed %}is-completed{% elif stage.is_current %}is-current{% endif %}" {% if stage.is_skipped_by_matrix %}style="opacity: 0.6;"{% endif %}>
+                <div class="d-flex align-items-center justify-content-between gap-1 mb-1">
+                  <span class="step-index-badge {% if stage.is_rejected %}badge-rejected{% elif stage.is_completed %}badge-completed{% elif stage.is_current %}badge-current{% else %}badge-pending{% endif %}">
+                    {% if stage.is_rejected %}
+                      <i class="bi bi-x-lg"></i>
+                    {% elif stage.is_returned %}
+                      <i class="bi bi-arrow-counterclockwise"></i>
+                    {% elif stage.is_completed %}
+                      <i class="bi bi-check-lg"></i>
+                    {% elif stage.is_skipped_by_matrix %}
+                      <i class="bi bi-dash"></i>
+                    {% else %}
+                      {{ stage.number }}
+                    {% endif %}
+                  </span>
+                  {% if stage.is_rejected %}
+                    <span class="badge bg-danger-subtle text-danger text-uppercase stage-pill">{{ stage.pill_label|default:"Ditolak" }}</span>
+                  {% elif stage.is_returned %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">{{ stage.pill_label|default:"Revisi" }}</span>
+                  {% elif stage.is_skipped_by_matrix %}
+                    <span class="badge bg-light text-secondary border text-uppercase stage-pill">Dilewati</span>
+                  {% elif stage.is_current %}
+                    <span class="badge bg-primary text-white text-uppercase stage-pill">{{ stage.pill_label|default:"Aktif" }}</span>
+                  {% elif stage.is_completed %}
+                    <span class="badge bg-success-subtle text-success text-uppercase stage-pill">{{ stage.pill_label|default:"Approved" }}</span>
+                  {% endif %}
+                </div>
+                <div class="stage-name-title">{{ stage.name }}</div>
+                {% if stage.is_completed or stage.is_rejected or stage.is_returned %}
+                  <div class="pipeline-meta-line">
+                    {% if stage.actor_name %}
+                      <div class="fw-medium text-dark text-truncate">{{ stage.actor_name }}</div>
+                    {% endif %}
+                    {% if stage.action_time %}
+                      <div class="text-muted">{{ stage.action_time|date:"d M Y, H:i" }}</div>
+                    {% elif stage.action_time_str %}
+                      <div class="text-muted">{{ stage.action_time_str }}</div>
+                    {% endif %}
+                  </div>
+                {% elif stage.is_current %}
+                  <div class="pipeline-meta-line">
+                    <div class="fw-medium text-dark text-truncate">
+                      {% if stage.actor_name %}
+                        {{ stage.actor_name }}
+                      {% else %}
+                        {% with cur_task=stage.tasks|first %}
+                          {% if cur_task and cur_task.assigned_to %}
+                            {{ cur_task.assigned_to.get_full_name|default:cur_task.assigned_to.username }}
+                          {% elif cur_task and cur_task.assigned_group %}
+                            {{ cur_task.assigned_group.name }}
+                          {% endif %}
+                        {% endwith %}
+                      {% endif %}
+                    </div>
+                  </div>
+                {% endif %}
               </div>
             {% endfor %}
           </div>

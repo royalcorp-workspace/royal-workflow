@@ -46,6 +46,11 @@ def custom_form_list(request):
         forms = FormDefinition.objects.filter(
             is_active=True, is_listed=True
         ).select_related("category")
+        if not request.user.is_superuser:
+            from django_forms_workflows.utils import user_can_initiate_kontrak_toko
+            pk_fd = FormDefinition.objects.filter(slug="permohonan-kontrak").first()
+            if pk_fd and not user_can_initiate_kontrak_toko(request.user, pk_fd):
+                forms = forms.exclude(slug="permohonan-kontrak")
     else:
         user_groups = request.user.groups.all()
         accessible_cat_pks = _get_accessible_category_pks(request.user)

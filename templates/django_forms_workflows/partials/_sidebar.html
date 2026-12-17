@@ -30,6 +30,7 @@
         {# ── Department Categories & Collapsible Sub-menu ── #}
         {% if sidebar_categories %}
         {% for cat_data in sidebar_categories %}
+        {% if cat_data.forms %}
         <div class="sidebar-dept-group mt-3">
             <div class="sidebar-category-header d-flex justify-content-between align-items-center px-3 py-2 text-uppercase fw-semibold"
                 data-bs-toggle="collapse" data-bs-target="#menuCat_{{ forloop.counter }}" role="button" aria-expanded="true"
@@ -52,6 +53,7 @@
                 </ul>
             </div>
         </div>
+        {% endif %}
         {% endfor %}
         {% endif %}
     </div>

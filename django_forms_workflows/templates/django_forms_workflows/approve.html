@@ -14,7 +14,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'django_forms_workflows/css/forms.css' %}">
 <link rel="stylesheet" href="{% static 'css/enterprise-tables.css' %}">
-<link rel="stylesheet" href="{% static 'css/document-review.css' %}?v=3.5">
+<link rel="stylesheet" href="{% static 'css/document-review.css' %}?v=20261216_clean_ui_v1">
 {% if submission.form_definition.slug == 'release-credit-limit' %}
 <link rel="stylesheet" href="{% static 'django_forms_workflows/css/release-credit-limit-form.css' %}?v=20261216_rcl_v2">
 {% endif %}
@@ -265,6 +265,19 @@
             <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Submitted by{% else %}Diajukan oleh{% endif %} <strong>{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Anonymous{% endif %}</strong></span>
             <span>&bull;</span>
             <span><i class="bi bi-calendar3 me-1"></i>{{ submission.created_at|date:"Y-m-d H:i" }}</span>
+            {% if submission.form_definition.slug == 'permohonan-kontrak' and submission.form_data.alur_proses_kontrak %}
+              <span>&bull;</span>
+              <span class="d-inline-flex align-items-center gap-1">
+                <span class="text-muted">Jalur Proses:</span>
+                <span class="badge bg-light text-secondary border fw-medium" style="font-size: 11px;">
+                  {% if submission.form_data.alur_proses_kontrak == 'normal' or submission.form_data.alur_proses_kontrak == False or submission.form_data.alur_proses_kontrak == 'false' or submission.form_data.alur_proses_kontrak == 'False' %}
+                    Alur Normal (Digital)
+                  {% else %}
+                    Alur Manual (Offline)
+                  {% endif %}
+                </span>
+              </span>
+            {% endif %}
           </div>
         </div>
 
@@ -373,6 +386,100 @@
 
   {# ── Approval Pipeline Stepper (Linear Progress Tracker) ── #}
   {% if workflow_mode == "staged" and approval_stages and submission.form_definition.slug != 'pengajuan-biaya' %}
+    {% if submission.form_definition.slug == 'permohonan-kontrak' %}
+      <div class="doc-card mb-3">
+        <div class="doc-card-header py-2 px-3">
+          <span class="doc-card-title">Approval Pipeline</span>
+          <span class="text-muted small">Tahap {{ current_stage_number|default:1 }} dari {{ total_stages }}</span>
+        </div>
+        <div class="doc-card-body p-2.5 px-3">
+          <div class="pipeline-stepper pipeline-stepper-kontrak">
+            <div class="pipeline-step-item is-completed">
+              <div class="d-flex align-items-center justify-content-between gap-1 mb-1">
+                <span class="step-index-badge badge-completed"><i class="bi bi-check-lg"></i></span>
+                {% if submission.status == 'draft' %}
+                  <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">Draft</span>
+                {% elif submission.status == 'needs_revision' %}
+                  <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">Revisi</span>
+                {% else %}
+                  <span class="badge bg-success-subtle text-success text-uppercase stage-pill">Submitted</span>
+                {% endif %}
+              </div>
+              <div class="stage-name-title">Pemohon</div>
+              <div class="pipeline-meta-line text-truncate" title="{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Pemohon{% endif %}">
+                <span class="fw-medium text-dark">{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Pemohon{% endif %}</span>
+                {% if submission.submitted_at or submission.created_at %}
+                  <div class="text-muted">{{ submission.submitted_at|default:submission.created_at|date:"d M Y, H:i" }}</div>
+                {% endif %}
+              </div>
+            </div>
+            {% for stage in approval_stages %}
+              <div class="pipeline-step-item {% if stage.is_rejected %}is-rejected{% elif stage.is_returned %}is-returned{% elif stage.is_completed %}is-completed{% elif stage.is_current %}is-current{% endif %}" {% if stage.is_skipped_by_matrix %}style="opacity: 0.6;"{% endif %}>
+                <div class="d-flex align-items-center justify-content-between gap-1 mb-1">
+                  <span class="step-index-badge {% if stage.is_rejected %}badge-rejected{% elif stage.is_completed %}badge-completed{% elif stage.is_current %}badge-current{% else %}badge-pending{% endif %}">
+                    {% if stage.is_rejected %}
+                      <i class="bi bi-x-lg"></i>
+                    {% elif stage.is_returned %}
+                      <i class="bi bi-arrow-counterclockwise"></i>
+                    {% elif stage.is_completed %}
+                      <i class="bi bi-check-lg"></i>
+                    {% elif stage.is_skipped_by_matrix %}
+                      <i class="bi bi-dash"></i>
+                    {% else %}
+                      {{ stage.number }}
+                    {% endif %}
+                  </span>
+                  {% if stage.is_rejected %}
+                    <span class="badge bg-danger-subtle text-danger text-uppercase stage-pill">{{ stage.pill_label|default:"Ditolak" }}</span>
+                  {% elif stage.is_returned %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">{{ stage.pill_label|default:"Revisi" }}</span>
+                  {% elif stage.is_skipped_by_matrix %}
+                    <span class="badge bg-light text-secondary border text-uppercase stage-pill">Dilewati</span>
+                  {% elif stage.is_current %}
+                    <span class="badge bg-primary text-white text-uppercase stage-pill">{{ stage.pill_label|default:"Aktif" }}</span>
+                  {% elif stage.is_completed %}
+                    <span class="badge bg-success-subtle text-success text-uppercase stage-pill">{{ stage.pill_label|default:"Approved" }}</span>
+                  {% endif %}
+                </div>
+                <div class="stage-name-title">{{ stage.name }}</div>
+                {% if stage.is_completed or stage.is_rejected or stage.is_returned %}
+                  <div class="pipeline-meta-line">
+                    {% if stage.actor_name %}
+                      <div class="fw-medium text-dark text-truncate">{{ stage.actor_name }}</div>
+                    {% endif %}
+                    {% if stage.action_time %}
+                      <div class="text-muted">{{ stage.action_time|date:"d M Y, H:i" }}</div>
+                    {% elif stage.action_time_str %}
+                      <div class="text-muted">{{ stage.action_time_str }}</div>
+                    {% endif %}
+                  </div>
+                {% elif stage.is_current %}
+                  <div class="pipeline-meta-line">
+                    <div class="fw-medium text-dark text-truncate">
+                      {% if stage.actor_name %}
+                        {{ stage.actor_name }}
+                      {% else %}
+                        {% with cur_task=stage.tasks|first %}
+                          {% if cur_task and cur_task.assigned_to %}
+                            {{ cur_task.assigned_to.get_full_name|default:cur_task.assigned_to.username }}
+                          {% elif cur_task and cur_task.assigned_group %}
+                            {{ cur_task.assigned_group.name }}
+                          {% elif task.assigned_to %}
+                            {{ task.assigned_to.get_full_name|default:task.assigned_to.username }}
+                          {% elif task.assigned_group %}
+                            {{ task.assigned_group.name }}
+                          {% endif %}
+                        {% endwith %}
+                      {% endif %}
+                    </div>
+                  </div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% else %}
     <div class="doc-card mb-3">
       <div class="doc-card-header">
         <span class="doc-card-title">Approval Pipeline</span>
@@ -507,6 +614,7 @@
         </div>
       </div>
     </div>
+    {% endif %}
   {% elif workflow_mode == "sequence" and approval_steps %}
     <div class="doc-card mb-3">
       <div class="doc-card-header">
@@ -561,6 +669,8 @@
       </div>
     </div>
   {% endif %}
+
+
 
   {# ── Submitted Form Payload (Key-Value Grid via Partial or Editable Crispy Form) ── #}
   <div class="doc-card mb-3" id="submittedFormPayloadCard">
@@ -698,8 +808,25 @@
     </div>
   {% endif %}
 
-  {# ── Embedded Signed Document Preview Card (For Stage 4 Direksi & All Reviewers) ── #}
-  {% if rendered_doc_html %}
+  {# ── Reference Download Card ONLY for Manual Upload Stage (hides initial inline preview) ── #}
+  {% if task.workflow_stage.name == "Menunggu Upload Kontrak Ditandatangani" %}
+    <div class="doc-card mb-3" id="manualContractReferenceCard">
+      <div class="doc-card-body py-2.5 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="min-w-0">
+          <div class="fw-semibold text-dark small">Dokumen Kontrak Awal (Referensi)</div>
+          <div class="text-muted" style="font-size: 11.5px;">Unduh draf SPK awal untuk dicetak/ditandatangani sebelum mengunggah salinan final di bawah.</div>
+        </div>
+        <a href="{% url 'forms_workflows:submission_pdf' submission.id %}?download=1"
+           download="SPK_Awal_{{ submission.id }}.pdf"
+           class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1.5 flex-shrink-0"
+           id="btnDownloadInitialContract"
+           data-no-loading="true">
+          <i class="bi bi-download"></i>
+          <span>Unduh Dokumen Kontrak Awal</span>
+        </a>
+      </div>
+    </div>
+  {% elif rendered_doc_html %}
     <div class="doc-card mb-4" id="contractDocumentPreviewCard">
       <div class="doc-card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
         <div class="d-flex align-items-center gap-2">
@@ -875,6 +1002,263 @@
             <hr class="my-3 border-slate-200">
           {% endif %}
 
+          {# ── File Upload Section for Sales Support Upload Stage (Single Document Preview) ── #}
+          {% if task.workflow_stage.name == "Menunggu Upload Kontrak Ditandatangani" %}
+          <div class="mb-3 pb-3 border-bottom">
+            <label for="contract_file_upload" class="form-label fw-semibold text-dark mb-1.5">
+              Upload Dokumen Kontrak Ditandatangani <span class="text-danger">*</span>
+            </label>
+            <input 
+              type="file" 
+              class="form-control" 
+              id="contract_file_upload" 
+              name="contract_file" 
+              accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+              required
+            >
+            <div class="form-text text-muted mt-1">
+              Format: PDF, JPG, PNG &bull; Maksimal 10 MB
+            </div>
+            <div class="invalid-feedback" id="contract_file_error">
+              File kontrak harus diunggah sebelum menyelesaikan tahap ini.
+            </div>
+
+            {# Live Single Document Preview Box (auto-shown on valid file selection) #}
+            <div id="contractFilePreviewBox" class="mt-3 border rounded-3 overflow-hidden bg-white d-none">
+              <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 px-3 py-2 bg-light border-bottom">
+                <div class="min-w-0">
+                  <div class="fw-semibold text-dark small text-truncate" id="contractPreviewFileName">-</div>
+                  <div class="text-muted" style="font-size: 11.5px;" id="contractPreviewFileMeta">-</div>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" id="btnReplaceContractFile">
+                    <i class="bi bi-arrow-repeat me-1"></i>Ganti
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-danger" id="btnRemoveContractFile">
+                    <i class="bi bi-trash3 me-1"></i>Hapus
+                  </button>
+                </div>
+              </div>
+              <div class="bg-light text-center" style="background: #f8fafc;">
+                <iframe id="contractFilePreviewPdf" title="Pratinjau Dokumen Kontrak Ditandatangani" class="d-none" style="width: 100%; height: 560px; border: 0; display: block; background: #f8fafc;"></iframe>
+                <div id="contractFilePreviewImgWrap" class="p-3 d-none" style="max-height: 560px; overflow: auto;">
+                  <img id="contractFilePreviewImg" alt="Pratinjau Dokumen Kontrak Ditandatangani" class="img-fluid rounded border bg-white" style="max-height: 528px; object-fit: contain;">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <script>
+          (function() {
+            const form = document.getElementById('approval-decision-form');
+            const fileInput = document.getElementById('contract_file_upload');
+            const fileError = document.getElementById('contract_file_error');
+            const previewBox = document.getElementById('contractFilePreviewBox');
+            const previewName = document.getElementById('contractPreviewFileName');
+            const previewMeta = document.getElementById('contractPreviewFileMeta');
+            const previewPdf = document.getElementById('contractFilePreviewPdf');
+            const previewImgWrap = document.getElementById('contractFilePreviewImgWrap');
+            const previewImg = document.getElementById('contractFilePreviewImg');
+            const replaceBtn = document.getElementById('btnReplaceContractFile');
+            const removeBtn = document.getElementById('btnRemoveContractFile');
+            function getSubmitBtn() {
+              return document.getElementById('btnTriggerApproveModal');
+            }
+
+            const MAX_SIZE_BYTES = 10 * 1024 * 1024;
+            const ALLOWED_EXTS = ['.pdf', '.jpg', '.jpeg', '.png'];
+            const ALLOWED_MIMES = ['application/pdf', 'image/jpeg', 'image/png'];
+            let activeObjectUrl = null;
+
+            function revokeActivePreviewUrl() {
+              if (activeObjectUrl) {
+                try { URL.revokeObjectURL(activeObjectUrl); } catch (_) {}
+                activeObjectUrl = null;
+              }
+            }
+
+            function formatBytes(bytes) {
+              if (!bytes || bytes <= 0) return '0 B';
+              if (bytes < 1024) return bytes + ' B';
+              if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+              return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+            }
+
+            function setSubmitEnabled(enabled) {
+              const btn = getSubmitBtn();
+              if (!btn) return;
+              btn.disabled = !enabled;
+              if (enabled) {
+                btn.removeAttribute('disabled');
+              } else {
+                btn.setAttribute('disabled', 'disabled');
+              }
+              btn.setAttribute('aria-disabled', enabled ? 'false' : 'true');
+              btn.classList.toggle('disabled', !enabled);
+              btn.classList.toggle('opacity-50', !enabled);
+            }
+
+            function resetPreview(clearInput) {
+              revokeActivePreviewUrl();
+              if (clearInput && fileInput) {
+                fileInput.value = '';
+              }
+              if (previewPdf) {
+                previewPdf.src = 'about:blank';
+                previewPdf.classList.add('d-none');
+              }
+              if (previewImg) {
+                previewImg.removeAttribute('src');
+              }
+              if (previewImgWrap) {
+                previewImgWrap.classList.add('d-none');
+              }
+              if (previewBox) {
+                previewBox.classList.add('d-none');
+              }
+              setSubmitEnabled(false);
+            }
+
+            function showError(msg) {
+              if (fileInput) fileInput.classList.add('is-invalid');
+              if (fileError) {
+                fileError.textContent = msg;
+                fileError.classList.add('d-block');
+              }
+            }
+
+            function clearError() {
+              if (fileInput) fileInput.classList.remove('is-invalid');
+              if (fileError) fileError.classList.remove('d-block');
+            }
+
+            function validateFile(file) {
+              if (!file) {
+                return 'File kontrak harus diunggah sebelum menyelesaikan tahap ini.';
+              }
+              if (file.size <= 0) {
+                return 'File tidak boleh kosong (0 byte).';
+              }
+              if (file.size > MAX_SIZE_BYTES) {
+                return 'Ukuran file melebihi batas maksimal 10 MB.';
+              }
+              const lowerName = (file.name || '').toLowerCase();
+              const hasValidExt = ALLOWED_EXTS.some(ext => lowerName.endsWith(ext));
+              const mime = (file.type || '').toLowerCase();
+              const hasValidMime = !mime || ALLOWED_MIMES.includes(mime);
+              if (!hasValidExt || !hasValidMime) {
+                return 'Format file tidak didukung. Gunakan PDF, JPG, atau PNG.';
+              }
+              return '';
+            }
+
+            setSubmitEnabled(false);
+
+            if (fileInput) {
+              fileInput.addEventListener('change', function() {
+                const file = fileInput.files && fileInput.files[0];
+                if (!file) {
+                  clearError();
+                  resetPreview(false);
+                  return;
+                }
+
+                const errMsg = validateFile(file);
+                if (errMsg) {
+                  resetPreview(true);
+                  showError(errMsg);
+                  return;
+                }
+
+                clearError();
+                revokeActivePreviewUrl();
+                activeObjectUrl = URL.createObjectURL(file);
+
+                if (previewName) previewName.textContent = file.name;
+                if (previewMeta) previewMeta.textContent = formatBytes(file.size) + ' • Siap diunggah';
+
+                const lowerName = file.name.toLowerCase();
+                const isPdf = lowerName.endsWith('.pdf') || (file.type || '').toLowerCase() === 'application/pdf';
+                if (isPdf) {
+                  if (previewImgWrap) previewImgWrap.classList.add('d-none');
+                  if (previewImg) previewImg.removeAttribute('src');
+                  if (previewPdf) {
+                    previewPdf.src = activeObjectUrl;
+                    previewPdf.classList.remove('d-none');
+                  }
+                } else {
+                  if (previewPdf) {
+                    previewPdf.src = 'about:blank';
+                    previewPdf.classList.add('d-none');
+                  }
+                  if (previewImg) previewImg.src = activeObjectUrl;
+                  if (previewImgWrap) previewImgWrap.classList.remove('d-none');
+                }
+
+                if (previewBox) previewBox.classList.remove('d-none');
+                setSubmitEnabled(true);
+              });
+            }
+
+            if (replaceBtn && fileInput) {
+              replaceBtn.addEventListener('click', function() {
+                fileInput.click();
+              });
+            }
+
+            if (removeBtn) {
+              removeBtn.addEventListener('click', function() {
+                clearError();
+                resetPreview(true);
+              });
+            }
+
+            function bindSubmitBtnGuard() {
+              const btn = getSubmitBtn();
+              if (btn && fileInput && !btn.dataset.rclUploadGuardBound) {
+                btn.dataset.rclUploadGuardBound = '1';
+                btn.addEventListener('click', function(e) {
+                  const file = fileInput.files && fileInput.files[0];
+                  const errMsg = validateFile(file);
+                  if (errMsg) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    showError(errMsg);
+                    setSubmitEnabled(false);
+                    fileInput.focus();
+                  }
+                });
+              }
+              const hasValid = Boolean(fileInput && fileInput.files && fileInput.files[0] && !validateFile(fileInput.files[0]));
+              setSubmitEnabled(hasValid);
+            }
+
+            if (document.readyState === 'loading') {
+              document.addEventListener('DOMContentLoaded', bindSubmitBtnGuard);
+            } else {
+              bindSubmitBtnGuard();
+            }
+
+            if (form && fileInput) {
+              form.addEventListener('submit', function(e) {
+                const file = fileInput.files && fileInput.files[0];
+                const errMsg = validateFile(file);
+                if (errMsg) {
+                  e.preventDefault();
+                  showError(errMsg);
+                  setSubmitEnabled(false);
+                  fileInput.focus();
+                  return false;
+                }
+                clearError();
+              });
+            }
+
+            window.addEventListener('pagehide', revokeActivePreviewUrl);
+          })();
+          </script>
+          {% endif %}
+
           {# Reviewer Comments Field #}
           {% if not hide_comment_field %}
             <div class="mb-3">
@@ -1025,9 +1409,16 @@
                     id="btnTriggerApproveModal"
                     class="btn btn-sm btn-primary btn-decision-approve d-inline-flex align-items-center justify-content-center gap-1.5 flex-fill flex-md-grow-0 shadow-sm"
                     style="padding: 0.45rem 1.25rem; font-weight: 600; font-size: 0.875rem; border-radius: 6px;"
+                    {% if task.workflow_stage.name == "Menunggu Upload Kontrak Ditandatangani" %}disabled aria-disabled="true"{% endif %}
                     data-bs-toggle="modal"
                     data-bs-target="#approveConfirmModal">
-                    <i class="bi bi-check2-circle me-1"></i> {% if submission.form_definition.slug == 'permohonan-kontrak' %}Approve{% else %}Submit{% endif %}
+                    {% if task.workflow_stage.name == "Menunggu Upload Kontrak Ditandatangani" %}
+                      <i class="bi bi-cloud-upload me-1"></i> Upload & Selesaikan Kontrak
+                    {% elif submission.form_definition.slug == 'permohonan-kontrak' %}
+                      <i class="bi bi-check2-circle me-1"></i> Approve
+                    {% else %}
+                      <i class="bi bi-check2-circle me-1"></i> Submit
+                    {% endif %}
                   </button>
                 {% endif %}
               </div>
