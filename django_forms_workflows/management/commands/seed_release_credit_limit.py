@@ -74,23 +74,24 @@ class Command(BaseCommand):
             },
         )
 
-        # Assign submit & view groups (all Sales & Marketing + Accounting/GM workflow roles)
+        # Assign submit & view groups (strictly initiators for submit; approvers review via Approvals)
         submit_group_names = [
             "Sales Staff",
             "Promotor",
             "Sales Support",
-            "Area Sales Manager (L1)",
-            "Sales Area Manager",
-            "Regional Sales Operation Manager (L2)",
-            "Direksi",
         ]
         view_group_names = submit_group_names + [
             "Accounting",
+            "Accounting Cabang",
             "Finance Accounting Tax",
             "Finance And Accounting",
+            "Area Sales Manager (L1)",
+            "Sales Area Manager",
             "Branch Manager",
             "Sales National Manager",
+            "Regional Sales Operation Manager (L2)",
             "General Manager Sales",
+            "Direksi",
         ]
         submit_groups = [Group.objects.get_or_create(name=g)[0] for g in submit_group_names]
         view_groups = [Group.objects.get_or_create(name=g)[0] for g in view_group_names]

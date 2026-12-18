@@ -1187,6 +1187,51 @@
                     
                     return;
                 }
+
+                // HTML5 validation check before opening confirmation modal
+                if (!formEl.checkValidity()) {
+                    e.preventDefault();
+                    formEl.classList.add('was-validated');
+                    if (typeof formEl.reportValidity === 'function') {
+                        formEl.reportValidity();
+                    }
+                    return;
+                }
+
+                const confirmModalEl = document.getElementById('rclSubmitConfirmModal');
+                if (confirmModalEl && formEl.dataset.rclConfirmed !== '1' && typeof bootstrap !== 'undefined') {
+                    e.preventDefault();
+                    const kodeCust = (getFieldInput('kode_customer_jde')?.value || '').trim();
+                    const namaToko = (getFieldInput('nama_toko')?.value || '').trim();
+                    const cabangEl = getFieldInput('cabang');
+                    const cabangText = cabangEl
+                        ? ((cabangEl.tagName === 'SELECT' && cabangEl.selectedIndex >= 0 ? cabangEl.options[cabangEl.selectedIndex].text : cabangEl.value) || '').trim()
+                        : '';
+                    const jpEl = getFieldInput('jenis_produk');
+                    const jpText = jpEl
+                        ? ((jpEl.tagName === 'SELECT' && jpEl.selectedIndex >= 0 ? jpEl.options[jpEl.selectedIndex].text : jpEl.value) || '').trim()
+                        : '';
+                    const jhEl = getFieldInput('jenis_hold');
+                    const jhText = jhEl
+                        ? ((jhEl.tagName === 'SELECT' && jhEl.selectedIndex >= 0 ? jhEl.options[jhEl.selectedIndex].text : jhEl.value) || '').trim()
+                        : '';
+                    const grandTotalDisp = document.getElementById('soGrandTotalDisplay')?.textContent?.trim()
+                        || formatRupiah(totalSoInput ? totalSoInput.value : 0);
+
+                    const custSummary = [kodeCust, namaToko].filter(Boolean).join(' - ') || '-';
+                    const setTxt = (id, val) => {
+                        const el = document.getElementById(id);
+                        if (el) el.textContent = val || '-';
+                    };
+                    setTxt('rclConfirmCustomer', custSummary);
+                    setTxt('rclConfirmCabang', cabangText);
+                    setTxt('rclConfirmJenisProduk', jpText);
+                    setTxt('rclConfirmJenisHold', jhText);
+                    setTxt('rclConfirmTotalSo', grandTotalDisp || 'Rp 0');
+
+                    bootstrap.Modal.getOrCreateInstance(confirmModalEl).show();
+                    return;
+                }
             }
 
             if (nomorSoInput) {
@@ -1198,6 +1243,57 @@
                 totalSoInput.value = String(totalSoInput.value || '').replace(/[^0-9]/g, '');
             }
         });
+
+        const rclConfirmBtn = document.getElementById('btnRclConfirmSubmit');
+        if (rclConfirmBtn) {
+            rclConfirmBtn.addEventListener('click', function () {
+                if (rclConfirmBtn.disabled) return;
+                rclConfirmBtn.disabled = true;
+                formEl.dataset.rclConfirmed = '1';
+
+                // Stop auto-save timer so it cannot race with final submit
+                if (window.formEnhancements) {
+                    if (window.formEnhancements.autoSaveTimer) {
+                        clearTimeout(window.formEnhancements.autoSaveTimer);
+                        window.formEnhancements.autoSaveTimer = null;
+                    }
+                    window.formEnhancements._isAutoSaving = true;
+                }
+
+                if (window.rclRepeaterSync && typeof window.rclRepeaterSync === 'function') {
+                    try { window.rclRepeaterSync(); } catch (_) {}
+                }
+                syncLampiranJson();
+
+                if (nomorSoInput) {
+                    nomorSoInput.value = String(nomorSoInput.value || '').replace(/[^0-9]/g, '');
+                }
+                if (totalSoInput) {
+                    totalSoInput.value = String(totalSoInput.value || '').replace(/[^0-9]/g, '');
+                }
+
+                // Ensure action=submit is included when submitting programmatically
+                if (!formEl.querySelector('input[type="hidden"][name="action"]')) {
+                    const actionHidden = document.createElement('input');
+                    actionHidden.type = 'hidden';
+                    actionHidden.name = 'action';
+                    actionHidden.value = 'submit';
+                    formEl.appendChild(actionHidden);
+                }
+
+                const confirmModalEl = document.getElementById('rclSubmitConfirmModal');
+                if (confirmModalEl && typeof bootstrap !== 'undefined') {
+                    const inst = bootstrap.Modal.getInstance(confirmModalEl);
+                    if (inst) inst.hide();
+                }
+
+                if (typeof window.submitWithLoading === 'function') {
+                    window.submitWithLoading(formEl, 'Mengirim pengajuan...');
+                } else {
+                    formEl.submit();
+                }
+            });
+        }
     });
 })();
 
