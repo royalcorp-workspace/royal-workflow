@@ -4995,7 +4995,7 @@
 
     function setupWizardFooter(form) {
         // Ambil elemen seluruh tombol yang relevan di form
-        const btnBackToForms = form.querySelector('#btnBackToForms') || Array.from(form.querySelectorAll('a, button')).find(el => (el.textContent || '').includes('Kembali ke Riwayat') || (el.textContent || '').trim().includes('Back'));
+        const btnBackToForms = form.querySelector('#btnBackToForms') || Array.from(form.querySelectorAll('a, button')).find(el => (el.textContent || '').includes('Kembali') || (el.textContent || '').trim().includes('Back'));
         const btnPrev = form.querySelector('#btnWizardPrev') || document.getElementById('btnWizardPrev') || form.querySelector('.btn-wizard-prev') || document.querySelector('.btn-wizard-prev');
         const btnNext = form.querySelector('#btnWizardNext') || document.getElementById('btnWizardNext') || form.querySelector('.btn-wizard-next') || document.querySelector('.btn-wizard-next');
         const btnNextText = form.querySelector('#btnWizardNextText') || document.getElementById('btnWizardNextText');
@@ -5514,7 +5514,7 @@
             setElVisible(btnPrev, !isFirst);
             setElVisible(btnNext, !isLast);
             if (btnNextText) {
-                btnNextText.textContent = 'Next';
+                btnNextText.textContent = 'Lanjut';
             }
             setElVisible(btnPreviewSPK, isLast);
             setElVisible(btnSubmit, isLast);

@@ -48,6 +48,11 @@ def custom_form_list(request):
         ).select_related("category")
         if not request.user.is_superuser:
             from django_forms_workflows.utils import user_can_initiate_kontrak_toko
+            accessible_cat_pks = _get_accessible_category_pks(request.user)
+            forms = forms.filter(
+                models.Q(category__isnull=True)
+                | models.Q(category_id__in=accessible_cat_pks)
+            )
             pk_fd = FormDefinition.objects.filter(slug="permohonan-kontrak").first()
             if pk_fd and not user_can_initiate_kontrak_toko(request.user, pk_fd):
                 forms = forms.exclude(slug="permohonan-kontrak")
@@ -255,6 +260,7 @@ def custom_my_submissions_ajax(request):
             status__in=[
                 "submitted",
                 "pending_approval",
+                "needs_revision",
                 "approved",
                 "rejected",
                 "withdrawn",
@@ -273,6 +279,8 @@ def custom_my_submissions_ajax(request):
         qs = qs.filter(status="approved")
     elif status_filter == "rejected":
         qs = qs.filter(status="rejected")
+    elif status_filter in ("needs_revision", "revisi"):
+        qs = qs.filter(status="needs_revision")
     elif status_filter and status_filter != "all":
         qs = qs.filter(status=status_filter)
 
@@ -310,6 +318,7 @@ def custom_my_submissions_ajax(request):
         "approval_tasks__assigned_to",
         "approval_tasks__assigned_group",
         "approval_tasks__workflow_stage",
+        "signing_tokens",
     )[start : start + length]
 
     data = []
@@ -318,6 +327,26 @@ def custom_my_submissions_ajax(request):
         can_exp = wf and wf.allow_bulk_export
         det_url = reverse("forms_workflows:submission_detail", args=[sub.id])
         cat = getattr(sub.form_definition, "category", None)
+        tokens = sorted(
+            list(sub.signing_tokens.all()),
+            key=lambda tk: tk.created_at,
+            reverse=True,
+        )
+        latest_tok = tokens[0] if tokens else None
+        has_newer_internal_rev = any(
+            t.status in ("returned", "needs_revision", "rejected")
+            and t.completed_by_id is not None
+            and (not latest_tok or (t.completed_at and t.completed_at >= latest_tok.created_at))
+            for t in sub.approval_tasks.all()
+        )
+        is_toko_revision = bool(
+            sub.status == "needs_revision"
+            and sub.form_definition
+            and sub.form_definition.slug == "permohonan-kontrak"
+            and latest_tok
+            and latest_tok.status == "rejected"
+            and not has_newer_internal_rev
+        )
 
         # Action Buttons: Solid dark neutral primary action (btn btn-sm btn-dark) + standard outline secondary action (btn btn-sm btn-outline-secondary)
         actions_parts = []
@@ -339,6 +368,12 @@ def custom_my_submissions_ajax(request):
                 actions_parts.append(
                     f'<a href="{withdraw_url}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-circle me-1"></i>Withdraw</a>'
                 )
+        elif sub.status == "needs_revision":
+            if is_toko_revision:
+                toko_label = escape(latest_tok.signer_name or (sub.form_data or {}).get("nama_toko") or "Mitra Toko")
+                current_step_text = f'<span class="text-dark small fw-medium"><i class="bi bi-arrow-return-left me-1"></i>Revisi Diminta Toko ({toko_label})</span>'
+            else:
+                current_step_text = '<span class="text-dark small fw-medium"><i class="bi bi-pencil-square me-1"></i>Menunggu Perbaikan Pengaju</span>'
         elif sub.status == "approved":
             actions_parts.append(
                 f'<a href="{det_url}" class="btn btn-sm btn-dark"><i class="bi bi-eye me-1"></i>View</a>'
@@ -357,6 +392,15 @@ def custom_my_submissions_ajax(request):
                 resubmit_url = reverse("forms_workflows:resubmit_submission", args=[sub.id])
                 actions_parts.append(
                     f'<a href="{resubmit_url}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-repeat me-1"></i>Resubmit</a>'
+                )
+        elif sub.status == "needs_revision":
+            actions_parts.append(
+                f'<a href="{det_url}" class="btn btn-sm btn-dark"><i class="bi bi-eye me-1"></i>View</a>'
+            )
+            if sub.submitter == request.user:
+                rev_url = reverse("forms_workflows:form_submit", args=[sub.form_definition.slug]) + f"?revision={sub.id}"
+                actions_parts.append(
+                    f'<a href="{rev_url}" class="btn btn-sm btn-warning text-dark fw-semibold"><i class="bi bi-pencil-square me-1"></i>Perbaiki</a>'
                 )
         else:
             actions_parts.append(
@@ -387,6 +431,12 @@ def custom_my_submissions_ajax(request):
                 current_step_text = f'<span class="text-dark fw-medium" style="font-size: 13px;">{escape(sub.current_step)}</span>'
             else:
                 current_step_text = '<span class="text-secondary small">Pending Review</span>'
+        elif sub.status == "needs_revision":
+            if is_toko_revision:
+                toko_label = escape(latest_tok.signer_name or (sub.form_data or {}).get("nama_toko") or "Mitra Toko")
+                current_step_text = f'<span class="text-dark small fw-medium"><i class="bi bi-arrow-return-left me-1"></i>Revisi Diminta Toko ({toko_label})</span>'
+            else:
+                current_step_text = '<span class="text-dark small fw-medium"><i class="bi bi-pencil-square me-1"></i>Menunggu Perbaikan Pengaju</span>'
         elif sub.status == "approved":
             current_step_text = '<span class="text-success small fw-medium"><i class="bi bi-check-circle me-1"></i>Workflow Completed</span>'
         elif sub.status == "rejected":
@@ -400,6 +450,11 @@ def custom_my_submissions_ajax(request):
             "draft": '<span class="badge-status-pill badge-status-draft">Draft</span>',
             "submitted": '<span class="badge-status-pill badge-status-submitted">Submitted</span>',
             "pending_approval": '<span class="badge-status-pill badge-status-pending">Pending Approval</span>',
+            "needs_revision": (
+                '<span class="badge-status-pill badge-status-revisi">Revisi Diminta Toko</span>'
+                if is_toko_revision
+                else '<span class="badge-status-pill badge-status-revisi">Needs Revision</span>'
+            ),
             "approved": '<span class="badge-status-pill badge-status-approved">Approved</span>',
             "rejected": '<span class="badge-status-pill badge-status-rejected">Rejected</span>',
             "withdrawn": '<span class="badge-status-pill badge-status-withdrawn">Withdrawn</span>',

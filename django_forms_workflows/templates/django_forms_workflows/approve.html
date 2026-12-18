@@ -276,33 +276,33 @@
         </div>
 
         {# Right side actions #}
-        <div class="d-flex align-items-center gap-2 flex-wrap flex-sm-nowrap">
+        <div class="rw-header-actions flex-shrink-0">
           {% if allow_reassign %}
-            <a href="{% url 'forms_workflows:reassign_task' task.id %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5" style="white-space: nowrap;">
+            <a href="{% url 'forms_workflows:reassign_task' task.id %}" class="btn btn-sm btn-outline-secondary" style="white-space: nowrap;">
               <i class="bi bi-person-lines-fill"></i>
-              <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Reassign Task{% else %}Alihkan Tugas{% endif %}</span>
+              <span>Alihkan Tugas</span>
             </a>
           {% endif %}
 
           {% with pdf=submission.form_definition.pdf_generation %}
             {% if pdf and pdf != 'none' and submission.form_definition.slug != 'release-credit-limit' %}
               {% if submission.form_definition.slug == 'pengajuan-biaya' %}
-                <a href="{% url 'forms_workflows:submission_pdf' submission.id %}Pengajuan_Biaya_{{ submission.id }}.pdf" target="_blank" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1.5" style="white-space: nowrap;" title="Cetak Dokumen Pengajuan Biaya (PDF)">
+                <a href="{% url 'forms_workflows:submission_pdf' submission.id %}Pengajuan_Biaya_{{ submission.id }}.pdf" target="_blank" class="btn btn-sm btn-outline-danger" style="white-space: nowrap;" title="Cetak Dokumen Pengajuan Biaya (PDF)">
                   <i class="bi bi-printer-fill text-danger"></i>
                   <span>Cetak Dokumen (PDF)</span>
                 </a>
               {% else %}
-                <a href="{% url 'forms_workflows:submission_pdf' submission.id %}SPK_Submission_{{ submission.id }}.pdf" target="_blank" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1.5" style="white-space: nowrap;" title="Buka dokumen PDF di tab baru">
-                  <i class="bi bi-file-earmark-pdf-fill text-danger"></i>
-                  <span>PDF</span>
+                <a href="{% url 'forms_workflows:submission_pdf' submission.id %}SPK_Submission_{{ submission.id }}.pdf" target="_blank" class="btn btn-sm btn-outline-danger" style="white-space: nowrap;" title="Cetak Dokumen (PDF)">
+                  <i class="bi bi-printer-fill text-danger"></i>
+                  <span>Cetak Dokumen (PDF)</span>
                 </a>
               {% endif %}
             {% endif %}
           {% endwith %}
 
-          <a href="{% url 'forms_workflows:approval_inbox' %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5" style="white-space: nowrap;">
+          <a href="{% url 'forms_workflows:approval_inbox' %}" class="btn btn-sm btn-outline-secondary" style="white-space: nowrap;">
             <i class="bi bi-arrow-left"></i>
-            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Back{% else %}Kembali{% endif %}</span>
+            <span>Kembali</span>
           </a>
 
         </div>
@@ -330,7 +330,7 @@
             <span class="spinner-border spinner-border-sm" role="status" style="width: 11px; height: 11px; border-width: 1.5px;"></span>
             <span>Memproses...</span>
           </button>
-          <button type="button" onclick="location.reload()" style="display: inline-flex; align-items: center; gap: 5px; background: #ffffff; color: #334155; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px 11px; font-size: 12px; font-weight: 500; cursor: pointer;">
+          <button type="button" onclick="location.reload()" class="btn btn-sm btn-outline-secondary rw-btn">
             <i class="bi bi-arrow-clockwise"></i>
             <span>Muat Ulang</span>
           </button>
@@ -352,10 +352,10 @@
             </div>
             <div style="font-size: 12.5px; color: #64748b; line-height: 1.4; margin-top: 2px;">
               {% if submission.stamped_document and submission.stamped_document.status == 'failed' %}
-                {% if "IP whitelist" in submission.stamped_document.error_message %}
-                  IP publik belum terdaftar di whitelist EzMeterai (403).
+                {% if ematerai_friendly_error %}
+                  {{ ematerai_friendly_error }}
                 {% else %}
-                  Kendala provider: {{ submission.stamped_document.error_message|cut:"Provider Upload Failed: "|cut:"Upload failed "|cut:"{"|cut:"}"|cut:'"msg":'|truncatechars:110 }}
+                  Pembubuhan e-Meterai belum dapat diselesaikan saat ini. Silakan hubungi tim terkait atau coba proses ulang.
                 {% endif %}
               {% elif submission.stamped_document and submission.stamped_document.provider == 'MockMeteraiProvider' %}
                 SPK saat ini dibubuhi stempel simulasi lokal. Klik Proses Ulang untuk menggunakan EzMeterai resmi.
@@ -367,8 +367,8 @@
         </div>
         <form method="post" action="{% url 'forms_workflows:retry_ematerai_stamping' submission.id %}" style="margin: 0; flex-shrink: 0;">
           {% csrf_token %}
-          <button type="submit" style="display: inline-flex; align-items: center; gap: 6px; background: #0f172a; color: #ffffff; border: none; border-radius: 6px; padding: 6px 14px; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background 0.15s;">
-            <i class="bi bi-arrow-clockwise" style="font-size: 13px;"></i>
+          <button type="submit" class="btn btn-sm btn-dark rw-btn">
+            <i class="bi bi-arrow-clockwise"></i>
             <span>{% if submission.stamped_document and submission.stamped_document.provider == 'MockMeteraiProvider' %}Proses e-Meterai Resmi{% else %}Proses Ulang{% endif %}</span>
           </button>
         </form>
@@ -558,9 +558,13 @@
             </div>
           </div>
         {% elif signing_token.status == 'rejected' %}
-          <div class="p-3 rounded-2 mt-3" style="background: #fef2f2; border: 1px solid #fecaca; font-size: 12.5px; color: #991b1b;">
-            <i class="bi bi-exclamation-circle-fill me-1.5"></i>
-            <strong>Catatan Revisi dari Toko:</strong> "{{ signing_token.rejection_reason }}"
+          <div class="mt-3" style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3px solid #d97706; border-radius: 6px; padding: 10px 14px; font-size: 12.5px;">
+            <div class="text-muted mb-1" style="font-size: 11.5px;">
+              Catatan Revisi dari Toko{% if signing_token.signer_name %} · {{ signing_token.signer_name }}{% endif %}
+            </div>
+            <div class="text-dark" style="font-style: normal; line-height: 1.45;">
+              {{ signing_token.rejection_reason }}
+            </div>
           </div>
         {% else %}
           <div class="text-muted mt-2 d-flex align-items-center gap-1.5" style="font-size: 11.5px;">
@@ -1172,9 +1176,9 @@
           {% else %}
             <div class="decision-bar-container mobile-sticky-action-bar d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-2 pt-3 mt-3 border-top">
               <div class="d-none d-md-block">
-                <a href="{% url 'forms_workflows:approval_inbox' %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1.5">
+                <a href="{% url 'forms_workflows:approval_inbox' %}" class="btn btn-sm btn-outline-secondary rw-btn">
                   <i class="bi bi-arrow-left"></i>
-                  <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Back{% else %}Kembali{% endif %}</span>
+                  <span>Kembali</span>
                 </a>
               </div>
 
@@ -1182,11 +1186,10 @@
                 {% if not active_delegation and can_act and not read_only %}
                   <button
                     type="button"
-                    class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center gap-1.5 flex-fill flex-md-grow-0"
-                    style="padding: 0.45rem 1rem; font-weight: 500; font-size: 0.875rem; border-radius: 6px;"
+                    class="btn btn-sm btn-outline-primary rw-btn flex-fill flex-md-grow-0"
                     data-bs-toggle="modal"
                     data-bs-target="#delegateModal">
-                    <i class="bi bi-person-gear me-1"></i> Delegasikan ke Staf
+                    <i class="bi bi-person-gear"></i> Delegasikan ke Staf
                   </button>
                 {% endif %}
 
@@ -1387,10 +1390,10 @@
             </div>
 
             <div class="modal-footer bg-light border-top d-flex justify-content-between py-2.5">
-              <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-dismiss="modal">Batal</button>
-              <button type="button" id="btnConfirmDirekturSig" class="btn btn-sm btn-success fw-semibold px-3 d-inline-flex align-items-center gap-1.5 shadow-sm">
+              <button type="button" class="btn btn-sm btn-outline-secondary rw-btn" data-bs-dismiss="modal">Batal</button>
+              <button type="button" id="btnConfirmDirekturSig" class="btn btn-sm btn-primary btn-decision-approve rw-btn">
                 <i class="bi bi-check2-circle"></i>
-                <span>Approve</span>
+                <span>Setujui</span>
               </button>
             </div>
           </div>
@@ -1526,7 +1529,7 @@
             </button>
             <button type="button" class="btn btn-success rw-btn" id="btnConfirmApproveSubmit">
               <i class="bi bi-check-lg"></i>
-              <span>Submit</span>
+              <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Setujui{% else %}Submit{% endif %}</span>
             </button>
           </div>
 
@@ -1578,12 +1581,12 @@
             </div>
 
             <div class="modal-footer bg-light border-top py-2.5 px-3 d-flex justify-content-between">
-              <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-dismiss="modal">
-                {% if submission.form_definition.slug == 'permohonan-kontrak' %}Cancel{% else %}Batal{% endif %}
+              <button type="button" class="btn btn-sm btn-outline-secondary rw-btn" data-bs-dismiss="modal">
+                Batal
               </button>
-              <button type="submit" id="btnConfirmReject" class="btn btn-sm btn-danger px-3.5 fw-semibold d-inline-flex align-items-center gap-1.5" disabled>
+              <button type="submit" id="btnConfirmReject" class="btn btn-sm btn-danger rw-btn" disabled>
                 <i class="bi bi-arrow-return-left"></i>
-                <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Reject{% else %}Kembalikan ke Pemohon{% endif %}</span>
+                <span>Kembalikan ke Pemohon</span>
               </button>
             </div>
           </form>
