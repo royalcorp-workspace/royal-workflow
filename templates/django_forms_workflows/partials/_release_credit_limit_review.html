@@ -1,7 +1,7 @@
 {% load forms_workflows_tags %}
 <div class="d-flex flex-column gap-3" id="rclDetailContainer">
   {# ── Card 1: Data Pengajuan (Flat Enterprise Card + Clean 3-Column Grid + Collapsible Details) ── #}
-  <div class="card border shadow-sm" style="border-radius: 10px; overflow: hidden;">
+  <div class="card border shadow-sm" style="border-radius: 16px; overflow: hidden;">
     <div class="card-header bg-white py-2.5 px-3 px-md-4 d-flex align-items-center justify-content-between gap-2 border-bottom">
       <div class="d-flex align-items-center gap-2">
         <i class="bi bi-file-earmark-text text-primary"></i>
@@ -266,63 +266,59 @@
 
   {# ── Card 2: Input Informasi Credit Accounting Cabang (Editable khusus Accounting Cabang Stage 1) ── #}
   {% if rcl_ctx and rcl_ctx.is_accounting_pending_actor %}
-  <div class="card border shadow-sm" style="border-radius: 10px; overflow: hidden; border-color: #bfdbfe !important;">
-    <div class="card-header py-2.5 px-3 fw-bold small text-dark d-flex align-items-center justify-content-between flex-wrap gap-2" style="background: #eff6ff; border-bottom: 1px solid #bfdbfe;">
-      <div class="d-flex align-items-center gap-2">
-        <i class="bi bi-calculator text-primary"></i>
-        <span>Informasi Credit Accounting Cabang</span>
-      </div>
+  <div class="card shadow-sm" style="background-color: #faf9f7; border: 1px solid #e7e4de; border-radius: 16px; overflow: hidden;">
+    <div class="card-header py-3 px-3 px-md-4 fw-bold small text-dark d-flex align-items-center justify-content-between flex-wrap gap-2" style="background: #faf9f7; border-bottom: 1px solid #e7e4de;">
+      <span style="font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: #1c1917;">Informasi Credit Accounting Cabang</span>
       <span class="text-muted fw-normal" style="font-size: 11.5px;">* Total Over Credit &amp; Rata-rata Omzet Toko wajib diisi sebelum menyetujui</span>
     </div>
     <div class="card-body p-3 p-md-4">
-      <div class="alert alert-danger py-2 px-3 small d-none mb-3" id="rclAccValidationAlert" role="alert"></div>
 
       <form method="post" action="{% url 'forms_workflows:rcl_review_action' submission.id %}" id="rclAccountingReviewForm">
         {% csrf_token %}
         <div class="row g-3">
-          <div class="col-12 col-md-4">
+          <div class="col-12 col-md-6">
             <label for="id_acc_plafon_saat_ini" class="form-label fw-semibold small text-dark">
               Plafon Saat Ini
             </label>
-            <div class="input-group">
-              <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
-              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_plafon_saat_ini" name="acc_plafon_saat_ini" value="{{ rcl_ctx.accounting_data.plafon_saat_ini_input }}" data-field-label="Plafon Saat Ini" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off">
+            <div class="input-group flex-nowrap">
+              <span class="input-group-text bg-light fw-semibold text-secondary flex-shrink-0">Rp</span>
+              <input type="text" class="form-control rcl-rupiah-input font-monospace" style="flex: 1 1 auto; width: 1%; min-width: 0;" id="id_acc_plafon_saat_ini" name="acc_plafon_saat_ini" value="{{ rcl_ctx.accounting_data.plafon_saat_ini_input }}" data-field-label="Plafon Saat Ini" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off">
             </div>
           </div>
-          <div class="col-12 col-md-4">
+          <div class="col-12 col-md-6">
             <label for="id_acc_total_over_credit" class="form-label fw-semibold small text-dark">
               Total Over Credit <span class="text-danger">*</span>
             </label>
-            <div class="input-group">
-              <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
-              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_total_over_credit" name="acc_total_over_credit" value="{{ rcl_ctx.accounting_data.total_over_credit_input }}" data-field-label="Total Over Credit" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off" required>
+            <div class="input-group flex-nowrap">
+              <span class="input-group-text bg-light fw-semibold text-secondary flex-shrink-0">Rp</span>
+              <input type="text" class="form-control rcl-rupiah-input font-monospace" style="flex: 1 1 auto; width: 1%; min-width: 0;" id="id_acc_total_over_credit" name="acc_total_over_credit" value="{{ rcl_ctx.accounting_data.total_over_credit_input }}" data-field-label="Total Over Credit" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off" required>
             </div>
           </div>
-          <div class="col-12 col-md-4">
+          <div class="col-12 col-md-6">
             <label for="id_acc_open_order_amount" class="form-label fw-semibold small text-dark">
               Jumlah Order Terbuka
             </label>
-            <div class="input-group">
-              <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
-              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_open_order_amount" name="acc_open_order_amount" value="{{ rcl_ctx.accounting_data.open_order_amount_input }}" data-field-label="Open Order Amount" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off">
+            <div class="input-group flex-nowrap">
+              <span class="input-group-text bg-light fw-semibold text-secondary flex-shrink-0">Rp</span>
+              <input type="text" class="form-control rcl-rupiah-input font-monospace" style="flex: 1 1 auto; width: 1%; min-width: 0;" id="id_acc_open_order_amount" name="acc_open_order_amount" value="{{ rcl_ctx.accounting_data.open_order_amount_input }}" data-field-label="Open Order Amount" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off">
             </div>
           </div>
           <div class="col-12 col-md-6">
             <label for="id_acc_over_due" class="form-label fw-semibold small text-dark">
               Jatuh Tempo
             </label>
-            <div class="input-group">
-              <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
-              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_over_due" name="acc_over_due" value="{{ rcl_ctx.accounting_data.over_due_input }}" data-field-label="Over Due" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off">
+            <div class="input-group flex-nowrap">
+              <span class="input-group-text bg-light fw-semibold text-secondary flex-shrink-0">Rp</span>
+              <input type="text" class="form-control rcl-rupiah-input font-monospace" style="flex: 1 1 auto; width: 1%; min-width: 0;" id="id_acc_over_due" name="acc_over_due" value="{{ rcl_ctx.accounting_data.over_due_input }}" data-field-label="Over Due" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off">
             </div>
           </div>
           <div class="col-12 col-md-6">
             <label for="id_acc_rata_rata_omzet" class="form-label fw-semibold small text-dark">
               Rata-rata Omzet Toko <span class="text-danger">*</span>
             </label>
-            <div class="input-group">
-              <span class="input-group-text bg-light fw-semibold text-secondary">Rp</span>
-              <input type="text" class="form-control rcl-rupiah-input font-monospace" id="id_acc_rata_rata_omzet" name="acc_rata_rata_omzet" value="{{ rcl_ctx.accounting_data.rata_rata_omzet_input }}" data-field-label="Rata-rata Omzet Toko" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off" required>
+            <div class="input-group flex-nowrap">
+              <span class="input-group-text bg-light fw-semibold text-secondary flex-shrink-0">Rp</span>
+              <input type="text" class="form-control rcl-rupiah-input font-monospace" style="flex: 1 1 auto; width: 1%; min-width: 0;" id="id_acc_rata_rata_omzet" name="acc_rata_rata_omzet" value="{{ rcl_ctx.accounting_data.rata_rata_omzet_input }}" data-field-label="Rata-rata Omzet Toko" placeholder="0" inputmode="numeric" pattern="[0-9.]*" autocomplete="off" required>
             </div>
           </div>
         </div>
@@ -333,29 +329,23 @@
         </div>
 
         {# Footer Aksi Accounting Cabang #}
-        <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-2 pt-3 border-top">
-          <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1">
-            <i class="bi bi-arrow-left"></i>
-            <span>Kembali</span>
-          </a>
-          <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
-            <button type="submit" name="decision" value="save_accounting_draft" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" formnovalidate>
-              <i class="bi bi-save"></i>
-              <span>Simpan Draft</span>
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#rclRejectModal">
-              <i class="bi bi-x-circle"></i>
-              <span>Tolak</span>
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-warning text-dark d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#rclAccRevisionModal">
-              <i class="bi bi-arrow-counterclockwise"></i>
-              <span>Minta Revisi</span>
-            </button>
-            <button type="button" id="btnOpenAccApproveConfirm" class="btn btn-sm btn-success fw-semibold d-inline-flex align-items-center gap-1 shadow-sm">
-              <i class="bi bi-check2-circle"></i>
-              <span>Setujui</span>
-            </button>
-          </div>
+        <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 pt-3 border-top">
+          <button type="submit" name="decision" value="save_accounting_draft" class="btn btn-sm btn-outline-secondary btn-save-draft d-inline-flex align-items-center gap-1" formnovalidate>
+            <i class="bi bi-save"></i>
+            <span>Simpan Draft</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#rclRejectModal">
+            <i class="bi bi-x-circle"></i>
+            <span>Tolak</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-warning text-dark d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#rclAccRevisionModal">
+            <i class="bi bi-arrow-counterclockwise"></i>
+            <span>Minta Revisi</span>
+          </button>
+          <button type="button" id="btnOpenAccApproveConfirm" class="btn btn-sm btn-primary fw-semibold d-inline-flex align-items-center gap-1 shadow-sm">
+            <i class="bi bi-check2-circle"></i>
+            <span>Setujui</span>
+          </button>
         </div>
 
         {# Modal Kembalikan Revisi (Accounting Cabang) #}
@@ -387,7 +377,7 @@
 
   {# ── Card 2 (Read-Only): Informasi Credit Accounting Cabang (ASM / NSM / GM / Pemohon) ── #}
   {% elif rcl_ctx and rcl_ctx.accounting_data.has_values %}
-  <div class="card border shadow-sm" style="border-radius: 10px; overflow: hidden;">
+  <div class="card border shadow-sm" style="border-radius: 16px; overflow: hidden;">
     <div class="card-header bg-white py-2.5 px-3 px-md-4 fw-bold small text-dark d-flex align-items-center justify-content-between flex-wrap gap-2 border-bottom">
       <div class="d-flex align-items-center gap-2">
         <i class="bi bi-calculator text-primary"></i>
@@ -429,7 +419,7 @@
 
   {# ── Card 3: Panel Keputusan Approver Aktif (ASM / BM, NSM, GM) ── #}
   {% if rcl_ctx and rcl_ctx.is_approver_pending_actor %}
-  <div class="card border shadow-sm" style="border-radius: 10px; overflow: hidden; border-color: #86efac !important;">
+  <div class="card border shadow-sm" style="border-radius: 16px; overflow: hidden; border-color: #86efac !important;">
     <div class="card-header py-2.5 px-3 fw-bold small text-dark d-flex align-items-center justify-content-between flex-wrap gap-2" style="background: #f0fdf4; border-bottom: 1px solid #bbf7d0;">
       <div class="d-flex align-items-center gap-2">
         <i class="bi bi-check2-square text-success"></i>
@@ -797,16 +787,10 @@
     'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End',
   ]);
   let accNumericHintTimer = null;
-  function showAccNumericHint(fieldLabel) {
-    if (!accAlertHintEl) return;
-    accAlertHintEl.textContent = (fieldLabel || 'Nominal') + ' hanya boleh diisi angka (0-9).';
-    accAlertHintEl.classList.remove('d-none');
-    clearTimeout(accNumericHintTimer);
-    accNumericHintTimer = setTimeout(function () {
-      if (accAlertHintEl && accAlertHintEl.textContent.includes('hanya boleh diisi angka')) {
-        accAlertHintEl.classList.add('d-none');
-      }
-    }, 2200);
+  function showAccNumericHint(fieldLabel, inp) {
+    if (inp && window.RoyalWorkflowUI && window.RoyalWorkflowUI.showFieldError) {
+      window.RoyalWorkflowUI.showFieldError(inp, (fieldLabel || 'Nominal') + ' hanya boleh diisi angka (0-9).');
+    }
   }
   function applyAccFormattedWithCaret(inp, rawVal, digitsBeforeCaret) {
     const formatted = fmtDigits(rawVal);
@@ -834,7 +818,7 @@
       if (e.ctrlKey || e.metaKey || e.altKey || allowedNavKeys.has(e.key)) return;
       if ((e.key && e.key.length === 1 && !/^[0-9]$/.test(e.key)) || e.key === 'Dead') {
         e.preventDefault();
-        showAccNumericHint(label);
+        showAccNumericHint(label, inp);
       }
     });
 
@@ -842,7 +826,7 @@
       const hadNonDigits = /[^0-9]/.test(rawChunk);
       const clean = rawChunk.replace(/[^0-9]/g, '');
       if (!clean) {
-        if (hadNonDigits) showAccNumericHint(label);
+        if (hadNonDigits) showAccNumericHint(label, inp);
         return;
       }
       const start = inp.selectionStart ?? inp.value.length;
@@ -851,7 +835,7 @@
       const digitsBefore = (inp.value.slice(0, start) + clean).replace(/[^0-9]/g, '').length;
       applyAccFormattedWithCaret(inp, merged, digitsBefore);
       inp.classList.remove('is-invalid');
-      if (hadNonDigits) showAccNumericHint(label);
+      if (hadNonDigits) showAccNumericHint(label, inp);
     }
 
     inp.addEventListener('beforeinput', function (e) {
@@ -879,7 +863,7 @@
         const digitsBefore = caret !== null ? raw.slice(0, caret).replace(/[^0-9]/g, '').length : null;
         applyAccFormattedWithCaret(inp, raw, digitsBefore);
         inp.classList.remove('is-invalid');
-        if (hadNonDigits) showAccNumericHint(label);
+        if (hadNonDigits) showAccNumericHint(label, inp);
       });
     });
   });
@@ -944,22 +928,31 @@
         const numVal = digits ? parseInt(digits, 10) : 0;
         const requiresPositive = inp.id === 'id_acc_total_over_credit';
         if (isRequired && (!digits || (requiresPositive && numVal <= 0))) {
-          inp.classList.add('is-invalid');
+          const msg = requiresPositive && digits && numVal <= 0
+            ? (inp.getAttribute('data-field-label') || 'Field ini') + ' harus lebih dari 0.'
+            : 'Field ini wajib diisi.';
+          if (window.RoyalWorkflowUI && window.RoyalWorkflowUI.showFieldError) {
+            window.RoyalWorkflowUI.showFieldError(inp, msg);
+          } else {
+            inp.classList.add('is-invalid');
+          }
           missing.push(inp.getAttribute('data-field-label') || 'Field wajib');
           if (!firstInvalid) firstInvalid = inp;
         } else {
-          inp.classList.remove('is-invalid');
+          if (window.RoyalWorkflowUI && window.RoyalWorkflowUI.clearFieldError) {
+            window.RoyalWorkflowUI.clearFieldError(inp);
+          } else {
+            inp.classList.remove('is-invalid');
+          }
         }
       });
       if (missing.length > 0) {
-        if (accAlertEl) {
-          accAlertEl.textContent = 'Harap lengkapi informasi credit wajib sebelum menyetujui: ' + missing.join(', ') + '.';
-          accAlertEl.classList.remove('d-none');
+        if (firstInvalid) {
+          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          try { firstInvalid.focus({ preventScroll: true }); } catch (_) {}
         }
-        if (firstInvalid) firstInvalid.focus();
         return;
       }
-      if (accAlertEl) accAlertEl.classList.add('d-none');
 
       bootstrap.Modal.getOrCreateInstance(approveModalEl).show();
     });

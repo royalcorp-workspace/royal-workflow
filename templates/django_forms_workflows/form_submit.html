@@ -306,16 +306,12 @@
             <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center pb-3 {% if form_def.slug == 'release-credit-limit' %}mb-3{% else %}mb-4{% endif %} border-bottom gap-2">
                 <div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                        {% if form_def.slug != 'pengajuan-biaya' %}
-                        <h1 class="form-doc-title mb-0">{% if form_def.slug == 'release-credit-limit' %}Form Pengajuan Release Credit Limit{% else %}{{ form_def.name }}{% endif %}</h1>
-                        {% endif %}
                         {% if is_revision %}
                             <span class="badge bg-warning text-dark border border-warning fw-semibold px-2 py-1"><i class="bi bi-pencil-square me-1"></i>Mode Revisi SPK #{{ revision_id }}</span>
                         {% elif is_draft %}
                             <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Draft</span>
                         {% endif %}
                     </div>
-                    <p class="form-doc-subtitle mt-1">{% if is_revision %}{% if form_def.slug == 'permohonan-kontrak' %}Revise the requested fields, then click Submit.{% else %}Perbaiki kolom formulir yang diminta, lalu klik Kirim Ulang Revisi.{% endif %}{% elif form_def.slug == 'release-credit-limit' %}Lengkapi informasi pengajuan sebelum mengirim ke Accounting Cabang.{% elif form_def.slug == 'pengajuan-biaya' %}Lengkapi seluruh kolom wajib di bawah ini sebelum mengirim pengajuan.{% else %}Complete all required fields below before submitting for approval.{% endif %}</p>
                 </div>
                 <div id="autoSaveSlot" class="d-flex align-items-center gap-2">
                     {% if form_def.instructions and form_def.slug == 'pengajuan-biaya' %}
@@ -332,7 +328,7 @@
                     {% endif %}
                     {% if form_def.enable_auto_save and user.is_authenticated and not is_revision %}
                     <div id="autoSaveIndicator" class="auto-save-indicator">
-                        <span id="autoSaveStatus"><i class="bi bi-cloud-check text-success me-1"></i> {% if form_def.slug == 'permohonan-kontrak' %}Auto-save enabled{% else %}Simpan otomatis aktif{% endif %}</span>
+                        <span id="autoSaveStatus"><i class="bi bi-cloud-check text-success me-1"></i> Simpan otomatis aktif</span>
                     </div>
                     {% endif %}
                 </div>
@@ -393,21 +389,11 @@
             </div>
             {% endif %}
 
-            {# ── Validation Error Banner ── #}
-            {% if form.errors %}
+            {# ── Non-field errors only (field-level errors are embedded directly on each field by crispy) ── #}
+            {% if form.non_field_errors %}
             <div class="alert alert-danger d-flex align-items-start gap-2 mb-4" role="alert" id="form-error-summary">
                 <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0 mt-0.5"></i>
-                <div>
-                    <div>
-                        <strong>{{ form.errors|length }} field{{ form.errors|length|pluralize }} perlu diperiksa.</strong>
-                        Mohon periksa dan lengkapi field berikut sebelum mengirim:
-                    </div>
-                    <ul class="mb-0 mt-1 ps-3 small">
-                        {% for field_name, field_errs in form.errors.items %}
-                            <li><strong>{{ field_name }}</strong>: {{ field_errs|join:", " }}</li>
-                        {% endfor %}
-                    </ul>
-                </div>
+                <div>{{ form.non_field_errors }}</div>
             </div>
             {% endif %}
 
@@ -599,7 +585,7 @@
                     indicator = document.createElement('div');
                     indicator.id = 'autoSaveIndicator';
                     indicator.className = 'auto-save-indicator';
-                    indicator.innerHTML = '<span id="autoSaveStatus"><i class="bi bi-cloud-check text-success me-1"></i> {% if form_def.slug == "permohonan-kontrak" %}Auto-save enabled{% else %}Simpan otomatis aktif{% endif %}</span>';
+                    indicator.innerHTML = '<span id="autoSaveStatus"><i class="bi bi-cloud-check text-success me-1"></i> Simpan otomatis aktif</span>';
                     if (slot) {
                         slot.appendChild(indicator);
                     } else {

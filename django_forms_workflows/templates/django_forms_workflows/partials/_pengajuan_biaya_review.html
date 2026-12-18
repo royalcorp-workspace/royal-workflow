@@ -3,22 +3,22 @@
 <div class="biaya-review-container">
   <style>
     .biaya-review-card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
+      background: #faf9f7;
+      border: 1px solid #e7e4de;
+      border-radius: 16px;
       margin-bottom: 1rem;
       overflow: hidden;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      box-shadow: 0 2px 10px rgba(28, 25, 23, 0.03);
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
     .biaya-review-card:hover {
-      border-color: #cbd5e1;
-      box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.06);
+      border-color: #d6d3d1;
+      box-shadow: 0 4px 12px rgba(28, 25, 23, 0.05);
     }
     .biaya-card-header {
-      background-color: #f8fafc;
-      padding: 0.75rem 1rem;
-      border-bottom: 1px solid #e2e8f0;
+      background-color: #faf9f7;
+      padding: 0.9rem 1.25rem;
+      border-bottom: 1px solid #e7e4de;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -234,14 +234,14 @@
   </style>
 
   <!-- ==================== TOP HERO: RINGKASAN NOMINAL & URGENSI (SELALU TERLIHAT) ==================== -->
-  <div class="biaya-review-card border-primary-subtle mb-3">
+  <div class="biaya-review-card mb-3" style="background-color: #faf9f7; border: 1px solid #e7e4de; border-radius: 16px;">
     <div class="card-body p-3 p-md-4">
       <div class="row align-items-center g-3">
         <div class="col-12 col-md-7">
           <span class="text-uppercase tracking-wider text-muted fw-bold" style="font-size: 11px;">
-            <i class="bi bi-wallet2 text-primary me-1"></i>Total Anggaran / Biaya yang Diajukan
+            Total Anggaran / Biaya yang Diajukan
           </span>
-          <div class="biaya-nominal-text mt-1">
+          <div class="biaya-nominal-text mt-1" style="color: #1c1917;">
             {{ form_data.total_nominal|default:0|rupiah_format }}
           </div>
           <div class="text-secondary small mt-1">
@@ -273,9 +273,6 @@
               <i class="bi bi-file-earmark-text text-primary" style="font-size: 15px;"></i>
               <span>1. Informasi Pengajuan &amp; Pemohon</span>
             </div>
-            <span class="biaya-section-meta text-muted font-monospace">
-              <i class="bi bi-geo-alt text-danger me-1"></i>{{ form_data.cabang|default:"Cabang" }} &bull; {{ form_data.kategori_barang|default:"ATK" }}
-            </span>
           </div>
         </button>
       </h2>
@@ -355,9 +352,6 @@
               <i class="bi bi-speedometer2 text-primary" style="font-size: 15px;"></i>
               <span>2. Informasi Limit &amp; Anggaran</span>
             </div>
-            <span class="biaya-section-meta text-muted font-monospace">
-              Sisa Limit: <strong class="text-success">{{ form_data.sisa_limit|default:5500000|rupiah_format }}</strong>
-            </span>
           </div>
         </button>
       </h2>
@@ -406,9 +400,6 @@
               <i class="bi bi-table text-primary" style="font-size: 15px;"></i>
               <span>3. Detail Item Pengajuan</span>
             </div>
-            <span class="biaya-section-meta text-muted font-monospace">
-              Total: <strong class="text-primary">{{ form_data.total_nominal|default:0|rupiah_format }}</strong>
-            </span>
           </div>
         </button>
       </h2>
@@ -473,9 +464,6 @@
               <i class="bi bi-bank text-primary" style="font-size: 15px;"></i>
               <span>4. Informasi Pencairan Dana &amp; Rekening</span>
             </div>
-            <span class="biaya-section-meta text-muted font-monospace">
-              {{ form_data.metode_pembayaran|default:"Transfer Rekening Bank" }} &bull; {{ form_data.nama_bank|default:"Bank" }}
-            </span>
           </div>
         </button>
       </h2>
@@ -534,9 +522,6 @@
               <i class="bi bi-paperclip text-primary" style="font-size: 15px;"></i>
               <span>5. Dokumen Lampiran Pengajuan</span>
             </div>
-            <span class="biaya-section-meta text-muted font-monospace">
-              {% if form_data.lampiran_list %}{{ form_data.lampiran_list|length }} Berkas{% elif form_data.dokumen_pendukung %}1 Berkas{% else %}Tanpa Berkas{% endif %}
-            </span>
           </div>
         </button>
       </h2>
@@ -648,15 +633,6 @@
               <i class="bi bi-receipt text-primary" style="font-size: 15px;"></i>
               <span>6. Informasi Transfer Dana &amp; Realisasi Dokumen PWVM (JDE)</span>
             </div>
-            <span class="biaya-section-meta text-muted font-monospace">
-              {% if form_data.nomor_ppvm %}
-                PWVM: <strong class="text-primary">{{ form_data.nomor_ppvm }}</strong>
-              {% elif submission.current_stage_order >= 5 %}
-                <span class="text-warning fw-semibold">Menunggu Input PWVM</span>
-              {% else %}
-                <span class="text-muted">Menunggu Transfer</span>
-              {% endif %}
-            </span>
           </div>
         </button>
       </h2>

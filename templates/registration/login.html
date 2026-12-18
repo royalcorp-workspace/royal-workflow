@@ -4,181 +4,420 @@
 
 {% block extra_css %}
 <style>
-    body {
-        background-color: #f1f5f9;
-        color: #0f172a;
+    html, body {
+        background-color: #f4f3f0 !important;
+        color: #1c1917;
     }
-    .login-wrapper {
+    .rw-auth-page {
         min-height: 100vh;
         width: 100%;
         display: flex;
         flex-direction: column;
+        justify-content: space-between;
+        padding: 28px 32px;
+        background-color: #f4f3f0;
+        background-image:
+            radial-gradient(circle at 50% 42%, rgba(63, 162, 246, 0.06) 0%, transparent 55%),
+            linear-gradient(to right, rgba(28, 25, 23, 0.035) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(28, 25, 23, 0.035) 1px, transparent 1px);
+        background-size: 100% 100%, 44px 44px, 44px 44px;
+    }
+    .rw-auth-topbar {
+        display: flex;
         align-items: center;
-        justify-content: center;
-        padding: 24px 16px;
-    }
-    .login-card {
+        justify-content: space-between;
+        max-width: 1120px;
         width: 100%;
-        max-width: 420px;
-        background-color: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.05), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
-        padding: 40px 32px;
+        margin: 0 auto;
     }
-    .login-brand-icon {
+    .rw-auth-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        color: #1c1917;
+    }
+    .rw-auth-mark {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background-color: #1c1917;
+        color: #faf9f7;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 48px;
-        height: 48px;
-        border-radius: 8px;
-        background-color: #0f172a;
-        color: #ffffff;
-        font-size: 22px;
-        margin-bottom: 16px;
-    }
-    .login-title {
-        font-size: 22px;
-        font-weight: 700;
-        color: #0f172a;
-        letter-spacing: -0.02em;
-        margin-bottom: 4px;
-    }
-    .login-subtitle {
         font-size: 14px;
-        color: #64748b;
-        margin-bottom: 24px;
+        box-shadow: 0 2px 6px rgba(28, 25, 23, 0.16);
     }
-    .login-card .form-label {
-        font-size: 13px;
+    .rw-auth-wordmark {
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: #1c1917;
+    }
+    .rw-auth-status-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 5px 11px;
+        border-radius: 9999px;
+        background-color: #faf9f7;
+        border: 1px solid #dfd9cf;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11px;
+        color: #57534e;
+        letter-spacing: 0.03em;
+    }
+    .rw-auth-status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background-color: #22c55e;
+        box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
+    }
+    .rw-auth-center {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 28px 0;
+    }
+    .rw-pass-frame {
+        position: relative;
+        width: 100%;
+        max-width: 430px;
+        padding: 10px;
+        border-radius: 20px;
+        border: 1px dashed #d6d0c4;
+        background-color: rgba(250, 249, 247, 0.45);
+    }
+    .rw-pass-card {
+        width: 100%;
+        background-color: #faf9f7;
+        border: 1px solid #d6d1c7;
+        border-radius: 14px;
+        box-shadow: 0 22px 48px rgba(28, 25, 23, 0.09), 0 2px 6px rgba(28, 25, 23, 0.04);
+        overflow: hidden;
+    }
+    .rw-pass-strip {
+        background: linear-gradient(135deg, #1c1917 0%, #292524 100%);
+        color: #faf9f7;
+        padding: 15px 26px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 3px solid #3FA2F6;
+    }
+    .rw-pass-strip-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .rw-pass-strip-label {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #faf9f7;
+    }
+    .rw-pass-strip-code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 10.5px;
+        color: #a8a29e;
+        letter-spacing: 0.06em;
+    }
+    .rw-pass-strip-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: #3FA2F6;
+        box-shadow: 0 0 8px rgba(63, 162, 246, 0.7);
+        display: inline-block;
+    }
+    .rw-pass-body {
+        padding: 28px 28px 24px;
+    }
+    .rw-pass-header-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 18px;
+        margin-bottom: 20px;
+        border-bottom: 1px dashed #e2ddd3;
+    }
+    .rw-pass-heading {
+        font-size: 20px;
+        font-weight: 700;
+        color: #1c1917;
+        letter-spacing: -0.02em;
+        margin: 0;
+    }
+    .rw-pass-emblem {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background-color: #eff6ff;
+        border: 1px solid #bae6fd;
+        color: #0369a1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+    }
+    .rw-pass-body .form-label {
+        font-size: 12px;
         font-weight: 600;
-        color: #334155;
+        color: #44403c;
         margin-bottom: 6px;
     }
-    .login-card .form-control {
+    .rw-input-group {
+        position: relative;
+    }
+    .rw-input-icon {
+        position: absolute;
+        left: 13px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #78716c;
+        font-size: 14.5px;
+        pointer-events: none;
+        transition: color 0.15s ease;
+    }
+    .rw-pass-body .form-control {
+        height: 44px;
         font-size: 14px;
-        height: 42px;
-        border: 1px solid #cbd5e1;
-        border-radius: 6px;
-        padding: 8px 12px;
-        color: #0f172a;
+        border: 1px solid #d6d1c7;
+        border-radius: 10px;
         background-color: #ffffff;
+        color: #1c1917;
+        padding: 8px 14px 8px 38px;
         transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
-    .login-card .form-control:focus {
-        border-color: #1e3a8a;
-        box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.12);
+    .rw-pass-body .form-control:focus {
+        border-color: #3FA2F6;
+        box-shadow: 0 0 0 3px rgba(63, 162, 246, 0.16);
         outline: none;
     }
-    .login-card .form-control::placeholder {
-        color: #94a3b8;
+    .rw-input-group:focus-within .rw-input-icon {
+        color: #3FA2F6;
     }
-    .btn-login {
-        height: 42px;
-        background-color: #1e3a8a; /* Solid Navy */
-        color: #ffffff;
-        font-size: 14px;
-        font-weight: 600;
-        border-radius: 6px;
+    .rw-pw-wrap .form-control {
+        padding-right: 42px;
+    }
+    .rw-pw-btn {
+        position: absolute;
+        right: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        background: none;
         border: none;
-        transition: background-color 0.15s ease;
+        color: #78716c;
+        padding: 4px 6px;
+        border-radius: 6px;
+        cursor: pointer;
     }
-    .btn-login:hover, .btn-login:focus {
-        background-color: #172554;
+    .rw-pw-btn:hover {
+        color: #1c1917;
+        background-color: #f4f3f0;
+    }
+    .rw-caps-hint {
+        display: none;
+        font-size: 11.5px;
+        color: #b45309;
+        margin-top: 5px;
+    }
+    .rw-btn-submit {
+        height: 44px;
+        background-color: #1c1917;
+        color: #faf9f7;
+        font-size: 13.5px;
+        font-weight: 600;
+        border: none;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        box-shadow: 0 4px 12px rgba(28, 25, 23, 0.15);
+        transition: background-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+    }
+    .rw-btn-submit:hover,
+    .rw-btn-submit:focus {
+        background-color: #3FA2F6;
         color: #ffffff;
+        transform: translateY(-1px);
+        box-shadow: 0 6px 16px rgba(63, 162, 246, 0.32);
     }
-    .btn-login:active {
-        background-color: #0f172a;
+    .rw-pass-spec-bar {
+        background-color: #f4f3f0;
+        border-top: 1px solid #e7e4de;
+        padding: 12px 26px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11.5px;
+        color: #78716c;
     }
-    .login-footer {
-        margin-top: 28px;
-        text-align: center;
-        border-top: 1px solid #f1f5f9;
-        padding-top: 20px;
+    .rw-auth-footer {
+        max-width: 1120px;
+        width: 100%;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        color: #78716c;
+        border-top: 1px solid #e2ddd3;
+        padding-top: 16px;
     }
-    .login-footer p {
-        font-size: 13px;
-        color: #64748b;
-        margin-bottom: 0;
+    @media (max-width: 575.98px) {
+        .rw-auth-page {
+            padding: 20px 14px;
+        }
+        .rw-pass-frame {
+            padding: 6px;
+        }
+        .rw-pass-body {
+            padding: 24px 20px;
+        }
+        .rw-auth-footer {
+            flex-direction: column;
+            gap: 4px;
+            text-align: center;
+        }
     }
 </style>
 {% endblock %}
 
 {% block app_layout %}
-<div class="login-wrapper">
-    <div class="login-card">
-        <div class="text-center">
-            <div class="login-brand-icon">
-                <i class="bi bi-diagram-3-fill"></i>
-            </div>
-            <h1 class="login-title">Royal Workflow</h1>
-            <p class="login-subtitle">Silakan masuk ke akun Anda</p>
-        </div>
+<div class="rw-auth-page">
+    <header class="rw-auth-topbar">
+        <a href="/" class="rw-auth-brand">
+            <span class="rw-auth-mark"><i class="bi bi-diagram-3-fill"></i></span>
+            <span class="rw-auth-wordmark">Royal Workflow</span>
+        </a>
+    </header>
 
-        {% if form.errors %}
-            <div class="alert alert-danger py-2 px-3 mb-3 small" role="alert">
-                <div class="d-flex align-items-center">
-                    <i class="bi bi-exclamation-circle-fill me-2 fs-6 flex-shrink-0"></i>
-                    <div>
-                        {% if form.non_field_errors %}
-                            {% for error in form.non_field_errors %}
-                                <div>{{ error }}</div>
-                            {% endfor %}
-                        {% else %}
-                            <div>Username atau password salah. Silakan coba lagi.</div>
-                        {% endif %}
+    <main class="rw-auth-center">
+        <div class="rw-pass-frame">
+            <div class="rw-pass-card">
+                <div class="rw-pass-strip">
+                    <span class="rw-pass-strip-left">
+                        <span class="rw-pass-strip-dot"></span>
+                        <span class="rw-pass-strip-label">Form Login</span>
+                    </span>
+                </div>
+
+                <div class="rw-pass-body">
+                    <div class="rw-pass-header-row">
+                        <h1 class="rw-pass-heading">Masuk Akun</h1>
+                        <span class="rw-pass-emblem" aria-hidden="true">
+                            <i class="bi bi-shield-lock-fill"></i>
+                        </span>
                     </div>
+
+                    {% if form.errors %}
+                        <div class="alert alert-danger py-2 px-3 mb-3 small rounded-3" role="alert">
+                            {% if form.non_field_errors %}
+                                {% for error in form.non_field_errors %}
+                                    <div>{{ error }}</div>
+                                {% endfor %}
+                            {% else %}
+                                <div>Username atau password salah.</div>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+
+                    {% if next and user.is_authenticated %}
+                        <div class="alert alert-warning py-2 px-3 mb-3 small rounded-3" role="alert">
+                            Akun Anda tidak memiliki hak akses ke halaman ini.
+                        </div>
+                    {% endif %}
+
+                    <form method="post" action="{% url 'login' %}" data-loading-message="Memverifikasi akun...">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ next }}">
+
+                        <div class="mb-3">
+                            <label for="id_username" class="form-label">Username</label>
+                            <div class="rw-input-group">
+                                <i class="bi bi-person rw-input-icon"></i>
+                                <input type="text"
+                                       name="username"
+                                       autofocus
+                                       autocapitalize="none"
+                                       autocomplete="username"
+                                       maxlength="150"
+                                       required
+                                       id="id_username"
+                                       class="form-control"
+                                       placeholder="Username"
+                                       value="{{ form.username.value|default:'' }}">
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="id_password" class="form-label">Password</label>
+                            <div class="rw-input-group rw-pw-wrap">
+                                <i class="bi bi-key rw-input-icon"></i>
+                                <input type="password"
+                                       name="password"
+                                       autocomplete="current-password"
+                                       required
+                                       id="id_password"
+                                       class="form-control"
+                                       placeholder="Password">
+                                <button type="button" class="rw-pw-btn" id="toggleLoginPw" aria-label="Tampilkan password" title="Tampilkan / sembunyikan password">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                            </div>
+                            <div id="capsLockHint" class="rw-caps-hint">
+                                <i class="bi bi-exclamation-triangle-fill me-1"></i>Caps Lock aktif
+                            </div>
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" class="btn rw-btn-submit">
+                                <span>Masuk</span>
+                                <i class="bi bi-arrow-right"></i>
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
-        {% endif %}
-
-        {% if next and user.is_authenticated %}
-            <div class="alert alert-warning py-2 px-3 mb-3 small" role="alert">
-                Akun Anda tidak memiliki hak akses ke halaman ini. Silakan masuk menggunakan akun yang berwenang.
-            </div>
-        {% endif %}
-
-        <form method="post" action="{% url 'login' %}">
-            {% csrf_token %}
-            <input type="hidden" name="next" value="{{ next }}">
-
-            <div class="mb-3">
-                <label for="id_username" class="form-label">Username</label>
-                <input type="text"
-                       name="username"
-                       autofocus
-                       autocapitalize="none"
-                       autocomplete="username"
-                       maxlength="150"
-                       required
-                       id="id_username"
-                       class="form-control"
-                       placeholder="Masukkan username"
-                       value="{{ form.username.value|default:'' }}">
-            </div>
-
-            <div class="mb-4">
-                <label for="id_password" class="form-label">Password</label>
-                <input type="password"
-                       name="password"
-                       autocomplete="current-password"
-                       required
-                       id="id_password"
-                       class="form-control"
-                       placeholder="Masukkan password">
-            </div>
-
-            <div class="d-grid">
-                <button type="submit" class="btn btn-login">
-                    Masuk
-                </button>
-            </div>
-        </form>
-
-        <div class="login-footer">
-            <p>&copy; 2026 Royal Workflow</p>
         </div>
-    </div>
+    </main>
+
+    <footer class="rw-auth-footer">
+        <span>&copy; 2026 Royal Corporation</span>
+        <span>Royal Workflow</span>
+    </footer>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var toggleBtn = document.getElementById('toggleLoginPw');
+    var pwInput = document.getElementById('id_password');
+    var capsHint = document.getElementById('capsLockHint');
+    if (toggleBtn && pwInput) {
+        toggleBtn.addEventListener('click', function() {
+            var isPw = pwInput.type === 'password';
+            pwInput.type = isPw ? 'text' : 'password';
+            var icon = this.querySelector('i');
+            if (icon) {
+                icon.classList.toggle('bi-eye', !isPw);
+                icon.classList.toggle('bi-eye-slash', isPw);
+            }
+        });
+        pwInput.addEventListener('keyup', function(e) {
+            if (capsHint && typeof e.getModifierState === 'function') {
+                capsHint.style.display = e.getModifierState('CapsLock') ? 'block' : 'none';
+            }
+        });
+    }
+});
+</script>
 {% endblock %}

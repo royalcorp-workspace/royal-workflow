@@ -11,41 +11,51 @@
 /* Toolbars */
 .inbox-toolbar-card,
 .submissions-toolbar {
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+  background-color: #faf9f7;
+  border: 1px solid #e7e4de;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(28, 25, 23, 0.04);
   padding: 1rem 1.25rem;
   margin-bottom: 1.25rem;
+}
+
+.table-card .inbox-toolbar-card {
+  border: none !important;
+  border-bottom: 1px solid #e7e4de !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  margin-bottom: 0 !important;
+  padding: 14px 18px;
+  background-color: #ffffff;
 }
 
 /* Segmented Nav Tabs */
 .inbox-nav-pills {
   display: inline-flex;
-  background-color: #f1f5f9;
-  padding: 3px;
-  border-radius: 8px;
-  gap: 2px;
+  background-color: #f4f3f0;
+  padding: 4px;
+  border-radius: 10px;
+  gap: 4px;
 }
 .inbox-nav-pills .nav-link {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.45rem 0.9rem;
+  padding: 0.45rem 0.95rem;
   font-size: 13px;
   font-weight: 600;
-  color: #475569;
-  border-radius: 6px;
+  color: #57534e;
+  border-radius: 8px;
   text-decoration: none;
   transition: all 0.15s ease-in-out;
 }
 .inbox-nav-pills .nav-link:hover {
-  color: #0f172a;
+  color: #1c1917;
 }
 .inbox-nav-pills .nav-link.active {
   background-color: #ffffff;
-  color: #0f172a;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  color: #0369a1;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.08);
 }
 .inbox-nav-pills .badge-counter {
   font-size: 11px;
@@ -54,12 +64,12 @@
   font-weight: 600;
 }
 .inbox-nav-pills .nav-link.active .badge-counter {
-  background-color: #0f172a;
+  background-color: #3FA2F6;
   color: #ffffff;
 }
 .inbox-nav-pills .nav-link:not(.active) .badge-counter {
-  background-color: #e2e8f0;
-  color: #475569;
+  background-color: #e7e4de;
+  color: #57534e;
 }
 
 /* Search Input Groups */
@@ -174,9 +184,10 @@
 }
 .filter-pill.active,
 .status-filter-pill.active {
-  background-color: #0f172a !important;
-  border-color: #0f172a !important;
+  background-color: #3FA2F6 !important;
+  border-color: #3FA2F6 !important;
   color: #ffffff !important;
+  box-shadow: 0 2px 6px rgba(63, 162, 246, 0.24);
 }
 .filter-pill .badge,
 .status-filter-pill .badge {
@@ -205,10 +216,10 @@
 /* Table Card Containers */
 .table-card,
 .submissions-table-container {
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+  background-color: #faf9f7;
+  border: 1px solid #e7e4de;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(28, 25, 23, 0.04);
   overflow: hidden;
 }
 
@@ -271,14 +282,14 @@ table.dataTable.no-footer,
 #submissionsTable thead th,
 #completedTable thead th,
 .approvals-table thead th {
-  background-color: #f8fafc;
-  color: #475569;
-  font-size: 11.5px;
-  font-weight: 600;
+  background-color: #f4f3f0;
+  color: #78716c;
+  font-size: 11px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
-  padding: 0.65rem 0.65rem;
-  border-bottom: 1px solid #e2e8f0 !important;
+  letter-spacing: 0.05em;
+  padding: 12px 14px;
+  border-bottom: 1px solid #e7e4de !important;
   border-top: none !important;
   white-space: normal;
   line-height: 1.25;
@@ -289,13 +300,14 @@ table.dataTable.no-footer,
 #submissionsTable tbody td,
 #completedTable tbody td,
 .approvals-table tbody td {
-  padding: 0.7rem 0.65rem;
-  border-bottom: 1px solid #f1f5f9 !important;
+  padding: 12px 14px;
+  border-bottom: 1px solid #f0ede7 !important;
   font-size: 13px;
-  color: #334155;
-  background-color: #ffffff;
+  color: #292524;
+  background-color: #faf9f7;
   word-break: break-word;
   overflow-wrap: break-word;
+  transition: background-color 0.14s ease;
 }
 
 #approvalsTable th:last-child,
@@ -311,7 +323,7 @@ table.dataTable.no-footer,
 #submissionsTable tbody tr:hover td,
 #completedTable tbody tr:hover td,
 .approvals-table tbody tr:hover td {
-  background-color: #f8fafc;
+  background-color: #f5f3ee;
 }
 
 #approvalsTable tbody tr:last-child td,
@@ -327,6 +339,20 @@ table.dataTable.no-footer,
 .table > :not(caption) > tr:last-child > * {
   border-bottom: none !important;
   border-bottom-width: 0 !important;
+}
+
+.rw-row-num-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 7px;
+  background-color: #f4f3f0;
+  color: #57534e;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 /* Standard Status Badges */

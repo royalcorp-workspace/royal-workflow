@@ -179,7 +179,7 @@
       <form method="POST" action="" class="m-0 flex-shrink-0">
         {% csrf_token %}
         <input type="hidden" name="decision" value="recall_delegation">
-        <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm" onclick="return confirm('Tarik kembali tugas delegasi agar Anda dapat langsung meninjau dan menyetujui sendiri?');">
+        <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm" data-confirm="Tarik kembali tugas delegasi agar Anda dapat langsung meninjau dan menyetujui sendiri?" data-confirm-title="Tarik Delegasi" data-confirm-variant="danger">
           <i class="bi bi-arrow-counterclockwise me-1"></i> Tarik Kembali Delegasi
         </button>
       </form>
@@ -259,23 +259,17 @@
               {% endif %}
             {% endif %}
           </div>
-          <div class="text-secondary small d-flex align-items-center gap-2 flex-wrap">
-            <span class="fw-semibold text-dark">{{ submission.form_definition.name }}</span>
-            <span>&bull;</span>
-            <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Submitted by{% else %}Diajukan oleh{% endif %} <strong>{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Anonymous{% endif %}</strong></span>
-            <span>&bull;</span>
-            <span><i class="bi bi-calendar3 me-1"></i>{{ submission.created_at|date:"Y-m-d H:i" }}</span>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="fw-semibold font-monospace text-dark" style="font-size: 14px; letter-spacing: -0.01em;">
+              {{ doc_number_label|default:submission.form_definition.name }}
+            </span>
             {% if submission.form_definition.slug == 'permohonan-kontrak' and submission.form_data.alur_proses_kontrak %}
-              <span>&bull;</span>
-              <span class="d-inline-flex align-items-center gap-1">
-                <span class="text-muted">Jalur Proses:</span>
-                <span class="badge bg-light text-secondary border fw-medium" style="font-size: 11px;">
-                  {% if submission.form_data.alur_proses_kontrak == 'normal' or submission.form_data.alur_proses_kontrak == False or submission.form_data.alur_proses_kontrak == 'false' or submission.form_data.alur_proses_kontrak == 'False' %}
-                    Alur Normal (Digital)
-                  {% else %}
-                    Alur Manual (Offline)
-                  {% endif %}
-                </span>
+              <span class="badge bg-light text-secondary border fw-medium" style="font-size: 11px;">
+                {% if submission.form_data.alur_proses_kontrak == 'normal' or submission.form_data.alur_proses_kontrak == False or submission.form_data.alur_proses_kontrak == 'false' or submission.form_data.alur_proses_kontrak == 'False' %}
+                  Alur Digital
+                {% else %}
+                  Alur Manual
+                {% endif %}
               </span>
             {% endif %}
           </div>
@@ -382,239 +376,9 @@
     {% endif %}
   {% endif %}
 
-  {% include 'django_forms_workflows/partials/_pengajuan_biaya_step_wizard.html' %}
-
-  {# ── Approval Pipeline Stepper (Linear Progress Tracker) ── #}
-  {% if workflow_mode == "staged" and approval_stages and submission.form_definition.slug != 'pengajuan-biaya' %}
-    {% if submission.form_definition.slug == 'permohonan-kontrak' %}
-      <div class="doc-card mb-3">
-        <div class="doc-card-header py-2 px-3">
-          <span class="doc-card-title">Approval Pipeline</span>
-          <span class="text-muted small">Tahap {{ current_stage_number|default:1 }} dari {{ total_stages }}</span>
-        </div>
-        <div class="doc-card-body p-2.5 px-3">
-          <div class="pipeline-stepper pipeline-stepper-kontrak">
-            <div class="pipeline-step-item is-completed">
-              <div class="d-flex align-items-center justify-content-between gap-1 mb-1">
-                <span class="step-index-badge badge-completed"><i class="bi bi-check-lg"></i></span>
-                {% if submission.status == 'draft' %}
-                  <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">Draft</span>
-                {% elif submission.status == 'needs_revision' %}
-                  <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">Revisi</span>
-                {% else %}
-                  <span class="badge bg-success-subtle text-success text-uppercase stage-pill">Submitted</span>
-                {% endif %}
-              </div>
-              <div class="stage-name-title">Pemohon</div>
-              <div class="pipeline-meta-line text-truncate" title="{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Pemohon{% endif %}">
-                <span class="fw-medium text-dark">{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Pemohon{% endif %}</span>
-                {% if submission.submitted_at or submission.created_at %}
-                  <div class="text-muted">{{ submission.submitted_at|default:submission.created_at|date:"d M Y, H:i" }}</div>
-                {% endif %}
-              </div>
-            </div>
-            {% for stage in approval_stages %}
-              <div class="pipeline-step-item {% if stage.is_rejected %}is-rejected{% elif stage.is_returned %}is-returned{% elif stage.is_completed %}is-completed{% elif stage.is_current %}is-current{% endif %}" {% if stage.is_skipped_by_matrix %}style="opacity: 0.6;"{% endif %}>
-                <div class="d-flex align-items-center justify-content-between gap-1 mb-1">
-                  <span class="step-index-badge {% if stage.is_rejected %}badge-rejected{% elif stage.is_completed %}badge-completed{% elif stage.is_current %}badge-current{% else %}badge-pending{% endif %}">
-                    {% if stage.is_rejected %}
-                      <i class="bi bi-x-lg"></i>
-                    {% elif stage.is_returned %}
-                      <i class="bi bi-arrow-counterclockwise"></i>
-                    {% elif stage.is_completed %}
-                      <i class="bi bi-check-lg"></i>
-                    {% elif stage.is_skipped_by_matrix %}
-                      <i class="bi bi-dash"></i>
-                    {% else %}
-                      {{ stage.number }}
-                    {% endif %}
-                  </span>
-                  {% if stage.is_rejected %}
-                    <span class="badge bg-danger-subtle text-danger text-uppercase stage-pill">{{ stage.pill_label|default:"Ditolak" }}</span>
-                  {% elif stage.is_returned %}
-                    <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">{{ stage.pill_label|default:"Revisi" }}</span>
-                  {% elif stage.is_skipped_by_matrix %}
-                    <span class="badge bg-light text-secondary border text-uppercase stage-pill">Dilewati</span>
-                  {% elif stage.is_current %}
-                    <span class="badge bg-primary text-white text-uppercase stage-pill">{{ stage.pill_label|default:"Aktif" }}</span>
-                  {% elif stage.is_completed %}
-                    <span class="badge bg-success-subtle text-success text-uppercase stage-pill">{{ stage.pill_label|default:"Approved" }}</span>
-                  {% endif %}
-                </div>
-                <div class="stage-name-title">{{ stage.name }}</div>
-                {% if stage.is_completed or stage.is_rejected or stage.is_returned %}
-                  <div class="pipeline-meta-line">
-                    {% if stage.actor_name %}
-                      <div class="fw-medium text-dark text-truncate">{{ stage.actor_name }}</div>
-                    {% endif %}
-                    {% if stage.action_time %}
-                      <div class="text-muted">{{ stage.action_time|date:"d M Y, H:i" }}</div>
-                    {% elif stage.action_time_str %}
-                      <div class="text-muted">{{ stage.action_time_str }}</div>
-                    {% endif %}
-                  </div>
-                {% elif stage.is_current %}
-                  <div class="pipeline-meta-line">
-                    <div class="fw-medium text-dark text-truncate">
-                      {% if stage.actor_name %}
-                        {{ stage.actor_name }}
-                      {% else %}
-                        {% with cur_task=stage.tasks|first %}
-                          {% if cur_task and cur_task.assigned_to %}
-                            {{ cur_task.assigned_to.get_full_name|default:cur_task.assigned_to.username }}
-                          {% elif cur_task and cur_task.assigned_group %}
-                            {{ cur_task.assigned_group.name }}
-                          {% elif task.assigned_to %}
-                            {{ task.assigned_to.get_full_name|default:task.assigned_to.username }}
-                          {% elif task.assigned_group %}
-                            {{ task.assigned_group.name }}
-                          {% endif %}
-                        {% endwith %}
-                      {% endif %}
-                    </div>
-                  </div>
-                {% endif %}
-              </div>
-            {% endfor %}
-          </div>
-        </div>
-      </div>
-    {% else %}
-    <div class="doc-card mb-3">
-      <div class="doc-card-header">
-        <span class="doc-card-title">Approval Pipeline</span>
-        <span class="text-muted small">Stage {{ current_stage_number|default:1 }} of {{ total_stages }}</span>
-      </div>
-      <div class="doc-card-body">
-        <div class="pipeline-stepper">
-          {# ── Pre-Step: Initiator / Submitter Step ── #}
-          <div class="pipeline-step-item is-completed" style="border-left: 3px solid #16a34a;">
-            <div>
-              {# Row 1: Step Index Badge & Submitter Status Pill #}
-              <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="step-index-badge badge-completed" title="Pengajuan dibuat oleh pemohon">
-                  <i class="bi bi-send-check-fill text-white"></i>
-                </span>
-
-                {% if submission.status == 'draft' %}
-                  <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">Draft</span>
-                {% elif submission.status == 'needs_revision' %}
-                  <span class="badge bg-warning text-dark text-uppercase stage-pill">Needs Revision</span>
-                {% else %}
-                  <span class="badge bg-success-subtle text-success text-uppercase stage-pill">Submitted</span>
-                {% endif %}
-              </div>
-
-              {# Row 2: Full Stage Name #}
-              <div class="stage-name-title mb-1.5 fw-bold text-dark">
-                Pengajuan Formulir
-              </div>
-
-              {# Row 3: Submitter Identity & Timestamp #}
-              <div class="text-muted" style="font-size: 11.5px; line-height: 1.4;">
-                <div class="fw-semibold text-dark text-truncate" title="{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Pemohon (Inisiator){% endif %}">
-                  <i class="bi bi-person-fill text-primary me-1"></i>
-                  {% if submission.submitter %}
-                    {{ submission.submitter.get_full_name|default:submission.submitter.username }}
-                  {% else %}
-                    Pemohon
-                  {% endif %}
-                </div>
-                <div class="text-secondary small mt-0.5 d-flex align-items-center flex-wrap gap-1">
-                  {% if submission.form_data.cabang %}
-                    <span class="badge bg-light text-secondary border px-1.5 py-0.5">{{ submission.form_data.cabang }}</span>
-                  {% elif submission.submitter.employee_profile.position %}
-                    <span class="badge bg-light text-secondary border px-1.5 py-0.5">{{ submission.submitter.employee_profile.position }}</span>
-                  {% endif %}
-                  <span class="text-nowrap">
-                    <i class="bi bi-clock me-0.5 text-muted"></i>
-                    {% if submission.submitted_at %}
-                      {{ submission.submitted_at|date:"d M Y, H:i" }} WIB
-                    {% elif submission.created_at %}
-                      {{ submission.created_at|date:"d M Y, H:i" }} WIB
-                    {% else %}
-                      —
-                    {% endif %}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-          {% for stage in approval_stages %}
-            <div class="pipeline-step-item {% if stage.is_rejected %}is-rejected{% elif stage.is_returned %}is-returned{% elif stage.is_completed %}is-completed{% elif stage.is_current %}is-current{% endif %}">
-              <div>
-                {# Row 1: Step Index Badge & Stage Status Pill #}
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                  <span class="step-index-badge {% if stage.is_rejected %}badge-rejected{% elif stage.is_completed %}badge-completed{% elif stage.is_current %}badge-current{% else %}badge-pending{% endif %}">
-                    {% if stage.is_rejected %}
-                      <i class="bi bi-x-lg"></i>
-                    {% elif stage.is_returned %}
-                      <i class="bi bi-arrow-counterclockwise"></i>
-                    {% elif stage.is_completed %}
-                      <i class="bi bi-check-lg"></i>
-                    {% else %}
-                      {{ stage.number }}
-                    {% endif %}
-                  </span>
-
-                  {% if stage.is_rejected %}
-                    <span class="badge bg-danger-subtle text-danger text-uppercase stage-pill">Ditolak</span>
-                  {% elif stage.is_returned %}
-                    <span class="badge bg-warning-subtle text-warning-emphasis text-uppercase stage-pill">Dikembalikan</span>
-                  {% elif stage.is_skipped_by_matrix %}
-                    <span class="badge bg-secondary-subtle text-secondary text-uppercase stage-pill">Dilewati</span>
-                  {% elif stage.is_stopped %}
-                    <span class="badge bg-secondary-subtle text-secondary text-uppercase stage-pill">Dihentikan</span>
-                  {% elif stage.is_current %}
-                    <span class="badge bg-primary text-white text-uppercase stage-pill">Active Stage</span>
-                  {% elif stage.is_completed %}
-                    <span class="badge bg-success-subtle text-success text-uppercase stage-pill">Approved</span>
-                  {% endif %}
-                </div>
-
-                {# Row 2: Full Stage Name #}
-                <div class="stage-name-title mb-1.5">
-                  {{ stage.name }}
-                </div>
-
-                {# Row 3: Assignee & Stage Status Note #}
-                <div class="text-muted" style="font-size: 11.5px; line-height: 1.4;">
-                  {% if stage.is_completed %}
-                    {% with last_task=stage.tasks|last %}
-                      {% if last_task and last_task.completed_at %}
-                        <span>Completed {{ last_task.completed_at|date:"M d, H:i" }}</span>
-                      {% else %}
-                        <span>Stage Completed</span>
-                      {% endif %}
-                    {% endwith %}
-                  {% elif stage.is_current %}
-                    <span class="text-dark fw-medium">
-                      Assigned:
-                      {% if task.assigned_to %}
-                        {{ task.assigned_to.get_full_name|default:task.assigned_to.username }}
-                      {% elif task.assigned_group %}
-                        {{ task.assigned_group.name }}
-                      {% else %}
-                        Awaiting Review
-                      {% endif %}
-                    </span>
-                  {% else %}
-                    <span>Upcoming stage</span>
-                  {% endif %}
-                </div>
-              </div>
-
-              {% if stage.total_count > 1 %}
-                <div class="mt-2 pt-1.5 border-top text-muted" style="font-size: 11px;">
-                  {{ stage.approved_count }}/{{ stage.total_count }} approvers signed off
-                </div>
-              {% endif %}
-            </div>
-          {% endfor %}
-        </div>
-      </div>
-    </div>
-    {% endif %}
+  {# ── Approval Pipeline Stepper (Unified) ── #}
+  {% if workflow_mode == "staged" and approval_stages %}
+    {% include "django_forms_workflows/partials/_approval_pipeline.html" %}
   {% elif workflow_mode == "sequence" and approval_steps %}
     <div class="doc-card mb-3">
       <div class="doc-card-header">
@@ -899,7 +663,7 @@
           </span>
         </div>
         {% if submission.form_definition.slug == 'permohonan-kontrak' %}
-        <span class="badge bg-dark text-white small">Action Required</span>
+        <span class="badge bg-dark text-white small">Perlu Tindakan</span>
         {% endif %}
       </div>
 
@@ -1429,47 +1193,43 @@
                 {% if submission.form_definition.slug == 'pengajuan-biaya' %}
                   <button
                     type="button"
-                    class="btn btn-sm btn-danger btn-decision-final-reject d-inline-flex align-items-center justify-content-center gap-1.5 flex-fill flex-md-grow-0"
-                    style="padding: 0.45rem 1rem; font-weight: 600; font-size: 0.875rem; border-radius: 6px;"
+                    class="btn btn-sm btn-danger btn-decision-final-reject rw-btn flex-fill flex-md-grow-0"
                     data-bs-toggle="modal"
                     data-bs-target="#finalRejectModal">
-                    <i class="bi bi-x-circle me-1"></i> Tolak
+                    <i class="bi bi-x-circle"></i> Tolak
                   </button>
                 {% endif %}
 
                 <button
                   type="button"
-                  class="btn btn-sm btn-outline-danger btn-decision-reject d-inline-flex align-items-center justify-content-center gap-1.5 flex-fill flex-md-grow-0"
-                  style="padding: 0.45rem 1rem; font-weight: 500; font-size: 0.875rem; border-radius: 6px;"
+                  class="btn btn-sm btn-outline-danger btn-decision-reject rw-btn flex-fill flex-md-grow-0"
                   data-bs-toggle="modal"
                   data-bs-target="#rejectModal">
-                  <i class="bi bi-arrow-counterclockwise me-1"></i> {% if submission.form_definition.slug == 'permohonan-kontrak' %}Reject{% else %}Kembalikan Revisi{% endif %}
+                  <i class="bi bi-arrow-counterclockwise"></i> Kembalikan Revisi
                 </button>
 
                 {% if task.workflow_stage and task.workflow_stage.order == 4 and submission.form_definition.slug == 'permohonan-kontrak' %}
                   <button
                     type="button"
-                    class="btn btn-sm btn-primary btn-decision-approve d-inline-flex align-items-center justify-content-center gap-1.5 flex-fill flex-md-grow-0"
-                    style="padding: 0.45rem 1.25rem; font-weight: 600; font-size: 0.875rem; border-radius: 6px;"
+                    class="btn btn-sm btn-primary btn-decision-approve rw-btn flex-fill flex-md-grow-0"
                     data-bs-toggle="modal"
                     data-bs-target="#direkturSignModal">
-                    <i class="bi bi-pen me-1"></i> Approve
+                    <i class="bi bi-pen"></i> Setujui
                   </button>
                 {% else %}
                   <button
                     type="button"
                     id="btnTriggerApproveModal"
-                    class="btn btn-sm btn-primary btn-decision-approve d-inline-flex align-items-center justify-content-center gap-1.5 flex-fill flex-md-grow-0 shadow-sm"
-                    style="padding: 0.45rem 1.25rem; font-weight: 600; font-size: 0.875rem; border-radius: 6px;"
+                    class="btn btn-sm btn-primary btn-decision-approve rw-btn flex-fill flex-md-grow-0"
                     {% if task.workflow_stage.name == "Menunggu Upload Kontrak Ditandatangani" %}disabled aria-disabled="true"{% endif %}
                     data-bs-toggle="modal"
                     data-bs-target="#approveConfirmModal">
                     {% if task.workflow_stage.name == "Menunggu Upload Kontrak Ditandatangani" %}
-                      <i class="bi bi-cloud-upload me-1"></i> Upload & Selesaikan Kontrak
+                      <i class="bi bi-cloud-upload"></i> Upload &amp; Selesaikan Kontrak
                     {% elif submission.form_definition.slug == 'permohonan-kontrak' %}
-                      <i class="bi bi-check2-circle me-1"></i> Approve
+                      <i class="bi bi-check2-circle"></i> Setujui
                     {% else %}
-                      <i class="bi bi-check2-circle me-1"></i> Submit
+                      <i class="bi bi-check2-circle"></i> Submit
                     {% endif %}
                   </button>
                 {% endif %}
@@ -1488,10 +1248,10 @@
       <div class="doc-card-header bg-light py-2.5 px-3 d-flex align-items-center justify-content-between border-bottom">
         <div class="d-flex align-items-center gap-2">
           <i class="bi bi-clock-history text-primary fs-5"></i>
-          <span class="doc-card-title fw-bold text-dark mb-0" style="font-size: 15px;">{% if submission.form_definition.slug == 'permohonan-kontrak' %}Previous Stage Review Notes{% else %}Catatan Review Tahap Sebelumnya{% endif %}</span>
+          <span class="doc-card-title fw-bold text-dark mb-0" style="font-size: 15px;">Catatan Review Tahap Sebelumnya</span>
         </div>
         <span class="badge bg-secondary-subtle text-secondary border px-2.5 py-1 font-monospace" style="font-size: 11.5px;">
-          <i class="bi bi-check2-all me-1"></i>{{ approval_step_sections|length }} {% if submission.form_definition.slug == 'permohonan-kontrak' %}Completed Stages{% else %}Tahap Selesai{% endif %}
+          <i class="bi bi-check2-all me-1"></i>{{ approval_step_sections|length }} Tahap Selesai
         </span>
       </div>
       <div class="doc-card-body p-0">
@@ -1516,7 +1276,7 @@
                 </td>
                 <td class="px-3">
                   <div class="fw-semibold text-dark">
-                    <i class="bi bi-person-check-fill text-success me-1"></i>{{ section.completed_by|default:"Reviewer" }}
+                    {{ section.completed_by|default:"Reviewer" }}
                   </div>
                   {% if section.is_surrogate %}
                     <div class="text-secondary small" style="font-size: 11px;">(on behalf of {{ section.assigned_to }})</div>
@@ -1707,7 +1467,7 @@
                   <div class="col-12 col-sm-6">
                     <div class="text-uppercase fw-semibold" style="font-size: 11px; color: #64748b; letter-spacing: 0.04em;">Pemohon</div>
                     <div class="fw-semibold text-dark text-break mt-1" style="font-size: 12.5px; color: #1e293b;">
-                      <i class="bi bi-person me-1 text-muted"></i>{{ submission.submitter.get_full_name|default:submission.submitter.username|default:"Pemohon" }}
+                      {{ submission.submitter.get_full_name|default:submission.submitter.username|default:"Pemohon" }}
                     </div>
                   </div>
 
@@ -1761,12 +1521,12 @@
 
           {# Modal Footer #}
           <div class="modal-footer d-flex justify-content-between align-items-center flex-wrap gap-2" style="border-top: 1px solid #f1f5f9; padding: 14px 24px; background: #fafafa;">
-            <button type="button" class="btn" data-bs-dismiss="modal" id="btnCancelApprove" style="border: 1px solid #cbd5e1; color: #475569; background: #ffffff; font-weight: 500; border-radius: 6px; padding: 7px 18px; font-size: 13.5px; transition: all 0.15s ease;">
-              {% if submission.form_definition.slug == 'permohonan-kontrak' %}Cancel{% else %}Batal{% endif %}
+            <button type="button" class="btn btn-outline-secondary rw-btn" data-bs-dismiss="modal" id="btnCancelApprove">
+              Batal
             </button>
-            <button type="button" class="btn text-white d-inline-flex align-items-center gap-1.5" id="btnConfirmApproveSubmit" style="background-color: #059669; border-color: #059669; font-weight: 600; padding: 7px 20px; border-radius: 6px; font-size: 13.5px; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); transition: all 0.15s ease;">
-              <i class="bi bi-check-lg" style="font-size: 1rem;"></i>
-              <span>{% if submission.form_definition.slug == 'permohonan-kontrak' %}Approve{% else %}Submit{% endif %}</span>
+            <button type="button" class="btn btn-success rw-btn" id="btnConfirmApproveSubmit">
+              <i class="bi bi-check-lg"></i>
+              <span>Submit</span>
             </button>
           </div>
 

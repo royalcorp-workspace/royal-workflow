@@ -2,7 +2,7 @@
 {% if user.is_authenticated %}
 <aside class="sidebar-wrapper">
     <div class="sidebar-header">
-        <a href="/dashboard/" class="d-flex align-items-center text-decoration-none">
+        <a href="{% if user.is_superuser %}/dashboard/{% else %}/forms/{% endif %}" class="d-flex align-items-center text-decoration-none">
             <div class="sidebar-brand-icon">
                 <i class="bi bi-diagram-3-fill"></i>
             </div>
@@ -11,13 +11,16 @@
     </div>
     <div class="sidebar-nav">
         {# ── Main Menu ── #}
+        {% if user.is_superuser or user_is_approver %}
         <div class="nav-section-title">Main Menu</div>
         <nav class="nav flex-column mb-3">
+            {% if user.is_superuser %}
             <a class="sidebar-link {% if request.path == '/dashboard/' or request.path == '/forms/analytics/' or request.path == '/analytics/' or request.path == '/' %}active{% endif %}"
                 href="/dashboard/">
                 <i class="bi bi-speedometer2"></i>
                 <span>Dashboard</span>
             </a>
+            {% endif %}
             {# Menu 'My Submissions' dinonaktifkan sesuai arahan: pelacakan pengajuan berpusat di hub formulir masing-masing #}
             {% if user_is_approver %}
             <a class="sidebar-link {% if 'approvals' in request.path %}active{% endif %}" href="/forms/approvals/">
@@ -26,15 +29,16 @@
             </a>
             {% endif %}
         </nav>
+        {% endif %}
 
         {# ── Department Categories & Collapsible Sub-menu ── #}
         {% if sidebar_categories %}
         {% for cat_data in sidebar_categories %}
         {% if cat_data.forms %}
         <div class="sidebar-dept-group mt-3">
-            <div class="sidebar-category-header d-flex justify-content-between align-items-center px-3 py-2 text-uppercase fw-semibold"
+            <div class="sidebar-category-header d-flex justify-content-between align-items-center px-2 py-1 text-uppercase fw-bold"
                 data-bs-toggle="collapse" data-bs-target="#menuCat_{{ forloop.counter }}" role="button" aria-expanded="true"
-                style="color: #cbd5e1; font-size: 0.75rem; letter-spacing: 0.05em; cursor: pointer;">
+                style="color: #d6d3d1; font-size: 9.5px; font-weight: 700; line-height: 1.3; letter-spacing: 0.05em; cursor: pointer;">
                 <span>• {{ cat_data.category_name }}</span>
                 <i class="bi bi-chevron-down toggle-arrow"
                     style="font-size: 0.75rem; transition: transform 0.2s ease;"></i>

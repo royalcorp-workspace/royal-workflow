@@ -11,24 +11,46 @@ import json
 from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Avg, Count, F, Max, Min
+from django.db.models import Avg, Count, F, Max, Min, Q
 from django.db.models.functions import TruncDate, TruncMonth
-from django.http import HttpResponse
-from django.shortcuts import render
+from django.http import HttpResponse, HttpResponseForbidden
+from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.safestring import mark_safe
 
 from .models import ApprovalTask, FormDefinition, FormSubmission
 
 
+def _get_scoped_querysets(user):
+    """Return submissions and approval tasks scoped appropriately for the user."""
+    if user.is_superuser or user.is_staff:
+        submissions_qs = FormSubmission.objects.exclude(status="draft")
+        tasks_qs = ApprovalTask.objects.all()
+        return submissions_qs, tasks_qs
+
+    submissions_qs = (
+        FormSubmission.objects.filter(
+            Q(submitter=user)
+            | Q(approval_tasks__assigned_to=user)
+            | Q(approval_tasks__assigned_group__in=user.groups.all())
+        )
+        .exclude(status="draft")
+        .distinct()
+    )
+    tasks_qs = ApprovalTask.objects.filter(submission__in=submissions_qs)
+    return submissions_qs, tasks_qs
+
+
 @login_required
 def analytics_export_csv(request):
-    """Export analytics summary data as CSV."""
+    """Export analytics summary data as CSV (admin only)."""
+    if not request.user.is_superuser:
+        return HttpResponseForbidden("Akses ditolak. Fitur ini hanya untuk Administrator.")
     range_days = int(request.GET.get("days", 90))
     cutoff = timezone.now() - timedelta(days=range_days)
     form_slug = request.GET.get("form", "")
 
-    submissions_qs = FormSubmission.objects.filter(submitter=request.user).exclude(status="draft")
+    submissions_qs, _ = _get_scoped_querysets(request.user)
     if form_slug:
         submissions_qs = submissions_qs.filter(form_definition__slug=form_slug)
 
@@ -65,7 +87,11 @@ def analytics_export_csv(request):
 
 @login_required
 def analytics_dashboard(request):
-    """Render the analytics dashboard with submission & approval metrics."""
+    """Render the analytics dashboard with submission & approval metrics (admin only)."""
+    if not request.user.is_superuser:
+        if request.user.is_staff:
+            return redirect("forms_workflows:approval_inbox")
+        return redirect("forms_workflows:form_list")
 
     # ── Time range filter ───────────────────────────────────────────────
     range_days = int(request.GET.get("days", 90))
@@ -73,9 +99,8 @@ def analytics_dashboard(request):
     prev_cutoff = cutoff - timedelta(days=range_days)  # Previous period
     form_slug = request.GET.get("form", "")
 
-    # Base querysets (user-scoped metrics)
-    submissions_qs = FormSubmission.objects.filter(submitter=request.user).exclude(status="draft")
-    tasks_qs = ApprovalTask.objects.filter(submission__submitter=request.user)
+    # Base querysets (staff/superuser see all workflow data; regular users see own & assigned)
+    submissions_qs, tasks_qs = _get_scoped_querysets(request.user)
 
     if form_slug:
         submissions_qs = submissions_qs.filter(form_definition__slug=form_slug)
@@ -107,6 +132,7 @@ def analytics_dashboard(request):
     )
     approved_count = status_counts.get("approved", 0)
     rejected_count = status_counts.get("rejected", 0)
+    needs_revision_count = status_counts.get("needs_revision", 0)
     withdrawn_count = status_counts.get("withdrawn", 0)
 
     prev_approved = prev_status_counts.get("approved", 0)
@@ -124,16 +150,53 @@ def analytics_dashboard(request):
 
     # ── 1c. Approval rate ───────────────────────────────────────────────
     decided = approved_count + rejected_count
-    approval_rate = round((approved_count / decided) * 100, 1) if decided > 0 else None
+    approval_rate = round((approved_count / decided) * 100, 1) if decided > 0 else 0
     prev_decided = prev_approved + prev_rejected
     prev_approval_rate = (
         round((prev_approved / prev_decided) * 100, 1) if prev_decided > 0 else None
     )
     approval_rate_change = (
         round(approval_rate - prev_approval_rate, 1)
-        if approval_rate is not None and prev_approval_rate is not None
+        if prev_approval_rate is not None
         else None
     )
+
+    # ── 1d. Corporate Financial & Branch Metrics ──────────────────────────
+    def _to_float(val):
+        try:
+            return float(str(val).replace(",", "").strip()) if val not in (None, "") else 0.0
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _fmt_idr(amount):
+        val = int(round(amount))
+        return f"{val:,}".replace(",", ".")
+
+    cabang_set = set()
+    total_biaya_nominal = 0.0
+    pending_biaya_nominal = 0.0
+    total_so_nominal = 0.0
+
+    for sub in submissions_in_range.select_related("form_definition").only(
+        "status", "form_data", "form_definition__slug"
+    ):
+        data = sub.form_data if isinstance(sub.form_data, dict) else {}
+        cabang = (data.get("cabang") or "").strip()
+        if cabang:
+            cabang_set.add(cabang)
+        slug = sub.form_definition.slug if sub.form_definition else ""
+        if slug == "pengajuan-biaya":
+            amt = _to_float(data.get("total_nominal"))
+            total_biaya_nominal += amt
+            if sub.status in ("pending_approval", "submitted", "needs_revision"):
+                pending_biaya_nominal += amt
+        elif slug == "release-credit-limit":
+            total_so_nominal += _to_float(data.get("total_so"))
+
+    total_cabang_count = len(cabang_set)
+    total_biaya_display = _fmt_idr(total_biaya_nominal)
+    pending_biaya_display = _fmt_idr(pending_biaya_nominal)
+    total_so_display = _fmt_idr(total_so_nominal)
 
     # ── 2. Submissions per day (for line chart) ─────────────────────────
     daily_submissions = list(
@@ -167,10 +230,20 @@ def analytics_dashboard(request):
         .order_by("-count")
     )
 
-    # ── 6. Approval turnaround time ─────────────────────────────────────
-    completed_tasks = tasks_in_range.filter(
-        completed_at__isnull=False, created_at__isnull=False
-    ).annotate(turnaround=F("completed_at") - F("created_at"))
+    # ── 6. Approval turnaround & task completion counts ───────────────────
+    total_tasks_count = tasks_in_range.count()
+    pending_tasks_count = tasks_in_range.filter(status="pending").count()
+    completed_tasks_qs = tasks_in_range.filter(completed_at__isnull=False)
+    completed_tasks_count = completed_tasks_qs.count()
+    task_completion_rate = (
+        round((completed_tasks_count / total_tasks_count) * 100, 1)
+        if total_tasks_count > 0
+        else 0
+    )
+
+    completed_tasks = completed_tasks_qs.filter(created_at__isnull=False).annotate(
+        turnaround=F("completed_at") - F("created_at")
+    )
 
     turnaround_stats = completed_tasks.aggregate(
         avg=Avg("turnaround"),
@@ -180,13 +253,13 @@ def analytics_dashboard(request):
 
     def _fmt_td(td):
         if not td:
-            return "N/A"
+            return "0"
         total_hours = td.total_seconds() / 3600
         if total_hours < 1:
-            return f"{int(td.total_seconds() / 60)}m"
+            return f"{int(td.total_seconds() / 60)} mnt"
         if total_hours < 24:
-            return f"{total_hours:.1f}h"
-        return f"{total_hours / 24:.1f}d"
+            return f"{total_hours:.1f} jam"
+        return f"{total_hours / 24:.1f} hr"
 
     turnaround = {
         "avg": _fmt_td(turnaround_stats["avg"]),
@@ -269,8 +342,14 @@ def analytics_dashboard(request):
         "pending_count": pending_count,
         "approved_count": approved_count,
         "rejected_count": rejected_count,
+        "needs_revision_count": needs_revision_count,
         "withdrawn_count": withdrawn_count,
         "overdue_count": overdue_count,
+        # Corporate financial & branch metrics
+        "total_cabang_count": total_cabang_count,
+        "total_biaya_display": total_biaya_display,
+        "pending_biaya_display": pending_biaya_display,
+        "total_so_display": total_so_display,
         # Period comparison
         "total_change": total_change,
         "approved_change": approved_change,
@@ -283,6 +362,10 @@ def analytics_dashboard(request):
         "by_form_json": _chart_json(by_form),
         "status_breakdown_json": _chart_json(status_breakdown),
         # Approval metrics
+        "completed_tasks_count": completed_tasks_count,
+        "pending_tasks_count": pending_tasks_count,
+        "total_tasks_count": total_tasks_count,
+        "task_completion_rate": task_completion_rate,
         "turnaround": turnaround,
         "bottleneck_stages": bottleneck_stages,
         "stage_turnaround": stage_turnaround,

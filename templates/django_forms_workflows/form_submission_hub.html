@@ -10,6 +10,8 @@
 {% endblock %}
 
 {% block extra_css %}
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+<link rel="stylesheet" href="{% static 'css/enterprise-tables.css' %}?v=20261207_v2">
 <style>
   /* ── Layout Canvas ── */
   .hub-container {
@@ -55,49 +57,58 @@
     margin-bottom: 0;
   }
 
-  /* ── Single Primary CTA Button (Corporate Blue) ── */
+  /* ── Single Primary CTA Button (Soft Modern Azure) ── */
   .btn-create-submission {
-    background-color: #2563eb;
-    border: 1px solid #2563eb;
+    background-color: #3FA2F6;
+    border: 1px solid #3FA2F6;
     color: #ffffff;
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 600;
-    padding: 0.55rem 1.15rem;
-    border-radius: 6px;
+    min-height: 38px;
+    padding: 0 18px;
+    border-radius: 10px;
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
-    box-shadow: 0 1px 2px rgba(37, 99, 235, 0.15);
-    transition: all 0.15s ease;
+    gap: 6px;
+    box-shadow: 0 3px 10px rgba(63, 162, 246, 0.24);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
     text-decoration: none;
     white-space: nowrap;
   }
   .btn-create-submission:hover {
-    background-color: #1d4ed8;
-    border-color: #1d4ed8;
+    background-color: #2589df;
+    border-color: #2589df;
     color: #ffffff;
-    box-shadow: 0 2px 4px rgba(37, 99, 235, 0.25);
+    transform: translateY(-1px);
+    box-shadow: 0 5px 14px rgba(63, 162, 246, 0.3);
   }
 
   /* ── Unified Enterprise Data Card (Filter + Table Container) ── */
   .enterprise-card {
     background-color: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     overflow: hidden;
   }
 
   /* ── Card Filter Header ── */
   .card-filter-header {
-    padding: 12px 16px;
+    padding: 14px 18px;
     border-bottom: 1px solid #e2e8f0;
     background-color: #ffffff;
   }
   .filter-search-wrapper {
     position: relative;
-    flex-grow: 1;
-    min-width: 240px;
+    flex: 0 1 300px;
+    min-width: 220px;
+    max-width: 300px;
+  }
+  @media (max-width: 575.98px) {
+    .filter-search-wrapper {
+      flex: 1 1 auto;
+      max-width: 100%;
+    }
   }
   .filter-search-icon {
     position: absolute;
@@ -205,62 +216,158 @@
 
   /* ── Table & Typography ── */
   .enterprise-table {
-    margin-bottom: 0;
+    margin-bottom: 0 !important;
     width: 100%;
     vertical-align: middle;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .enterprise-table > :not(caption) > * > * {
+    background-color: transparent;
+    box-shadow: none;
   }
   .enterprise-table thead th {
-    background-color: #f8fafc;
-    color: #475569;
+    background-color: #f4f3f0 !important;
+    color: #78716c;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 10px 16px;
-    border-bottom: 1px solid #e2e8f0;
+    letter-spacing: 0.055em;
+    padding: 12px 18px;
+    border-bottom: 1px solid #e7e4de !important;
     border-top: none;
     white-space: nowrap;
   }
   .enterprise-table tbody td {
-    padding: 12px 16px;
+    padding: 13px 18px;
     font-size: 13px;
-    color: #334155;
-    border-bottom: 1px solid #f1f5f9;
+    color: #292524;
+    border-bottom: 1px solid #f0ede7;
     vertical-align: middle;
+    transition: background-color 0.14s ease;
   }
   .enterprise-table tbody tr:last-child td {
     border-bottom: none;
   }
-  .enterprise-table tbody tr:hover {
-    background-color: #f8fafc;
+  .enterprise-table tbody tr:hover td {
+    background-color: #f5f3ee !important;
+  }
+  table.dataTable thead > tr > th.sorting:before,
+  table.dataTable thead > tr > th.sorting:after,
+  table.dataTable thead > tr > th.sorting_asc:before,
+  table.dataTable thead > tr > th.sorting_asc:after,
+  table.dataTable thead > tr > th.sorting_desc:before,
+  table.dataTable thead > tr > th.sorting_desc:after {
+    opacity: 0.35;
+    font-size: 0.7em;
+  }
+  table.dataTable thead > tr > th.sorting_asc:before,
+  table.dataTable thead > tr > th.sorting_desc:after {
+    opacity: 1;
+    color: #3FA2F6;
   }
 
-  /* ── Cell Typography & Tags ── */
+  /* ── Cell Typography & Tags (More Alive & Scannable) ── */
+  .rw-row-num-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 7px;
+    background-color: #f4f3f0;
+    color: #57534e;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .rw-submitter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+  }
+  .rw-mini-avatar {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background-color: #e0f2fe;
+    color: #0369a1;
+    font-size: 9.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .rw-branch-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #292524;
+  }
+  .rw-branch-chip i {
+    color: #3FA2F6;
+    font-size: 12px;
+  }
+  .rw-kat-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 8px;
+    background-color: #f0f9ff;
+    color: #0369a1;
+    border: 1px solid #e0f2fe;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.3;
+  }
   .spk-number-cell {
     font-weight: 600;
-    color: #0f172a;
-    font-size: 13px;
+    color: #0369a1;
+    font-size: 12.75px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
+    text-decoration: none;
+    display: inline-block;
+  }
+  a.spk-number-cell:hover {
+    color: #2589df;
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
   .store-name-cell {
     font-weight: 600;
-    color: #1e293b;
-    font-size: 13.5px;
+    color: #0f172a;
+    font-size: 13px;
     line-height: 1.35;
   }
   .store-submitter-meta {
     font-size: 11.5px;
     color: #64748b;
-    margin-top: 1px;
+    margin-top: 2px;
+  }
+  .rw-cell-title {
+    font-weight: 600;
+    color: #1e293b;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .rw-cell-sub {
+    font-size: 11.5px;
+    color: #64748b;
+    margin-top: 2px;
+    line-height: 1.3;
   }
   .contract-type-pill {
     display: inline-flex;
     align-items: center;
     font-size: 11.5px;
-    font-weight: 500;
-    padding: 2px 7px;
-    border-radius: 4px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 9999px;
     line-height: 1.25;
   }
   .contract-type-pill.type-baru {
@@ -279,12 +386,12 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 3px 8px;
+    padding: 3px 10px;
     font-size: 11.5px;
     font-weight: 600;
-    border-radius: 4px;
+    border-radius: 9999px;
     border: 1px solid transparent;
-    line-height: 1.2;
+    line-height: 1.25;
     white-space: nowrap;
   }
   .badge-status-dot {
@@ -359,37 +466,40 @@
   /* ── Action Buttons ── */
   .btn-action-view {
     font-size: 12px;
-    font-weight: 500;
-    padding: 4px 10px;
-    border-radius: 5px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 9px;
     display: inline-flex;
     align-items: center;
     gap: 5px;
     text-decoration: none;
-    transition: all 0.12s ease;
+    transition: all 0.15s ease;
+    white-space: nowrap;
   }
   .btn-action-view.action-detail {
-    border: 1px solid #cbd5e1;
-    color: #334155;
-    background-color: #ffffff;
+    border: 1px solid #bae6fd;
+    color: #0369a1;
+    background-color: #f0f9ff;
   }
   .btn-action-view.action-detail:hover {
-    background-color: #f8fafc;
-    border-color: #94a3b8;
-    color: #0f172a;
+    background-color: #3FA2F6;
+    border-color: #3FA2F6;
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(63, 162, 246, 0.24);
   }
   .btn-action-view.action-review {
-    border: 1px solid #2563eb;
+    border: 1px solid #3FA2F6;
     color: #ffffff;
-    background-color: #2563eb;
+    background-color: #3FA2F6;
   }
   .btn-action-view.action-review:hover {
-    background-color: #1d4ed8;
-    border-color: #1d4ed8;
+    background-color: #2589df;
+    border-color: #2589df;
     color: #ffffff;
   }
   .btn-action-view.action-draft {
-    border: 1px solid #bfdbfe;
+    border: 1px solid #bae6fd;
     color: #1d4ed8;
     background-color: #eff6ff;
   }
@@ -504,26 +614,26 @@
     justify-content: center;
     font-size: 12.5px;
     font-weight: 500;
-    color: #0d6efd;
-    border: 1px solid #dee2e6;
+    color: #2589df;
+    border: 1px solid #e7e4de;
     border-radius: 6px !important;
-    background-color: #ffffff;
+    background-color: #faf9f7;
     padding: 0 8px;
     line-height: 1;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+    box-shadow: 0 1px 2px 0 rgba(28, 25, 23, 0.03);
     transition: all 0.12s ease;
   }
   .card-table-footer .pagination .page-item:not(.active):not(.disabled) .page-link:hover {
-    background-color: #f1f5f9;
-    border-color: #cbd5e1;
-    color: #0b5ed7;
+    background-color: #eff6ff;
+    border-color: #bae6fd;
+    color: #1d4ed8;
   }
   .card-table-footer .pagination .page-item.active .page-link {
-    background-color: #0d6efd;
-    border-color: #0d6efd;
+    background-color: #3FA2F6;
+    border-color: #3FA2F6;
     color: #ffffff;
     font-weight: 600;
-    box-shadow: 0 1px 3px 0 rgba(13, 110, 253, 0.25);
+    box-shadow: 0 1px 2px 0 rgba(63, 162, 246, 0.22);
   }
   .card-table-footer .pagination .page-item.disabled .page-link {
     background-color: #ffffff;
@@ -548,80 +658,43 @@
 {% block content %}
 <div class="hub-container">
 
-  {# ── Header Halaman (Directly on canvas, no floating white box) ── #}
-  <div class="hub-page-header d-flex flex-column flex-md-row align-items-start align-items-md-center {% if form_def.slug == 'pengajuan-biaya' %}justify-content-end{% else %}justify-content-between{% endif %} gap-3">
-    {% if form_def.slug != 'pengajuan-biaya' %}
-    <div>
-      <div class="hub-category-meta">
-        {% if form_def.slug == 'pengajuan-biaya' %}
-        <span class="meta-badge">Operasional</span>
-        <span>•</span>
-        <span>Biaya &amp; Anggaran Cabang</span>
-        {% elif form_def.slug == 'release-credit-limit' %}
-        <span class="meta-badge">Formulir Release Credit Limit</span>
-        <span>•</span>
-        <span>{% if form_def.category %}{{ form_def.category.name }}{% else %}Sales &amp; Marketing{% endif %}</span>
-        {% elif form_def.slug == 'permohonan-kontrak' %}
-        <span class="meta-badge">Formulir SPK</span>
-        <span>•</span>
-        <span>{% if form_def.category %}{{ form_def.category.name }}{% else %}Sales &amp; Marketing{% endif %}</span>
-        {% else %}
-        <span class="meta-badge">Formulir</span>
-        <span>•</span>
-        <span>{% if form_def.category %}{{ form_def.category.name }}{% else %}Sales &amp; Marketing{% endif %}</span>
-        {% endif %}
-      </div>
-      {% if form_def.slug != 'pengajuan-biaya' %}
-      <h1 class="hub-page-title">{{ form_def.name }}</h1>
-      {% endif %}
-      <p class="hub-page-subtitle">
-        {% if form_def.slug == 'pengajuan-biaya' %}
-        Kelola dan pantau riwayat serta status pengajuan biaya dan anggaran operasional cabang.
-        {% elif form_def.slug == 'release-credit-limit' %}
-        Kelola dan pantau riwayat serta status pengajuan pelepasan hold Credit Limit / TOP.
-        {% else %}
-        Kelola dan pantau riwayat serta status pengajuan kontrak kerjasama toko/dealer ritel.
-        {% endif %}
-      </p>
-    </div>
-    {% endif %}
-    {% if can_submit or can_export_pengajuan_biaya %}
-    <div class="d-flex align-items-center justify-content-md-end gap-2 flex-nowrap ms-md-auto">
-      {% if can_export_pengajuan_biaya %}
-      <button type="button"
-              id="btnFinanceExportBiaya"
-              class="btn btn-sm btn-outline-dark fw-semibold d-inline-flex align-items-center gap-1.5 text-nowrap"
-              style="height: 38px; padding: 0 14px; border-radius: 8px; font-size: 13px;"
-              data-bs-toggle="modal"
-              data-bs-target="#financeExportBiayaModal">
-        <i class="bi bi-file-earmark-spreadsheet"></i>
-        <span>Export Data</span>
-      </button>
-      {% endif %}
-      {% if can_submit %}
-      <a href="{{ submit_url }}" class="btn-create-submission text-nowrap" style="height: 38px; padding: 0 16px;" id="btnCreateNewSubmission">
-        <i class="bi bi-plus-lg"></i>
-        <span>{% if form_def.slug == 'release-credit-limit' %}Ajukan Release Credit Limit{% else %}Buat Pengajuan Baru{% endif %}</span>
-      </a>
-      {% endif %}
-    </div>
-    {% endif %}
-  </div>
-
   {# ── Unified Enterprise Data Card (Filter Bar + Table) ── #}
   <div class="enterprise-card">
 
-    {# ── Filter Bar (Card Header - Clean 1-Row Desktop Alignment) ── #}
-    <div class="card-filter-header">
-      <form method="get" class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center gap-2 mb-0" id="filterForm">
+    {# ── Filter Bar (Single-Row Unified Toolbar: Search + Status on Left, Actions on Right) ── #}
+    <div class="card-filter-header d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center justify-content-between gap-2">
+      <form method="get" class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center gap-2 mb-0 flex-grow-1" id="filterForm">
         <input type="hidden" name="per_page" id="hubFilterPerPage" value="{{ per_page }}">
+        <input type="hidden" name="date_from" id="hubFilterDateFrom" value="{{ date_from }}">
+        <input type="hidden" name="date_to" id="hubFilterDateTo" value="{{ date_to }}">
+        <input type="hidden" name="cabang" id="hubFilterCabang" value="{{ cabang_filter }}">
+        <input type="hidden" name="kategori" id="hubFilterKategori" value="{{ kategori_filter }}">
+        <input type="hidden" name="jenis" id="hubFilterJenis" value="{{ jenis_filter }}">
+        <input type="hidden" name="pemohon" id="hubFilterPemohon" value="{{ pemohon_filter }}">
+        <input type="hidden" name="tahapan_aktif" id="hubFilterTahapanAktif" value="{{ tahapan_aktif_filter }}">
+        <input type="hidden" name="jenis_pengajuan" id="hubFilterJenisPengajuan" value="{{ jenis_pengajuan_filter }}">
+        <input type="hidden" name="metode" id="hubFilterMetode" value="{{ metode_filter }}">
+        <input type="hidden" name="pic" id="hubFilterPic" value="{{ pic_filter }}">
+        <input type="hidden" name="status_transfer" id="hubFilterStatusTransfer" value="{{ status_transfer_filter }}">
+        <input type="hidden" name="gm_mode" id="hubFilterGmMode" value="{{ gm_mode_filter }}">
+        <input type="hidden" name="nominal_min" id="hubFilterNominalMin" value="{{ nominal_min }}">
+        <input type="hidden" name="nominal_max" id="hubFilterNominalMax" value="{{ nominal_max }}">
+        <input type="hidden" name="brand" id="hubFilterBrand" value="{{ brand_filter }}">
+        <input type="hidden" name="perusahaan" id="hubFilterPerusahaan" value="{{ perusahaan_filter }}">
+        <input type="hidden" name="channel" id="hubFilterChannel" value="{{ channel_filter }}">
+        <input type="hidden" name="jenis_pencairan" id="hubFilterJenisPencairan" value="{{ jenis_pencairan_filter }}">
+        <input type="hidden" name="alur_kontrak" id="hubFilterAlurKontrak" value="{{ alur_kontrak_filter }}">
+        <input type="hidden" name="jenis_produk" id="hubFilterJenisProduk" value="{{ jenis_produk_filter }}">
+        <input type="hidden" name="jenis_so" id="hubFilterJenisSo" value="{{ jenis_so_filter }}">
+        <input type="hidden" name="toko" id="hubFilterToko" value="{{ toko_filter }}">
         <div class="filter-search-wrapper">
           <i class="bi bi-search filter-search-icon"></i>
           <input type="text"
                  name="q"
                  id="hubSearchInput"
                  class="form-control filter-search-input"
-                 placeholder="{% if form_def.slug == 'release-credit-limit' %}Cari no. pengajuan, no. SO, brand, toko...{% elif form_def.slug == 'pengajuan-biaya' %}Cari no. pengajuan, kategori, cabang, diajukan oleh...{% else %}Cari no. SPK, brand, toko, diajukan oleh...{% endif %}"
+                 style="height: 36px; border-radius: 8px; font-size: 13px;"
+                 placeholder="{% if form_def.slug == 'release-credit-limit' %}Cari no. pengajuan, no. SO, toko...{% elif form_def.slug == 'pengajuan-biaya' %}Cari no. pengajuan, kategori, cabang...{% else %}Cari no. SPK, brand, toko...{% endif %}"
                  value="{{ search_query }}"
                  aria-label="Cari pengajuan"
                  autocomplete="off">
@@ -631,32 +704,78 @@
         </div>
 
         {% if form_def.slug == 'permohonan-kontrak' %}
-        <select name="stage_filter" id="hubStageFilterSelect" class="form-select filter-status-select" aria-label="Filter tahapan workflow kontrak">
-          <option value="" {% if not stage_filter %}selected{% endif %}>Semua Tahapan</option>
+        <select name="stage_filter" id="hubStageFilterSelect" class="form-select filter-status-select" style="height: 36px; border-radius: 8px; font-size: 13px;" aria-label="Filter tahapan workflow kontrak">
+          <option value="" {% if not stage_filter %}selected{% endif %}>Filter: Semua</option>
           <option value="stage_1_asm" {% if stage_filter == 'stage_1_asm' %}selected{% endif %}>1. Review ASM</option>
           <option value="stage_2_support" {% if stage_filter == 'stage_2_support' %}selected{% endif %}>2. Review Sales Support</option>
           <option value="stage_3_rsom" {% if stage_filter == 'stage_3_rsom' %}selected{% endif %}>3. Review RSOM</option>
           <option value="waiting_toko" {% if stage_filter == 'waiting_toko' %}selected{% endif %}>4. Menunggu TTD Toko</option>
           <option value="stage_4_direksi" {% if stage_filter == 'stage_4_direksi' %}selected{% endif %}>5. Final Approval Direksi</option>
-          <option value="approved" {% if stage_filter == 'approved' %}selected{% endif %}>Disetujui (Approved)</option>
-          <option value="rejected" {% if stage_filter == 'rejected' %}selected{% endif %}>Ditolak (Rejected)</option>
+          <option value="approved" {% if stage_filter == 'approved' %}selected{% endif %}>Disetujui</option>
+          <option value="rejected" {% if stage_filter == 'rejected' %}selected{% endif %}>Ditolak</option>
           <option value="needs_revision" {% if stage_filter == 'needs_revision' %}selected{% endif %}>Perlu Revisi</option>
           <option value="draft" {% if stage_filter == 'draft' %}selected{% endif %}>Draft</option>
         </select>
         {% else %}
-        <select name="status" id="hubStatusSelect" class="form-select filter-status-select" aria-label="Filter status pengajuan">
-          <option value="" {% if not status_filter or status_filter == 'all' or status_filter == '' %}selected{% endif %}>Semua Status</option>
-          <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Menunggu Review</option>
+        <select name="status" id="hubStatusSelect" class="form-select filter-status-select" style="height: 36px; border-radius: 8px; font-size: 13px;" aria-label="Filter status pengajuan">
+          <option value="" {% if not status_filter or status_filter == 'all' or status_filter == '' %}selected{% endif %}>Filter: Semua</option>
+          <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Menunggu</option>
           <option value="needs_revision" {% if status_filter == 'needs_revision' %}selected{% endif %}>Perlu Revisi</option>
           <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Disetujui</option>
           <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Ditolak</option>
           <option value="draft" {% if status_filter == 'draft' %}selected{% endif %}>Draft</option>
         </select>
         {% endif %}
+
+        <select name="sort" id="hubSortSelect" class="form-select filter-status-select" style="height: 36px; border-radius: 8px; font-size: 13px; min-width: 155px;" aria-label="Urutkan data">
+          <option value="newest" {% if not sort_by or sort_by == 'newest' %}selected{% endif %}>Urutkan: Terbaru</option>
+          <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>Urutkan: Terlama</option>
+          <option value="status" {% if sort_by == 'status' %}selected{% endif %}>Urutkan: Status</option>
+        </select>
+
+        <button type="button"
+                id="btnAdvancedFilterDrawer"
+                class="btn-filter-neutral"
+                style="height: 36px; border-radius: 8px; font-size: 13px; white-space: nowrap;"
+                data-bs-toggle="offcanvas"
+                data-bs-target="#hubAdvancedFilterDrawer"
+                aria-controls="hubAdvancedFilterDrawer">
+          <i class="bi bi-sliders2"></i>
+          <span>Filter Lanjutan</span>
+          <span id="drawerFilterBadge" class="badge rounded-pill bg-primary text-white {% if not date_from and not date_to and not cabang_filter and not kategori_filter and not jenis_filter and not pemohon_filter and not tahapan_aktif_filter and not jenis_pengajuan_filter and not metode_filter and not pic_filter and not status_transfer_filter and not gm_mode_filter and not nominal_min and not nominal_max and not brand_filter and not perusahaan_filter and not channel_filter and not jenis_pencairan_filter and not alur_kontrak_filter and not jenis_produk_filter and not jenis_so_filter and not toko_filter %}d-none{% endif %}" style="font-size: 10px; padding: 2px 6px;">Aktif</span>
+        </button>
+
+        <a href="?" id="hubResetFilterBtn"
+           class="btn-filter-reset {% if not search_query and not stage_filter and not date_from and not date_to and not cabang_filter and not kategori_filter and not jenis_filter and not pemohon_filter and not tahapan_aktif_filter and not jenis_pengajuan_filter and not metode_filter and not pic_filter and not status_transfer_filter and not gm_mode_filter and not nominal_min and not nominal_max and not brand_filter and not perusahaan_filter and not channel_filter and not jenis_pencairan_filter and not alur_kontrak_filter and not jenis_produk_filter and not jenis_so_filter and not toko_filter and status_filter == 'all' or not search_query and not stage_filter and not date_from and not date_to and not cabang_filter and not kategori_filter and not jenis_filter and not pemohon_filter and not tahapan_aktif_filter and not jenis_pengajuan_filter and not metode_filter and not pic_filter and not status_transfer_filter and not gm_mode_filter and not nominal_min and not nominal_max and not brand_filter and not perusahaan_filter and not channel_filter and not jenis_pencairan_filter and not alur_kontrak_filter and not jenis_produk_filter and not jenis_so_filter and not toko_filter and not status_filter %}{% if not sort_by or sort_by == 'newest' %}d-none{% endif %}{% endif %}"
+           style="height: 36px; border-radius: 8px; font-size: 12.5px; white-space: nowrap;">
+          <i class="bi bi-arrow-counterclockwise"></i>
+          <span>Reset Filter</span>
+        </a>
       </form>
-      <div id="hubSearchHint" class="text-muted mt-1" style="display: none; font-size: 11.5px; padding-left: 2px;">
-        <i class="bi bi-info-circle me-1"></i>Ketik minimal 3 huruf untuk mencari...
+      {% if can_submit or can_export_pengajuan_biaya %}
+      <div class="rw-header-actions flex-shrink-0">
+        {% if can_export_pengajuan_biaya %}
+        <button type="button"
+                id="btnFinanceExportBiaya"
+                class="btn btn-sm btn-outline-secondary fw-semibold"
+                style="min-height: 36px; border-radius: 8px;"
+                data-bs-toggle="modal"
+                data-bs-target="#financeExportBiayaModal">
+          <i class="bi bi-file-earmark-spreadsheet"></i>
+          <span>Export Data</span>
+        </button>
+        {% endif %}
+        {% if can_submit %}
+        <a href="{{ submit_url }}" class="btn-create-submission" id="btnCreateNewSubmission">
+          <i class="bi bi-plus-lg"></i>
+          <span>{% if form_def.slug == 'release-credit-limit' %}Ajukan Release Credit Limit{% else %}Buat Pengajuan Baru{% endif %}</span>
+        </a>
+        {% endif %}
       </div>
+      {% endif %}
+    </div>
+    <div id="hubSearchHint" class="text-muted px-3 py-1 border-bottom bg-light" style="display: none; font-size: 11.5px;">
+      <i class="bi bi-info-circle me-1"></i>Ketik minimal 3 huruf untuk mencari...
     </div>
 
     {# ── Unified Table ── #}
@@ -664,19 +783,21 @@
       <table class="table enterprise-table" id="submissionsUnifiedTable">
         <thead>
           <tr>
+            <th scope="col" style="width: 48px; text-align: center;">NO</th>
             {% if form_def.slug == 'pengajuan-biaya' %}
-            <th scope="col" style="width: 32%;">NO. PENGAJUAN</th>
+            <th scope="col" style="width: 23%;">NO. PENGAJUAN</th>
+            <th scope="col" style="width: 15%;">CABANG</th>
             <th scope="col" style="width: 18%;">KATEGORI</th>
-            <th scope="col" style="width: 20%;">TANGGAL DIAJUKAN</th>
+            <th scope="col" style="width: 14%;">TANGGAL</th>
             <th scope="col" style="width: 18%;">STATUS</th>
-            <th scope="col" style="width: 12%; text-align: right;">AKSI</th>
+            <th scope="col" style="width: 10%; text-align: right;">AKSI</th>
             {% else %}
-            <th scope="col" style="width: 20%;">{% if form_def.slug == 'release-credit-limit' %}NO. PENGAJUAN{% else %}NO. SPK{% endif %}</th>
-            <th scope="col" style="width: 26%;">{% if form_def.slug == 'release-credit-limit' %}TOKO / CUSTOMER{% else %}TOKO / DEALER{% endif %}</th>
-            <th scope="col" style="width: 10%;">{% if form_def.slug == 'release-credit-limit' %}JENIS HOLD{% else %}JENIS{% endif %}</th>
-            <th scope="col" style="width: 16%;">TANGGAL DIAJUKAN</th>
-            <th scope="col" style="width: 20%;">STATUS</th>
-            <th scope="col" style="width: 8%; text-align: right;">AKSI</th>
+            <th scope="col" style="width: 21%;">{% if form_def.slug == 'release-credit-limit' %}NO. PENGAJUAN{% else %}NO. SPK{% endif %}</th>
+            <th scope="col" style="width: 23%;">{% if form_def.slug == 'release-credit-limit' %}TOKO / CUSTOMER{% else %}TOKO / DEALER{% endif %}</th>
+            <th scope="col" style="width: 12%;">{% if form_def.slug == 'release-credit-limit' %}JENIS HOLD{% else %}JENIS{% endif %}</th>
+            <th scope="col" style="width: 14%;">TANGGAL</th>
+            <th scope="col" style="width: 18%;">STATUS</th>
+            <th scope="col" style="width: 10%; text-align: right;">AKSI</th>
             {% endif %}
           </tr>
         </thead>
@@ -684,24 +805,22 @@
           {% if rows %}
             {% for r in rows %}
             <tr>
+              <td class="text-center rw-tabular">
+                <span class="rw-row-num-pill">{{ page_obj.start_index|default:1|add:forloop.counter0 }}</span>
+              </td>
               {% if form_def.slug == 'pengajuan-biaya' %}
               <td>
-                <span class="spk-number-cell">{{ r.spk_no }}</span>
-                {% if r.submission.submitter %}
-                <div class="store-submitter-meta">Diajukan oleh: {{ r.submission.submitter.get_full_name|default:r.submission.submitter.username }}</div>
-                {% endif %}
+                <a href="{{ r.action_url }}" class="spk-number-cell">{{ r.spk_no }}</a>
               </td>
               <td>
-                <span class="badge bg-light text-dark border px-2 py-1 font-monospace" style="font-size: 11.5px;">
-                  {{ r.jenis|default:"Operasional" }}
-                </span>
-                {% if r.cabang %}
-                <div class="text-muted small mt-1" style="font-size: 11px;">Cabang {{ r.cabang }}</div>
-                {% endif %}
+                <span class="rw-branch-chip"><span>{% if r.cabang %}{% if 'cabang' in r.cabang|lower or 'kantor pusat' in r.cabang|lower %}{{ r.cabang }}{% else %}Cabang {{ r.cabang }}{% endif %}{% else %}—{% endif %}</span></span>
               </td>
               <td>
-                <div class="text-dark fw-medium">{{ r.tanggal|date:"d M Y" }}</div>
-                <div class="text-muted small" style="font-size: 11px;">{{ r.tanggal|date:"H:i" }} WIB</div>
+                <span class="rw-kat-chip" title="{{ r.jenis|default:'Operasional' }}">{{ r.jenis|default:"Operasional"|truncatechars:32 }}</span>
+              </td>
+              <td class="rw-tabular text-nowrap">
+                <span class="rw-cell-title">{{ r.tanggal|date:"d M Y" }}</span>
+                <span class="text-muted ms-1" style="font-size: 11.5px;">{{ r.tanggal|date:"H:i" }}</span>
               </td>
               <td>
                 <span class="badge-status {{ r.badge_class }}">
@@ -709,7 +828,7 @@
                   <span>{{ r.status_label }}</span>
                 </span>
                 {% if r.status_subtext %}
-                <div class="text-muted small mt-1" style="font-size: 11px; line-height: 1.3;">{{ r.status_subtext }}</div>
+                <div class="rw-cell-sub">{{ r.status_subtext }}</div>
                 {% endif %}
               </td>
               <td style="text-align: right;">
@@ -740,22 +859,22 @@
               </td>
               {% else %}
               <td>
-                <span class="spk-number-cell">{{ r.spk_no }}</span>
+                <a href="{{ r.action_url }}" class="spk-number-cell">{{ r.spk_no }}</a>
               </td>
               <td>
-                <div class="store-name-cell">{{ r.toko }}</div>
-                {% if r.submission.submitter %}
-                <div class="store-submitter-meta">Diajukan oleh: {{ r.submission.submitter.get_full_name|default:r.submission.submitter.username }}</div>
+                <span class="rw-branch-chip"><span>{{ r.toko|default:"—" }}</span></span>
+                {% if r.cabang %}
+                <div class="rw-cell-sub">{% if 'cabang' in r.cabang|lower or 'kantor pusat' in r.cabang|lower %}{{ r.cabang }}{% else %}Cabang {{ r.cabang }}{% endif %}</div>
                 {% endif %}
               </td>
               <td>
                 <span class="contract-type-pill {% if r.jenis == 'Baru' %}type-baru{% else %}type-perpanjangan{% endif %}">
-                  {{ r.jenis }}
+                  {{ r.jenis|default:"—" }}
                 </span>
               </td>
-              <td>
-                <div class="text-dark fw-medium">{{ r.tanggal|date:"d M Y" }}</div>
-                <div class="text-muted small" style="font-size: 11px;">{{ r.tanggal|date:"H:i" }} WIB</div>
+              <td class="rw-tabular text-nowrap">
+                <span class="rw-cell-title">{{ r.tanggal|date:"d M Y" }}</span>
+                <span class="text-muted ms-1" style="font-size: 11.5px;">{{ r.tanggal|date:"H:i" }}</span>
               </td>
               <td>
                 <span class="badge-status {{ r.badge_class }}" title="{{ r.status_label }}">
@@ -763,7 +882,7 @@
                   <span>{{ r.stage_desc|default:r.status_label }}</span>
                 </span>
                 {% if r.status_subtext %}
-                <div class="status-subtext-meta">{{ r.status_subtext }}</div>
+                <div class="rw-cell-sub">{{ r.status_subtext }}</div>
                 {% endif %}
               </td>
               <td style="text-align: right;">
@@ -797,17 +916,17 @@
             {% endfor %}
           {% else %}
             <tr>
-              <td colspan="{% if form_def.slug == 'pengajuan-biaya' %}5{% else %}6{% endif %}" class="p-0">
+              <td colspan="7" class="p-0">
                 <div class="enterprise-empty-state">
                   <div class="empty-icon-minimal">
                     <i class="bi bi-file-earmark-text"></i>
                   </div>
-                  <h6 class="empty-title">Belum Ada Pengajuan</h6>
+                  <h6 class="empty-title">Data tidak ditemukan</h6>
                   <p class="text-muted text-sm mt-1 mb-0">
                     {% if search_query or status_filter != 'all' and status_filter or stage_filter %}
-                      Tidak ditemukan riwayat kontrak yang sesuai dengan kriteria filter pencarian Anda.
+                      Tidak ditemukan data pengajuan yang sesuai dengan filter pencarian Anda.
                     {% else %}
-                      Belum ada riwayat pengajuan kontrak kerjasama. Klik tombol di kanan atas untuk memulai.
+                      Belum ada riwayat pengajuan. Klik tombol Buat Pengajuan Baru untuk memulai.
                     {% endif %}
                   </p>
                   {% if search_query or status_filter != 'all' and status_filter or stage_filter %}
@@ -828,23 +947,25 @@
     
     {# ── Table Footer: Pagination & Per-Page Controls (Standardized Approval Inbox Pattern) ── #}
     <div class="card-table-footer d-flex flex-column flex-md-row align-items-center justify-content-between gap-3 py-3 px-4 bg-white border-top">
-      {# Sisi Kiri: Hanya Info Teks Ringkasan Data #}
-      <div class="d-flex align-items-center">
-        <span class="pagination-info-text">
+      {# Sisi Kiri: Info Ringkasan & Total Data #}
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="pagination-info-text rw-tabular">
           {% if paginator.count > 0 %}
-            Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ paginator.count }} submissions
+            Menampilkan {{ page_obj.start_index }}–{{ page_obj.end_index }} dari {{ paginator.count }} data
           {% else %}
-            Showing 0 submissions
+            Menampilkan 0–0 dari 0 data
           {% endif %}
         </span>
+        <span class="text-muted" style="font-size: 12px;">&bull;</span>
+        <span class="text-muted rw-tabular" style="font-size: 12.5px; font-weight: 500;">Total: {{ total_count|default:0 }} data</span>
       </div>
 
-      {# Sisi Kanan: Kontrol Dropdown Show + Navigasi Numerik Berjajar #}
-      <div class="d-flex align-items-center gap-3">
+      {# Sisi Kanan: Kontrol Dropdown Tampilkan + Navigasi Numerik Berjajar #}
+      <div class="d-flex flex-wrap align-items-center gap-3">
         <div class="d-flex align-items-center gap-2">
-          <label for="perPageSelect" class="pagination-perpage-label mb-0">Show:</label>
-          <select id="perPageSelect" class="form-select form-select-sm page-len-select" aria-label="Show entries per page">
-            <option value="10" {% if per_page == 10 %}selected{% endif %}>10</option>
+          <label for="perPageSelect" class="pagination-perpage-label mb-0">Tampilkan:</label>
+          <select id="perPageSelect" class="form-select form-select-sm page-len-select" aria-label="Jumlah data per halaman">
+            <option value="15" {% if per_page == 15 %}selected{% endif %}>15</option>
             <option value="25" {% if per_page == 25 %}selected{% endif %}>25</option>
             <option value="50" {% if per_page == 50 %}selected{% endif %}>50</option>
             <option value="100" {% if per_page == 100 %}selected{% endif %}>100</option>
@@ -854,14 +975,14 @@
         {% if page_obj.has_other_pages %}
         <nav aria-label="Navigasi Halaman Pengajuan" class="d-flex align-items-center">
           <ul class="pagination pagination-sm mb-0 align-items-center">
-            {# Tombol Previous #}
+            {# Tombol Sebelumnya #}
             {% if page_obj.has_previous %}
               <li class="page-item">
-                <a class="page-link" href="?{% if query_params_no_page %}{{ query_params_no_page }}&{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Previous" title="Previous Page">&lsaquo;</a>
+                <a class="page-link" href="?{% if query_params_no_page %}{{ query_params_no_page }}&{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Sebelumnya" title="Halaman Sebelumnya">&lsaquo; Sebelumnya</a>
               </li>
             {% else %}
               <li class="page-item disabled">
-                <span class="page-link" aria-hidden="true">&lsaquo;</span>
+                <span class="page-link" aria-hidden="true">&lsaquo; Sebelumnya</span>
               </li>
             {% endif %}
 
@@ -878,14 +999,14 @@
               {% endif %}
             {% endfor %}
 
-            {# Tombol Next #}
+            {# Tombol Berikutnya #}
             {% if page_obj.has_next %}
               <li class="page-item">
-                <a class="page-link" href="?{% if query_params_no_page %}{{ query_params_no_page }}&{% endif %}page={{ page_obj.next_page_number }}" aria-label="Next" title="Next Page">&rsaquo;</a>
+                <a class="page-link" href="?{% if query_params_no_page %}{{ query_params_no_page }}&{% endif %}page={{ page_obj.next_page_number }}" aria-label="Berikutnya" title="Halaman Berikutnya">Berikutnya &rsaquo;</a>
               </li>
             {% else %}
               <li class="page-item disabled">
-                <span class="page-link" aria-hidden="true">&rsaquo;</span>
+                <span class="page-link" aria-hidden="true">Berikutnya &rsaquo;</span>
               </li>
             {% endif %}
           </ul>
@@ -932,6 +1053,293 @@
     </div>
   </div>
 </div>
+
+<!-- Right Drawer: Filter Lanjutan -->
+<div class="offcanvas offcanvas-end border-0 shadow-lg" tabindex="-1" id="hubAdvancedFilterDrawer" aria-labelledby="hubAdvancedFilterDrawerLabel" style="width: 420px; border-top-left-radius: 18px; border-bottom-left-radius: 18px; background-color: #faf9f7;">
+  <div class="offcanvas-header border-bottom px-4 py-3">
+    <h6 class="offcanvas-title fw-bold text-dark d-flex align-items-center gap-2 mb-0" id="hubAdvancedFilterDrawerLabel">
+      <i class="bi bi-sliders2 text-primary"></i>
+      <span>Filter Lanjutan</span>
+    </h6>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup"></button>
+  </div>
+  <div class="offcanvas-body px-4 py-3 d-flex flex-column gap-3">
+    <div class="text-uppercase text-muted fw-bold" style="font-size: 10.5px; letter-spacing: 0.06em;">Unit & Pemohon</div>
+
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1" for="drawerCabangSelect">Cabang</label>
+      <select id="drawerCabangSelect" class="form-select form-select-sm">
+        <option value="">Semua Cabang</option>
+        {% for cab in cabang_options %}
+        <option value="{{ cab }}" {% if cabang_filter == cab %}selected{% endif %}>{{ cab }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1" for="drawerPemohonSelect">Pemohon</label>
+      <select id="drawerPemohonSelect" class="form-select form-select-sm">
+        <option value="">Semua Pemohon</option>
+        {% for pm in pemohon_options %}
+        <option value="{{ pm.id }}" {% if pemohon_filter == pm.id|stringformat:'s' %}selected{% endif %}>{{ pm.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    {% if form_def.slug != 'permohonan-kontrak' %}
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1" for="drawerTahapanAktifSelect">Posisi Tahapan Saat Ini</label>
+      <select id="drawerTahapanAktifSelect" class="form-select form-select-sm">
+        <option value="">Semua Tahapan</option>
+        {% for stg in tahapan_options %}
+        <option value="{{ stg.id }}" {% if tahapan_aktif_filter == stg.id|stringformat:'s' %}selected{% endif %}>{{ stg.order }}. {{ stg.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+
+    {% if form_def.slug == 'pengajuan-biaya' %}
+    <hr class="my-1 border-light">
+    <div class="text-uppercase text-muted fw-bold" style="font-size: 10.5px; letter-spacing: 0.06em;">Detail Pengajuan Biaya</div>
+
+    {% if kategori_options %}
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1" for="drawerKategoriSelect">Kategori Barang</label>
+      <select id="drawerKategoriSelect" class="form-select form-select-sm">
+        <option value="">Semua Kategori</option>
+        {% for kat in kategori_options %}
+        <option value="{{ kat }}" {% if kategori_filter == kat %}selected{% endif %}>{{ kat }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+
+    {% if jenis_pengajuan_options %}
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1" for="drawerJenisPengajuanSelect">Jenis Pengajuan</label>
+      <select id="drawerJenisPengajuanSelect" class="form-select form-select-sm">
+        <option value="">Semua Jenis</option>
+        {% for jp in jenis_pengajuan_options %}
+        <option value="{{ jp }}" {% if jenis_pengajuan_filter == jp %}selected{% endif %}>{{ jp }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+
+    {% if metode_options %}
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1" for="drawerMetodeSelect">Metode Pembayaran</label>
+      <select id="drawerMetodeSelect" class="form-select form-select-sm">
+        <option value="">Semua Metode</option>
+        {% for mp in metode_options %}
+        <option value="{{ mp }}" {% if metode_filter == mp %}selected{% endif %}>{{ mp }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+
+    {% if pic_options %}
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1" for="drawerPicSelect">PIC Pusat</label>
+      <select id="drawerPicSelect" class="form-select form-select-sm">
+        <option value="">Semua PIC Pusat</option>
+        {% for p in pic_options %}
+        <option value="{{ p }}" {% if pic_filter == p %}selected{% endif %}>{{ p }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+
+    <div class="row g-2">
+      <div class="col-6">
+        <label class="form-label small fw-semibold text-dark mb-1" for="drawerStatusTransferSelect">Status Transfer</label>
+        <select id="drawerStatusTransferSelect" class="form-select form-select-sm">
+          <option value="">Semua</option>
+          <option value="sudah" {% if status_transfer_filter == 'sudah' %}selected{% endif %}>Sudah Ditransfer</option>
+          <option value="belum" {% if status_transfer_filter == 'belum' %}selected{% endif %}>Belum Ditransfer</option>
+        </select>
+      </div>
+      <div class="col-6">
+        <label class="form-label small fw-semibold text-dark mb-1" for="drawerGmModeSelect">Approval GM</label>
+        <select id="drawerGmModeSelect" class="form-select form-select-sm">
+          <option value="">Semua Mode</option>
+          <option value="digital" {% if gm_mode_filter == 'digital' %}selected{% endif %}>Digital</option>
+          <option value="manual" {% if gm_mode_filter == 'manual' %}selected{% endif %}>Manual (TTD)</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1">Rentang Nominal (Rp)</label>
+      <div class="row g-2">
+        <div class="col-6">
+          <input type="number" id="drawerNominalMin" class="form-control form-control-sm" min="0" step="10000" placeholder="Min (Rp)" value="{{ nominal_min }}">
+        </div>
+        <div class="col-6">
+          <input type="number" id="drawerNominalMax" class="form-control form-control-sm" min="0" step="10000" placeholder="Maks (Rp)" value="{{ nominal_max }}">
+        </div>
+      </div>
+    </div>
+    {% elif form_def.slug == 'release-credit-limit' %}
+    <hr class="my-1 border-light">
+    <div class="text-uppercase text-muted fw-bold" style="font-size: 10.5px; letter-spacing: 0.06em;">Detail Release Credit Limit</div>
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1" for="drawerTokoInput">Toko / Customer / Kode JDE</label>
+      <input type="text" id="drawerTokoInput" class="form-control form-control-sm" placeholder="Nama toko, customer, atau kode JDE..." value="{{ toko_filter }}">
+    </div>
+    <div class="row g-2">
+      <div class="col-6">
+        <label class="form-label small fw-semibold text-dark mb-1" for="drawerJenisSelect">Jenis Hold</label>
+        <select id="drawerJenisSelect" class="form-select form-select-sm">
+          <option value="">Semua Jenis Hold</option>
+          {% for jns in jenis_options %}
+          <option value="{{ jns }}" {% if jenis_filter == jns %}selected{% endif %}>{{ jns }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6">
+        <label class="form-label small fw-semibold text-dark mb-1" for="drawerJenisSoSelect">Jenis SO</label>
+        <select id="drawerJenisSoSelect" class="form-select form-select-sm">
+          <option value="">Semua Jenis SO</option>
+          {% for jso in jenis_so_options %}
+          <option value="{{ jso }}" {% if jenis_so_filter == jso %}selected{% endif %}>{{ jso }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="row g-2">
+      <div class="col-6">
+        <label class="form-label small fw-semibold text-dark mb-1" for="drawerJenisProdukSelect">Jenis Produk</label>
+        <select id="drawerJenisProdukSelect" class="form-select form-select-sm">
+          <option value="">Semua Produk</option>
+          {% for jprod in jenis_produk_options %}
+          <option value="{{ jprod }}" {% if jenis_produk_filter == jprod %}selected{% endif %}>{{ jprod }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6">
+        <label class="form-label small fw-semibold text-dark mb-1" for="drawerBrandSelect">Brand</label>
+        <select id="drawerBrandSelect" class="form-select form-select-sm">
+          <option value="">Semua Brand</option>
+          {% for br in brand_options %}
+          <option value="{{ br }}" {% if brand_filter == br %}selected{% endif %}>{{ br }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1">Rentang Total SO (Rp)</label>
+      <div class="row g-2">
+        <div class="col-6">
+          <input type="number" id="drawerNominalMin" class="form-control form-control-sm" min="0" step="10000" placeholder="Min (Rp)" value="{{ nominal_min }}">
+        </div>
+        <div class="col-6">
+          <input type="number" id="drawerNominalMax" class="form-control form-control-sm" min="0" step="10000" placeholder="Maks (Rp)" value="{{ nominal_max }}">
+        </div>
+      </div>
+    </div>
+    {% elif form_def.slug == 'permohonan-kontrak' %}
+    <hr class="my-1 border-light">
+    <div class="text-uppercase text-muted fw-bold" style="font-size: 10.5px; letter-spacing: 0.06em;">Detail Kontrak Toko</div>
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1" for="drawerTokoInput">Toko / Dealer / Kode JDE</label>
+      <input type="text" id="drawerTokoInput" class="form-control form-control-sm" placeholder="Nama toko, dealer, atau kode JDE..." value="{{ toko_filter }}">
+    </div>
+    <div class="row g-2">
+      <div class="col-6">
+        <label class="form-label small fw-semibold text-dark mb-1" for="drawerJenisSelect">Jenis Kontrak</label>
+        <select id="drawerJenisSelect" class="form-select form-select-sm">
+          <option value="">Semua Jenis</option>
+          {% for jns in jenis_options %}
+          <option value="{{ jns }}" {% if jenis_filter == jns %}selected{% endif %}>{{ jns }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6">
+        <label class="form-label small fw-semibold text-dark mb-1" for="drawerAlurKontrakSelect">Alur Proses</label>
+        <select id="drawerAlurKontrakSelect" class="form-select form-select-sm">
+          <option value="">Semua Alur</option>
+          <option value="digital" {% if alur_kontrak_filter == 'digital' %}selected{% endif %}>Digital</option>
+          <option value="manual" {% if alur_kontrak_filter == 'manual' %}selected{% endif %}>Manual / Offline</option>
+        </select>
+      </div>
+    </div>
+    <div class="row g-2">
+      <div class="col-6">
+        <label class="form-label small fw-semibold text-dark mb-1" for="drawerChannelSelect">Channel Distribusi</label>
+        <select id="drawerChannelSelect" class="form-select form-select-sm">
+          <option value="">Semua Channel</option>
+          {% for ch in channel_options %}
+          <option value="{{ ch }}" {% if channel_filter == ch %}selected{% endif %}>{{ ch }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6">
+        <label class="form-label small fw-semibold text-dark mb-1" for="drawerBrandSelect">Brand Produk</label>
+        <select id="drawerBrandSelect" class="form-select form-select-sm">
+          <option value="">Semua Brand</option>
+          {% for br in brand_options %}
+          <option value="{{ br }}" {% if brand_filter == br %}selected{% endif %}>{{ br }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="row g-2">
+      <div class="col-6">
+        <label class="form-label small fw-semibold text-dark mb-1" for="drawerPerusahaanSelect">Perusahaan</label>
+        <select id="drawerPerusahaanSelect" class="form-select form-select-sm">
+          <option value="">Semua Perusahaan</option>
+          {% for pr in perusahaan_options %}
+          <option value="{{ pr }}" {% if perusahaan_filter == pr %}selected{% endif %}>{{ pr }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6">
+        <label class="form-label small fw-semibold text-dark mb-1" for="drawerJenisPencairanSelect">Pencairan Insentif</label>
+        <select id="drawerJenisPencairanSelect" class="form-select form-select-sm">
+          <option value="">Semua Jenis</option>
+          {% for jpi in jenis_pencairan_options %}
+          <option value="{{ jpi }}" {% if jenis_pencairan_filter == jpi %}selected{% endif %}>{{ jpi }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    {% endif %}
+
+    <hr class="my-1 border-light">
+    <div class="text-uppercase text-muted fw-bold" style="font-size: 10.5px; letter-spacing: 0.06em;">Periode Pengajuan</div>
+
+    <div>
+      <div class="row g-2">
+        <div class="col-6">
+          <label class="form-label text-muted mb-1" style="font-size: 11.5px;" for="drawerDateFrom">Dari Tanggal</label>
+          <input type="date" id="drawerDateFrom" class="form-control form-control-sm" value="{{ date_from }}">
+        </div>
+        <div class="col-6">
+          <label class="form-label text-muted mb-1" style="font-size: 11.5px;" for="drawerDateTo">Sampai Tanggal</label>
+          <input type="date" id="drawerDateTo" class="form-control form-control-sm" value="{{ date_to }}">
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <label class="form-label text-muted mb-1" style="font-size: 11.5px;">Pilihan Cepat Periode</label>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary js-drawer-date-preset" data-preset="today">Hari Ini</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary js-drawer-date-preset" data-preset="7d">7 Hari Terakhir</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary js-drawer-date-preset" data-preset="month">Bulan Ini</button>
+      </div>
+    </div>
+  </div>
+  <div class="offcanvas-footer border-top px-4 py-3 d-flex align-items-center justify-content-between gap-2 bg-light">
+    <button type="button" id="btnDrawerResetFilter" class="btn btn-sm btn-outline-secondary px-3">
+      <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Filter
+    </button>
+    <button type="button" id="btnDrawerApplyFilter" class="btn btn-sm btn-primary px-4 fw-semibold">
+      <i class="bi bi-check2 me-1"></i>Terapkan Filter
+    </button>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -943,6 +1351,32 @@ document.addEventListener('DOMContentLoaded', function() {
     const searchHintEl = document.getElementById('hubSearchHint');
     const statusSelect = document.getElementById('hubStatusSelect');
     const stageSelect = document.getElementById('hubStageFilterSelect');
+    const sortSelect = document.getElementById('hubSortSelect');
+    const resetFilterBtn = document.getElementById('hubResetFilterBtn');
+    const dateFromInput = document.getElementById('hubFilterDateFrom');
+    const dateToInput = document.getElementById('hubFilterDateTo');
+    const cabangInput = document.getElementById('hubFilterCabang');
+    const kategoriInput = document.getElementById('hubFilterKategori');
+    const jenisInput = document.getElementById('hubFilterJenis');
+    const pemohonInput = document.getElementById('hubFilterPemohon');
+    const tahapanAktifInput = document.getElementById('hubFilterTahapanAktif');
+    const jenisPengajuanInput = document.getElementById('hubFilterJenisPengajuan');
+    const metodeInput = document.getElementById('hubFilterMetode');
+    const picInput = document.getElementById('hubFilterPic');
+    const statusTransferInput = document.getElementById('hubFilterStatusTransfer');
+    const gmModeInput = document.getElementById('hubFilterGmMode');
+    const nominalMinInput = document.getElementById('hubFilterNominalMin');
+    const nominalMaxInput = document.getElementById('hubFilterNominalMax');
+    const brandInput = document.getElementById('hubFilterBrand');
+    const perusahaanInput = document.getElementById('hubFilterPerusahaan');
+    const channelInput = document.getElementById('hubFilterChannel');
+    const jenisPencairanInput = document.getElementById('hubFilterJenisPencairan');
+    const alurKontrakInput = document.getElementById('hubFilterAlurKontrak');
+    const jenisProdukInput = document.getElementById('hubFilterJenisProduk');
+    const jenisSoInput = document.getElementById('hubFilterJenisSo');
+    const tokoInput = document.getElementById('hubFilterToko');
+    const drawerFilterBadge = document.getElementById('drawerFilterBadge');
+    const drawerEl = document.getElementById('hubAdvancedFilterDrawer');
     const table = document.getElementById('submissionsUnifiedTable');
     const enterpriseCard = document.querySelector('.enterprise-card');
     if (!filterForm || !table) return;
@@ -974,6 +1408,38 @@ document.addEventListener('DOMContentLoaded', function() {
         if (statusSelect && statusSelect.value) {
             params.set('status', statusSelect.value);
         }
+        if (sortSelect && sortSelect.value && sortSelect.value !== 'newest') {
+            params.set('sort', sortSelect.value);
+        }
+        const drawerParamPairs = [
+            ['date_from', dateFromInput],
+            ['date_to', dateToInput],
+            ['cabang', cabangInput],
+            ['kategori', kategoriInput],
+            ['jenis', jenisInput],
+            ['pemohon', pemohonInput],
+            ['tahapan_aktif', tahapanAktifInput],
+            ['jenis_pengajuan', jenisPengajuanInput],
+            ['metode', metodeInput],
+            ['pic', picInput],
+            ['status_transfer', statusTransferInput],
+            ['gm_mode', gmModeInput],
+            ['nominal_min', nominalMinInput],
+            ['nominal_max', nominalMaxInput],
+            ['brand', brandInput],
+            ['perusahaan', perusahaanInput],
+            ['channel', channelInput],
+            ['jenis_pencairan', jenisPencairanInput],
+            ['alur_kontrak', alurKontrakInput],
+            ['jenis_produk', jenisProdukInput],
+            ['jenis_so', jenisSoInput],
+            ['toko', tokoInput]
+        ];
+        drawerParamPairs.forEach(function(pair) {
+            if (pair[1] && pair[1].value) {
+                params.set(pair[0], pair[1].value);
+            }
+        });
         const perPageInput = document.getElementById('hubFilterPerPage');
         if (perPageInput && perPageInput.value) {
             params.set('per_page', perPageInput.value);
@@ -1042,6 +1508,26 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             activeSearchQuery = effectiveQ;
+            const drawerHiddenInputs = [
+                dateFromInput, dateToInput, cabangInput, kategoriInput, jenisInput,
+                pemohonInput, tahapanAktifInput, jenisPengajuanInput, metodeInput,
+                picInput, statusTransferInput, gmModeInput, nominalMinInput,
+                nominalMaxInput, brandInput, perusahaanInput, channelInput,
+                jenisPencairanInput, alurKontrakInput, jenisProdukInput,
+                jenisSoInput, tokoInput
+            ];
+            const hasDrawerFilter = drawerHiddenInputs.some(function(el) { return Boolean(el && el.value); });
+            if (drawerFilterBadge) {
+                drawerFilterBadge.classList.toggle('d-none', !hasDrawerFilter);
+            }
+            if (resetFilterBtn) {
+                const hasFilter = (effectiveQ.length >= 3) ||
+                    (stageSelect && stageSelect.value) ||
+                    (statusSelect && statusSelect.value) ||
+                    hasDrawerFilter ||
+                    (sortSelect && sortSelect.value && sortSelect.value !== 'newest');
+                resetFilterBtn.classList.toggle('d-none', !hasFilter);
+            }
             window.history.replaceState(null, '', targetUrl);
             bindDynamicEvents();
         } catch (err) {
@@ -1067,6 +1553,103 @@ document.addEventListener('DOMContentLoaded', function() {
         stageSelect.addEventListener('change', function() {
             executeLiveSearch(1);
         });
+    }
+    if (sortSelect) {
+        sortSelect.addEventListener('change', function() {
+            executeLiveSearch(1);
+        });
+    }
+
+    // Right Drawer (Filter Lanjutan Lengkap - Per Workflow + Rentang Tanggal) sync & actions
+    if (drawerEl) {
+        const drawerBindings = [
+            ['drawerCabangSelect', cabangInput],
+            ['drawerKategoriSelect', kategoriInput],
+            ['drawerJenisSelect', jenisInput],
+            ['drawerPemohonSelect', pemohonInput],
+            ['drawerTahapanAktifSelect', tahapanAktifInput],
+            ['drawerJenisPengajuanSelect', jenisPengajuanInput],
+            ['drawerMetodeSelect', metodeInput],
+            ['drawerPicSelect', picInput],
+            ['drawerStatusTransferSelect', statusTransferInput],
+            ['drawerGmModeSelect', gmModeInput],
+            ['drawerNominalMin', nominalMinInput],
+            ['drawerNominalMax', nominalMaxInput],
+            ['drawerBrandSelect', brandInput],
+            ['drawerPerusahaanSelect', perusahaanInput],
+            ['drawerChannelSelect', channelInput],
+            ['drawerJenisPencairanSelect', jenisPencairanInput],
+            ['drawerAlurKontrakSelect', alurKontrakInput],
+            ['drawerJenisProdukSelect', jenisProdukInput],
+            ['drawerJenisSoSelect', jenisSoInput],
+            ['drawerTokoInput', tokoInput],
+            ['drawerDateFrom', dateFromInput],
+            ['drawerDateTo', dateToInput]
+        ];
+        const btnApplyDrawer = document.getElementById('btnDrawerApplyFilter');
+        const btnResetDrawer = document.getElementById('btnDrawerResetFilter');
+
+        function toIsoDate(dt) {
+            const y = dt.getFullYear();
+            const m = String(dt.getMonth() + 1).padStart(2, '0');
+            const d = String(dt.getDate()).padStart(2, '0');
+            return y + '-' + m + '-' + d;
+        }
+
+        drawerEl.querySelectorAll('.js-drawer-date-preset').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                const dDateFrom = document.getElementById('drawerDateFrom');
+                const dDateTo = document.getElementById('drawerDateTo');
+                const preset = this.getAttribute('data-preset');
+                const now = new Date();
+                let fromDt = new Date(now);
+                if (preset === '7d') {
+                    fromDt.setDate(now.getDate() - 6);
+                } else if (preset === 'month') {
+                    fromDt = new Date(now.getFullYear(), now.getMonth(), 1);
+                }
+                if (dDateFrom) dDateFrom.value = toIsoDate(fromDt);
+                if (dDateTo) dDateTo.value = toIsoDate(now);
+            });
+        });
+
+        drawerEl.addEventListener('show.bs.offcanvas', function() {
+            drawerBindings.forEach(function(pair) {
+                const dEl = document.getElementById(pair[0]);
+                if (dEl && pair[1]) dEl.value = pair[1].value;
+            });
+        });
+
+        if (btnApplyDrawer) {
+            btnApplyDrawer.addEventListener('click', function() {
+                drawerBindings.forEach(function(pair) {
+                    const dEl = document.getElementById(pair[0]);
+                    if (pair[1] && dEl) pair[1].value = dEl.value;
+                });
+
+                if (window.bootstrap && window.bootstrap.Offcanvas) {
+                    const inst = window.bootstrap.Offcanvas.getInstance(drawerEl);
+                    if (inst) inst.hide();
+                }
+                executeLiveSearch(1);
+            });
+        }
+
+        if (btnResetDrawer) {
+            btnResetDrawer.addEventListener('click', function() {
+                drawerBindings.forEach(function(pair) {
+                    const dEl = document.getElementById(pair[0]);
+                    if (dEl) dEl.value = '';
+                    if (pair[1]) pair[1].value = '';
+                });
+
+                if (window.bootstrap && window.bootstrap.Offcanvas) {
+                    const inst = window.bootstrap.Offcanvas.getInstance(drawerEl);
+                    if (inst) inst.hide();
+                }
+                executeLiveSearch(1);
+            });
+        }
     }
 
     // 2. Live Search (Min. 3 Karakter, Debounce 300ms, Anti-Race Condition)
@@ -1254,6 +1837,28 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }
+});
+</script>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js" integrity="sha384-k5vbMeKHbxEZ0AEBTSdR7UjAgWCcUfrS8c0c5b2AfIh7olfhNkyCZYwOfzOQhauK" crossorigin="anonymous"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js" integrity="sha384-PgPBH0hy6DTJwu7pTf6bkRqPlf/+pjUBExpr/eIfzszlGYFlF9Wi9VTAJODPhgCO" crossorigin="anonymous"></script>
+<script>
+$(function () {
+  var $tbl = $('#submissionsUnifiedTable');
+  if ($tbl.length && $tbl.find('tbody tr').length && !$tbl.find('tbody tr td[colspan]').length) {
+    $tbl.DataTable({
+      paging: false,
+      info: false,
+      searching: false,
+      autoWidth: false,
+      order: [],
+      columnDefs: [{ orderable: false, targets: [0, -1] }],
+      language: {
+        emptyTable: 'Belum ada data pengajuan.',
+        zeroRecords: 'Tidak ada data yang cocok.'
+      }
+    });
+  }
 });
 </script>
 {% include 'django_forms_workflows/partials/_finance_export_biaya_modal.html' %}

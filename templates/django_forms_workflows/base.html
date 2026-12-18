@@ -13,11 +13,16 @@
     <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/font/bootstrap-icons.min.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/font/bootstrap-icons.min.css' %}">
 
+    <!-- Modern Enterprise Font (Plus Jakarta Sans) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
     <!-- Form alignment, spacing & responsive polish -->
     <link rel="stylesheet" href="{% static 'django_forms_workflows/css/forms.css' %}">
 
     <!-- Enterprise Base Layout Stylesheet -->
-    <link rel="stylesheet" href="{% static 'css/base-layout.css' %}?v=20261208_v3">
+    <link rel="stylesheet" href="{% static 'css/base-layout.css' %}?v=20261217_v18">
     <link rel="stylesheet" href="{% static 'django_forms_workflows/css/kontrak-form.css' %}?v=20261216_clean_ui_v1">
 
     {% block extra_css %}{% endblock %}
@@ -26,13 +31,18 @@
     <!-- Smooth Top Navigation Progress Bar -->
     <div id="navProgressBar" aria-hidden="true"></div>
 
-    <!-- Loading Overlay -->
-    <div id="loadingOverlay">
-        <div class="text-center">
-            <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;" role="status">
-                <span class="visually-hidden">Loading...</span>
+    <!-- Global Loading Overlay -->
+    <div id="loadingOverlay" role="status" aria-live="polite">
+        <div class="rw-loader-card">
+            <div class="rw-loader-orbit" aria-hidden="true">
+                <span class="rw-loader-ring rw-loader-ring-outer"></span>
+                <span class="rw-loader-ring rw-loader-ring-inner"></span>
+                <span class="rw-loader-core">
+                    <i class="bi bi-diagram-3-fill"></i>
+                </span>
             </div>
-            <p class="mt-3 text-muted" id="loadingMessage">Processing...</p>
+            <p class="rw-loader-title mb-1" id="loadingMessage">Memproses...</p>
+            <span class="rw-loader-subtitle">Mohon tunggu sebentar</span>
         </div>
     </div>
 
@@ -51,7 +61,7 @@
             {% if user.is_authenticated %}
             <header class="topbar-wrapper">
                 <div class="topbar-left d-flex align-items-center gap-2">
-                    <button class="btn btn-icon-subtle d-lg-none" id="mobileSidebarToggle" type="button" aria-label="Toggle navigation">
+                    <button class="btn btn-icon-subtle" id="mobileSidebarToggle" type="button" title="Tutup / Buka Sidebar" aria-label="Tutup atau buka sidebar" style="border: 1px solid #e7e4de; background-color: #faf9f7;">
                         <i class="bi bi-list fs-5"></i>
                     </button>
                     <div class="topbar-breadcrumb">
@@ -89,14 +99,11 @@
             <!-- Content Area -->
             <main class="content-body">
                 <div class="content-body-inner">
-                    <!-- Messages -->
+                    <!-- Messages (rendered via uniform Global Popup; non-popup info stays inline) -->
                     {% if messages %}
-                        <div class="mb-4">
+                        <div id="rwServerMessagesPayload" class="d-none">
                             {% for message in messages %}
-                                <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-                                    {{ message }}
-                                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                                </div>
+                                <div data-tags="{{ message.tags }}" data-text="{{ message }}"></div>
                             {% endfor %}
                         </div>
                     {% endif %}
@@ -117,9 +124,54 @@
     </div>
     {% endblock %}
 
+    <!-- Global Uniform Popup Modal (Confirm / Success / Error / Warning) -->
+    <div class="modal fade" id="rwGlobalPopupModal" tabindex="-1" aria-labelledby="rwGlobalPopupTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
+            <div class="modal-content border-0 shadow-lg" style="background-color: #faf9f7; border: 1px solid #e7e4de !important; border-radius: 16px; overflow: hidden;">
+                <div class="modal-body p-4 text-center">
+                    <div id="rwGlobalPopupIconWrap" class="mx-auto mb-3 d-inline-flex align-items-center justify-content-center" style="width: 52px; height: 52px; border-radius: 50%; background-color: #eff6ff; color: #3fa2f6;">
+                        <i id="rwGlobalPopupIcon" class="bi bi-question-circle fs-3"></i>
+                    </div>
+                    <h5 id="rwGlobalPopupTitle" class="fw-bold mb-2" style="color: #1c1917; font-size: 16.5px;">Konfirmasi</h5>
+                    <p id="rwGlobalPopupMessage" class="mb-0" style="color: #57534e; font-size: 13.5px; line-height: 1.55;"></p>
+                </div>
+                <div id="rwGlobalPopupFooter" class="modal-footer border-0 pt-0 pb-4 px-4 d-flex justify-content-center gap-2">
+                    <button type="button" id="rwGlobalPopupCancelBtn" class="btn btn-sm btn-outline-secondary px-3 fw-semibold" style="height: 36px; border-radius: 10px;" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" id="rwGlobalPopupConfirmBtn" class="btn btn-sm btn-primary px-4 fw-semibold" style="height: 36px; border-radius: 10px;">Ya, Lanjutkan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Bootstrap 5 JS Bundle & Base UI Helper -->
     <script src="{% static 'vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
-    <script src="{% static 'js/base-ui.js' %}?v=20261207_lazy_v4"></script>
+    <script src="{% static 'js/base-ui.js' %}?v=20261217_v2"></script>
+    <script>
+    (function() {
+        var btn = document.getElementById('mobileSidebarToggle');
+        var sb = document.querySelector('.sidebar-wrapper');
+        var bd = document.getElementById('sidebarBackdrop');
+        try {
+            if (window.innerWidth >= 992 && localStorage.getItem('rw_sidebar_collapsed') === '1') {
+                document.body.classList.add('sidebar-collapsed');
+            }
+        } catch (e) {}
+        if (btn && sb && !btn.dataset.rwBound) {
+            btn.dataset.rwBound = '1';
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (window.innerWidth >= 992) {
+                    var collapsed = document.body.classList.toggle('sidebar-collapsed');
+                    try { localStorage.setItem('rw_sidebar_collapsed', collapsed ? '1' : '0'); } catch (err) {}
+                } else {
+                    sb.classList.toggle('show');
+                    if (bd) bd.classList.toggle('show');
+                }
+            });
+        }
+    })();
+    </script>
     <script src="{% static 'django_forms_workflows/js/kontrak-grid-widget.js' %}?v=20261216_clean_ui_v1"></script>
     {% block extra_js %}{% endblock %}
 </body>
