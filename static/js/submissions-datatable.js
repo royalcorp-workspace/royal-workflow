@@ -24,9 +24,11 @@
         var info = table.page.info();
 
         // 1. Info text
-        var infoText = 'Showing ' + (info.recordsTotal > 0 ? (info.start + 1) : 0) + ' to ' + info.end + ' of ' + info.recordsDisplay + ' submissions';
+        var infoText = info.recordsDisplay > 0
+            ? ('Menampilkan ' + (info.start + 1) + '–' + info.end + ' dari ' + info.recordsDisplay + ' data')
+            : 'Menampilkan 0–0 dari 0 data';
         if (info.recordsTotal !== info.recordsDisplay) {
-            infoText += ' (filtered from ' + info.recordsTotal + ' total)';
+            infoText += ' (difilter dari ' + info.recordsTotal + ' total data)';
         }
         $('#footerInfoSlot').html('<span class="dataTables_info">' + infoText + '</span>');
 
@@ -34,11 +36,12 @@
         var $controls = $('<div class="d-flex align-items-center gap-3"></div>');
 
         var lengthHtml = '<div class="d-flex align-items-center gap-2 me-1">' +
-            '<label class="text-muted small mb-0" style="font-size: 12px;">Show:</label>' +
+            '<label class="text-muted small mb-0" style="font-size: 12px;">Tampilkan:</label>' +
             '<select class="form-select form-select-sm page-len-select" id="customLengthSelect">' +
             '<option value="15">15</option>' +
-            '<option value="30">30</option>' +
+            '<option value="25">25</option>' +
             '<option value="50">50</option>' +
+            '<option value="100">100</option>' +
             '</select>' +
             '</div>';
         var $lengthSelect = $(lengthHtml);
@@ -55,8 +58,8 @@
         var currentPage = info.page;
         var $ul = $('<ul class="pagination pagination-sm mb-0"></ul>');
 
-        // Previous button
-        var $prevLi = $('<li class="page-item ' + (currentPage === 0 ? 'disabled' : '') + '"><a class="page-link" href="#">&lsaquo;</a></li>');
+        // Tombol Sebelumnya
+        var $prevLi = $('<li class="page-item ' + (currentPage === 0 ? 'disabled' : '') + '"><a class="page-link" href="#">&lsaquo; Sebelumnya</a></li>');
         $prevLi.find('a').on('click', function(e) {
             e.preventDefault();
             if (currentPage > 0) table.page('previous').draw('page');
@@ -82,8 +85,8 @@
             $ul.append($pLi);
         }
 
-        // Next button
-        var $nextLi = $('<li class="page-item ' + (currentPage >= totalPages - 1 || totalPages === 0 ? 'disabled' : '') + '"><a class="page-link" href="#">&rsaquo;</a></li>');
+        // Tombol Berikutnya
+        var $nextLi = $('<li class="page-item ' + (currentPage >= totalPages - 1 || totalPages === 0 ? 'disabled' : '') + '"><a class="page-link" href="#">Berikutnya &rsaquo;</a></li>');
         $nextLi.find('a').on('click', function(e) {
             e.preventDefault();
             if (currentPage < totalPages - 1) table.page('next').draw('page');
@@ -225,9 +228,10 @@
             extraColTargets.push($(this).index());
         });
 
-        var actionColIdx = hasExport ? (5 + extraColTargets.length + 1) : (4 + extraColTargets.length + 1);
+        var actionColIdx = hasExport ? (6 + extraColTargets.length + 1) : (5 + extraColTargets.length + 1);
+        var rowNumColIdx = hasExport ? 1 : 0;
         var colDefs = [
-            { orderable: false, targets: [actionColIdx] }
+            { orderable: false, targets: [rowNumColIdx, actionColIdx] }
         ];
         if (hasExport) {
             colDefs.push({ orderable: false, targets: 0 });
@@ -245,6 +249,16 @@
                 className: 'text-center align-middle'
             });
         }
+        columnsConfig.push({
+            data: null,
+            name: '',
+            orderable: false,
+            className: 'text-center align-middle rw-tabular',
+            render: function(data, type, row, meta) {
+                var num = (meta.settings && meta.settings._iDisplayStart ? meta.settings._iDisplayStart : 0) + meta.row + 1;
+                return '<span class="rw-row-num-pill">' + num + '</span>';
+            }
+        });
 
         columnsConfig.push(
             {
@@ -331,19 +345,19 @@
                 }
             },
             columns: columnsConfig,
-            order: [[hasExport ? 5 : 4, 'desc']],
+            order: [[hasExport ? 6 : 5, 'desc']],
             columnDefs: colDefs,
             pageLength: savedPageLen,
             dom: 'tr',
             language: {
                 search: '',
-                searchPlaceholder: 'Search submissions...',
-                emptyTable: 'No submissions found.',
-                zeroRecords: 'No matching submissions found.',
-                info: 'Showing _START_ to _END_ of _TOTAL_ submissions',
-                infoEmpty: 'Showing 0 to 0 of 0 submissions',
-                infoFiltered: '(filtered from _MAX_ total submissions)',
-                processing: '<div class="text-center py-3"><div class="spinner-border spinner-border-sm text-secondary" role="status"></div> <span class="ms-1 small text-muted">Loading…</span></div>',
+                searchPlaceholder: 'Cari pengajuan...',
+                emptyTable: 'Data tidak ditemukan.',
+                zeroRecords: 'Data tidak ditemukan.',
+                info: 'Menampilkan _START_–_END_ dari _TOTAL_ data',
+                infoEmpty: 'Menampilkan 0–0 dari 0 data',
+                infoFiltered: '(difilter dari _MAX_ total data)',
+                processing: '<div class="text-center py-3"><div class="spinner-border spinner-border-sm text-secondary" role="status"></div> <span class="ms-1 small text-muted">Memuat…</span></div>',
                 paginate: {
                     first: '&laquo;',
                     last: '&raquo;',

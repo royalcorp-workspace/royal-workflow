@@ -51,6 +51,9 @@
          * Format integer as Rupiah display string
          */
         function formatRupiahDisplay(num) {
+            if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.formatRupiah === 'function') {
+                return window.RoyalWorkflowUI.formatRupiah(num, true);
+            }
             if (!num || num === 0) return 'Rp 0';
             return 'Rp ' + String(num).replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1.');
         }
@@ -757,6 +760,31 @@
         }
 
         // ═══ Hydration: Load existing data ONLY for explicit draft / revision / POST re-render ═══
+
+        function clearStaleAutoCreatedDraftId() {
+            const params = new URLSearchParams(window.location.search || '');
+            const hasUrlContext = Boolean(
+                params.get('draft_id')
+                || params.get('draft')
+                || params.get('revision_id')
+                || params.get('revision')
+                || document.getElementById('rcl_posted_so_items_data')
+                || document.getElementById('active_server_revision_data')
+            );
+            if (!hasUrlContext) {
+                formEl.querySelectorAll('input[name="draft_id"][data-auto-created-draft="1"]').forEach((el) => el.remove());
+                if (window.formEnhancements) {
+                    window.formEnhancements.activeDraftId = null;
+                }
+            }
+        }
+
+        clearStaleAutoCreatedDraftId();
+        window.addEventListener('pageshow', (event) => {
+            if (event && event.persisted) {
+                clearStaleAutoCreatedDraftId();
+            }
+        });
 
         /**
          * Determine whether current page is an explicit draft, revision, or failed-POST re-render

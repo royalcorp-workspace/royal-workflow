@@ -1,367 +1,485 @@
 {% extends "django_forms_workflows/base.html" %}
 {% load static %}
 
-{% block title %}Analytics Dashboard — {{ site_name }}{% endblock %}
+{% block title %}Dashboard{% endblock %}
 
 {% block extra_css %}
 <style>
-    .stat-card { border-left: 4px solid; border-radius: 8px; transition: transform 0.15s, box-shadow 0.15s; }
-    .stat-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
-    .stat-card .stat-value { font-size: 2rem; font-weight: 700; }
-    .stat-card .stat-label { font-size: 0.8rem; color: #6c757d; text-transform: uppercase; letter-spacing: 0.05em; }
-    .stat-card.border-primary   { border-left-color: #0d6efd !important; }
-    .stat-card.border-warning   { border-left-color: #ffc107 !important; }
-    .stat-card.border-success   { border-left-color: #198754 !important; }
-    .stat-card.border-danger    { border-left-color: #dc3545 !important; }
-    .stat-card.border-secondary { border-left-color: #6c757d !important; }
-    .stat-card.border-info      { border-left-color: #0dcaf0 !important; }
-    .chart-container { position: relative; height: 300px; }
-    .metric-table th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }
-    .trend-up   { color: #198754; font-size: 0.78rem; font-weight: 600; }
-    .trend-down { color: #dc3545; font-size: 0.78rem; font-weight: 600; }
-    .trend-flat { color: #6c757d; font-size: 0.78rem; font-weight: 600; }
-    .card { border: none; box-shadow: 0 1px 4px rgba(0,0,0,0.06); border-radius: 8px; }
+  /* ── Architectural Dashboard System (Anti-Slop) ── */
+  .rw-dash {
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 1. Unified Architectural Ledger Hero */
+  .rw-ledger {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr 1fr 1fr;
+    background-color: #faf9f7;
+    border: 1px solid #e7e4de;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(28, 25, 23, 0.04);
+  }
+  @media (max-width: 991.98px) {
+    .rw-ledger {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (max-width: 575.98px) {
+    .rw-ledger {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Leftmost Anchor Cell (Clean Light Surface) */
+  .rw-ledger-anchor {
+    background-color: #faf9f7;
+    color: #1c1917;
+    padding: 1.5rem 1.75rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    transition: background-color 0.15s ease;
+  }
+  .rw-ledger-anchor:hover {
+    background-color: #f5f3ef;
+  }
+  .rw-ledger-anchor-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #78716c;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .rw-ledger-anchor-val {
+    font-size: 2.25rem;
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    color: #1c1917;
+    margin: 0.65rem 0 0.35rem;
+  }
+  .rw-ledger-progress {
+    height: 6px;
+    border-radius: 999px;
+    background-color: #e7e4de;
+    overflow: hidden;
+    display: flex;
+    margin: 0.85rem 0 0.65rem;
+  }
+  .rw-ledger-progress-seg {
+    height: 100%;
+    transition: width 0.4s ease;
+  }
+  .rw-ledger-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    font-size: 12px;
+    color: #57534e;
+  }
+  .rw-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin-right: 4px;
+  }
+
+  /* Hairline Metric Cells */
+  .rw-ledger-cell {
+    padding: 1.5rem 1.5rem;
+    border-left: 1px solid #e7e4de;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: background-color 0.15s ease;
+  }
+  .rw-ledger-cell:hover {
+    background-color: #f5f3ef;
+  }
+  @media (max-width: 991.98px) {
+    .rw-ledger-cell {
+      border-left: none;
+      border-top: 1px solid #e7e4de;
+    }
+    .rw-ledger-cell:nth-child(even) {
+      border-left: 1px solid #e7e4de;
+    }
+  }
+  @media (max-width: 575.98px) {
+    .rw-ledger-cell:nth-child(even) {
+      border-left: none;
+    }
+  }
+  .rw-cell-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #78716c;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .rw-cell-val {
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    color: #1c1917;
+    margin: 0.65rem 0 0.45rem;
+  }
+  .rw-cell-foot {
+    font-size: 12px;
+    color: #78716c;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .rw-cell-link {
+    color: #3fa2f6;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    outline: none;
+  }
+  .rw-cell-link:focus-visible {
+    outline: 2px solid #3fa2f6;
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .rw-cell-link:hover {
+    text-decoration: underline;
+    color: #2563eb;
+  }
+
+  /* Thin Light Progress Bar */
+  .rw-mini-bar {
+    height: 5px;
+    border-radius: 999px;
+    background-color: #e7e4de;
+    overflow: hidden;
+    display: flex;
+    margin: 0.65rem 0 0.5rem;
+  }
+
+  /* Minimal Trend Chip */
+  .rw-trend {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .rw-trend-up { color: #15803d; background-color: #dcfce7; }
+  .rw-trend-down { color: #b91c1c; background-color: #fee2e2; }
+  .rw-trend-flat { color: #d6d3d1; background-color: rgba(255,255,255,0.1); }
+
+  /* 2. Chart Surfaces */
+  .rw-panel {
+    background-color: #faf9f7;
+    border: 1px solid #e7e4de;
+    border-radius: 16px;
+    padding: 1.35rem 1.5rem;
+    height: 100%;
+  }
+  .rw-panel-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+    padding-bottom: 0.65rem;
+    border-bottom: 1px solid #e7e4de;
+  }
+  .rw-panel-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #1c1917;
+    margin: 0;
+  }
+  .rw-panel-meta {
+    font-size: 11.5px;
+    color: #78716c;
+    font-weight: 500;
+  }
+  .rw-chart-box {
+    position: relative;
+    width: 100%;
+    height: 250px;
+  }
+
+  /* 3. Unified 2-Column Operational Strip */
+  .rw-ops-strip {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    background-color: #faf9f7;
+    border: 1px solid #e7e4de;
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  @media (max-width: 991.98px) {
+    .rw-ops-strip {
+      grid-template-columns: 1fr;
+    }
+  }
+  .rw-ops-col {
+    padding: 1.35rem 1.5rem;
+    border-left: 1px solid #e7e4de;
+  }
+  .rw-ops-col:first-child {
+    border-left: none;
+  }
+  @media (max-width: 991.98px) {
+    .rw-ops-col {
+      border-left: none;
+      border-top: 1px solid #e7e4de;
+    }
+    .rw-ops-col:first-child {
+      border-top: none;
+    }
+  }
+  .rw-ops-table {
+    width: 100%;
+    font-size: 12.5px;
+    border-collapse: collapse;
+  }
+  .rw-ops-table th {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #78716c;
+    padding: 0 0 0.55rem;
+    border-bottom: 1px solid #e7e4de;
+  }
+  .rw-ops-table td {
+    padding: 0.6rem 0;
+    border-bottom: 1px dashed #e7e4de;
+    vertical-align: middle;
+  }
+  .rw-ops-table tr:last-child td {
+    border-bottom: none;
+  }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4">
+<div class="rw-dash py-2">
 
-    {# ── Header + Filters ─────────────────────────────────────────────── #}
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
-        <h2 class="mb-0"><i class="bi bi-graph-up"></i> Analytics Dashboard</h2>
-        <div class="d-flex gap-2 align-items-center flex-wrap">
-            <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
-                <select name="form" class="form-select form-select-sm" style="width: auto;">
-                    <option value="">All Forms</option>
-                    {% for slug, name in available_forms %}
-                        <option value="{{ slug }}" {% if slug == form_slug %}selected{% endif %}>{{ name }}</option>
-                    {% endfor %}
-                </select>
-                <select name="days" class="form-select form-select-sm" style="width: auto;">
-                    <option value="7" {% if range_days == 7 %}selected{% endif %}>7 days</option>
-                    <option value="30" {% if range_days == 30 %}selected{% endif %}>30 days</option>
-                    <option value="90" {% if range_days == 90 %}selected{% endif %}>90 days</option>
-                    <option value="180" {% if range_days == 180 %}selected{% endif %}>6 months</option>
-                    <option value="365" {% if range_days == 365 %}selected{% endif %}>1 year</option>
-                </select>
-                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-funnel"></i> Filter</button>
-            </form>
-            <a href="{% url 'forms_workflows:analytics_export_csv' %}?days={{ range_days }}{% if form_slug %}&form={{ form_slug }}{% endif %}"
-               class="btn btn-sm btn-outline-secondary" title="Export CSV">
-                <i class="bi bi-download"></i> Export
-            </a>
+  {# ── 1. Unified Architectural Ledger Hero ── #}
+  <section class="rw-ledger mb-4" aria-label="Ringkasan Metrik Pengajuan">
+    {# Cell 1: Focal Espresso Anchor (Total Pengajuan & Cabang) #}
+    <div class="rw-ledger-anchor">
+      <div>
+        <div class="rw-ledger-anchor-kicker">
+          <span>Total Pengajuan</span>
+          <span>{{ total_cabang_count }} Cabang &bull; {{ range_days }} Hari</span>
         </div>
+        <div class="rw-ledger-anchor-val">{{ total_submissions }}</div>
+      </div>
+
+      <div>
+        {% if total_submissions > 0 %}
+          <div class="rw-ledger-progress" title="Proporsi status pengajuan">
+            <div class="rw-ledger-progress-seg" style="width: {% widthratio approved_count total_submissions 100 %}%; background-color: #10b981;"></div>
+            <div class="rw-ledger-progress-seg" style="width: {% widthratio pending_count total_submissions 100 %}%; background-color: #f59e0b;"></div>
+            <div class="rw-ledger-progress-seg" style="width: {% widthratio needs_revision_count total_submissions 100 %}%; background-color: #f97316;"></div>
+            <div class="rw-ledger-progress-seg" style="width: {% widthratio rejected_count total_submissions 100 %}%; background-color: #f43f5e;"></div>
+          </div>
+        {% else %}
+          <div class="rw-ledger-progress"></div>
+        {% endif %}
+        <div class="rw-ledger-meta-row">
+          <span><i class="rw-dot" style="background:#10b981;"></i>{{ approved_count }} Disetujui</span>
+          <span><i class="rw-dot" style="background:#f59e0b;"></i>{{ pending_count }} Menunggu</span>
+          <span><i class="rw-dot" style="background:#f97316;"></i>{{ needs_revision_count }} Revisi</span>
+          <span><i class="rw-dot" style="background:#f43f5e;"></i>{{ rejected_count }} Ditolak</span>
+        </div>
+      </div>
     </div>
 
-    {# ── Summary Cards (with period comparison) ───────────────────────── #}
-    <div class="row g-3 mb-4">
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card stat-card border-primary p-3">
-                <div class="stat-value text-primary">{{ total_submissions }}</div>
-                <div class="stat-label">Total Submissions</div>
-                {% if total_change is not None %}
-                <div class="{% if total_change > 0 %}trend-up{% elif total_change < 0 %}trend-down{% else %}trend-flat{% endif %}">
-                    <i class="bi {% if total_change > 0 %}bi-arrow-up-short{% elif total_change < 0 %}bi-arrow-down-short{% else %}bi-dash{% endif %}"></i>
-                    {{ total_change }}% vs prev {{ range_days }}d
-                </div>
-                {% endif %}
-            </div>
+    {# Cell 2: Nilai Pengajuan Biaya & Credit Limit #}
+    <div class="rw-ledger-cell">
+      <div>
+        <div class="rw-cell-label">
+          <span>Nilai Pengajuan Biaya</span>
+          <span style="color:#78716c;">IDR</span>
         </div>
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card stat-card border-warning p-3">
-                <div class="stat-value text-warning">{{ pending_count }}</div>
-                <div class="stat-label">Pending</div>
-            </div>
+        <div class="rw-cell-val" style="font-size: 1.55rem;">Rp {{ total_biaya_display }}</div>
+      </div>
+      <div>
+        <div class="rw-cell-foot mb-1">
+          <span>Biaya pending: <strong class="text-dark">Rp {{ pending_biaya_display }}</strong></span>
         </div>
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card stat-card border-success p-3">
-                <div class="stat-value text-success">{{ approved_count }}</div>
-                <div class="stat-label">Approved</div>
-                {% if approved_change is not None %}
-                <div class="{% if approved_change > 0 %}trend-up{% elif approved_change < 0 %}trend-down{% else %}trend-flat{% endif %}">
-                    <i class="bi {% if approved_change > 0 %}bi-arrow-up-short{% elif approved_change < 0 %}bi-arrow-down-short{% else %}bi-dash{% endif %}"></i>
-                    {{ approved_change }}%
-                </div>
-                {% endif %}
-            </div>
+        <div class="rw-cell-foot">
+          <span>Credit Limit (SO): <strong class="text-dark">Rp {{ total_so_display }}</strong></span>
         </div>
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card stat-card border-danger p-3">
-                <div class="stat-value text-danger">{{ rejected_count }}</div>
-                <div class="stat-label">Rejected</div>
-                {% if rejected_change is not None %}
-                <div class="{% if rejected_change > 0 %}trend-up{% elif rejected_change < 0 %}trend-down{% else %}trend-flat{% endif %}">
-                    <i class="bi {% if rejected_change > 0 %}bi-arrow-up-short{% elif rejected_change < 0 %}bi-arrow-down-short{% else %}bi-dash{% endif %}"></i>
-                    {{ rejected_change }}%
-                </div>
-                {% endif %}
-            </div>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card stat-card border-secondary p-3">
-                <div class="stat-value text-secondary">{{ withdrawn_count }}</div>
-                <div class="stat-label">Withdrawn</div>
-            </div>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card stat-card border-danger p-3">
-                <div class="stat-value text-danger">{{ overdue_count }}</div>
-                <div class="stat-label">Overdue Tasks</div>
-            </div>
-        </div>
+      </div>
     </div>
 
-    {# ── Turnaround + Approval Rate Cards ─────────────────────────────── #}
-    <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <div class="card p-3 text-center">
-                <div class="stat-value text-info">{% if approval_rate is not None %}{{ approval_rate }}%{% else %}N/A{% endif %}</div>
-                <div class="stat-label">Approval Rate</div>
-                {% if approval_rate_change is not None %}
-                <div class="{% if approval_rate_change > 0 %}trend-up{% elif approval_rate_change < 0 %}trend-down{% else %}trend-flat{% endif %}">
-                    <i class="bi {% if approval_rate_change > 0 %}bi-arrow-up-short{% elif approval_rate_change < 0 %}bi-arrow-down-short{% else %}bi-dash{% endif %}"></i>
-                    {{ approval_rate_change }}pp
-                </div>
-                {% endif %}
-            </div>
+    {# Cell 3: Antrean Review #}
+    <div class="rw-ledger-cell">
+      <div>
+        <div class="rw-cell-label">
+          <span>Menunggu Review</span>
         </div>
-        <div class="col-md-3">
-            <div class="card p-3 text-center">
-                <div class="stat-value text-info">{{ turnaround.avg }}</div>
-                <div class="stat-label">Avg Approval Time</div>
-            </div>
+        <div class="rw-cell-val">{{ pending_count }}</div>
+      </div>
+      <div>
+        <div class="rw-cell-foot mb-1">
+          <span>{{ pending_tasks_count }} tugas approval aktif</span>
         </div>
-        <div class="col-md-3">
-            <div class="card p-3 text-center">
-                <div class="stat-value text-success">{{ turnaround.fastest }}</div>
-                <div class="stat-label">Fastest Approval</div>
-            </div>
+        <div class="rw-cell-foot">
+          <span>{{ needs_revision_count }} perlu revisi</span>
+          <a href="{% url 'forms_workflows:approval_inbox' %}" class="rw-cell-link">Antrean &rarr;</a>
         </div>
-        <div class="col-md-3">
-            <div class="card p-3 text-center">
-                <div class="stat-value text-warning">{{ turnaround.slowest }}</div>
-                <div class="stat-label">Slowest Approval</div>
-            </div>
-        </div>
+      </div>
     </div>
 
-    {# ── Charts Row 1 ─────────────────────────────────────────────────── #}
-    <div class="row g-3 mb-4">
-        <div class="col-lg-8">
-            <div class="card p-3">
-                <h6 class="text-muted mb-3"><i class="bi bi-calendar-range"></i> Submissions Over Time</h6>
-                <div class="chart-container">
-                    <canvas id="dailyChart"></canvas>
-                </div>
-            </div>
+    {# Cell 4: Efektivitas Persetujuan & Penyelesaian Tugas #}
+    <div class="rw-ledger-cell">
+      <div>
+        <div class="rw-cell-label">
+          <span>Tingkat Persetujuan</span>
+          <span style="color:#3fa2f6;">{{ task_completion_rate }}% tugas</span>
         </div>
-        <div class="col-lg-4">
-            <div class="card p-3">
-                <h6 class="text-muted mb-3"><i class="bi bi-pie-chart"></i> Status Breakdown</h6>
-                <div class="chart-container">
-                    <canvas id="statusChart"></canvas>
-                </div>
-            </div>
+        <div class="rw-cell-val">{{ approval_rate|default:"0" }}%</div>
+      </div>
+      <div>
+        <div class="rw-mini-bar" title="Rasio persetujuan">
+          <div style="width: {{ approval_rate|default:'0' }}%; background-color: #10b981;"></div>
         </div>
+        <div class="rw-cell-foot">
+          <span>{{ approved_count }} disetujui &bull; {{ rejected_count }} ditolak</span>
+          <span class="fw-semibold text-dark">{{ completed_tasks_count }}/{{ total_tasks_count }}</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# ── 2. Focused Chart Row (7 / 5) ── #}
+  <div class="row g-3 mb-4">
+    <div class="col-lg-7">
+      <div class="rw-panel">
+        <div class="rw-panel-head">
+          <h2 class="rw-panel-title">Tren Pengajuan Harian</h2>
+          <span class="rw-panel-meta">{{ range_days }} hari terakhir</span>
+        </div>
+        <div class="rw-chart-box">
+          <canvas id="dailyChart"></canvas>
+        </div>
+      </div>
     </div>
 
-    {# ── Charts Row 2 ─────────────────────────────────────────────────── #}
-    <div class="row g-3 mb-4">
-        <div class="col-lg-6">
-            <div class="card p-3">
-                <h6 class="text-muted mb-3"><i class="bi bi-bar-chart"></i> Monthly Volume</h6>
-                <div class="chart-container">
-                    <canvas id="monthlyChart"></canvas>
-                </div>
-            </div>
+    <div class="col-lg-5">
+      <div class="rw-panel">
+        <div class="rw-panel-head">
+          <h2 class="rw-panel-title">Pengajuan per Formulir</h2>
+          <span class="rw-panel-meta">Total {{ total_submissions }} data</span>
         </div>
-        <div class="col-lg-6">
-            <div class="card p-3">
-                <h6 class="text-muted mb-3"><i class="bi bi-bar-chart-steps"></i> Submissions by Form</h6>
-                <div class="chart-container">
-                    <canvas id="byFormChart"></canvas>
-                </div>
-            </div>
+        <div class="rw-chart-box">
+          <canvas id="byFormChart"></canvas>
         </div>
+      </div>
+    </div>
+  </div>
+
+  {# ── 3. Unified 2-Column Operational Strip ── #}
+  <section class="rw-ops-strip mb-3" aria-label="Rincian Operasional Approval">
+    {# Col 1: Tahapan Menumpuk #}
+    <div class="rw-ops-col">
+      <div class="rw-panel-head">
+        <h2 class="rw-panel-title">Tahapan Menumpuk</h2>
+        <span class="rw-panel-meta">Antrean</span>
+      </div>
+      {% if bottleneck_stages %}
+        <table class="rw-ops-table">
+          <thead>
+            <tr>
+              <th>Tahap &amp; Formulir</th>
+              <th class="text-end">Tugas</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in bottleneck_stages %}
+              <tr>
+                <td>
+                  <div class="fw-semibold text-dark">{{ s.workflow_stage__name }}</div>
+                  <div class="text-muted" style="font-size:11px;">{{ s.workflow_stage__workflow__form_definition__name|default:"—" }}</div>
+                </td>
+                <td class="text-end fw-bold text-warning-emphasis">{{ s.pending }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="text-muted small mb-0 py-2">Tidak ada penumpukan antrean persetujuan.</p>
+      {% endif %}
     </div>
 
-    {# ── Tables Row ───────────────────────────────────────────────────── #}
-    <div class="row g-3 mb-4">
-        {# Bottleneck stages #}
-        <div class="col-lg-4">
-            <div class="card p-3">
-                <h6 class="text-muted mb-3"><i class="bi bi-exclamation-triangle text-warning"></i> Bottleneck Stages</h6>
-                {% if bottleneck_stages %}
-                <table class="table table-sm table-hover mb-0">
-                    <thead><tr><th>Stage</th><th>Form</th><th class="text-end">Pending</th></tr></thead>
-                    <tbody>
-                    {% for s in bottleneck_stages %}
-                        <tr>
-                            <td>{{ s.workflow_stage__name }}</td>
-                            <td class="text-muted small">{{ s.workflow_stage__workflow__form_definition__name }}</td>
-                            <td class="text-end"><span class="badge bg-warning text-dark">{{ s.pending }}</span></td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-                {% else %}<p class="text-muted mb-0">No pending tasks right now.</p>{% endif %}
-            </div>
-        </div>
-
-        {# Stage turnaround #}
-        <div class="col-lg-4">
-            <div class="card p-3">
-                <h6 class="text-muted mb-3"><i class="bi bi-clock-history"></i> Avg Turnaround by Stage</h6>
-                {% if stage_turnaround %}
-                <table class="table table-sm table-hover mb-0">
-                    <thead><tr><th>Stage</th><th class="text-end">Avg Time</th><th class="text-end">Tasks</th></tr></thead>
-                    <tbody>
-                    {% for s in stage_turnaround %}
-                        <tr>
-                            <td>{{ s.workflow_stage__name }}</td>
-                            <td class="text-end">{{ s.avg_display }}</td>
-                            <td class="text-end text-muted">{{ s.task_count }}</td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-                {% else %}<p class="text-muted mb-0">No completed tasks yet.</p>{% endif %}
-            </div>
-        </div>
-
-        {# Top approvers #}
-        <div class="col-lg-4">
-            <div class="card p-3">
-                <h6 class="text-muted mb-3"><i class="bi bi-people"></i> Top Approvers</h6>
-                {% if top_approvers %}
-                <table class="table table-sm table-hover mb-0">
-                    <thead><tr><th>Approver</th><th class="text-end">Completed</th></tr></thead>
-                    <tbody>
-                    {% for a in top_approvers %}
-                        <tr>
-                            <td>
-                                {% if a.completed_by__first_name %}
-                                    {{ a.completed_by__first_name }} {{ a.completed_by__last_name }}
-                                {% else %}
-                                    {{ a.completed_by__username }}
-                                {% endif %}
-                            </td>
-                            <td class="text-end"><span class="badge bg-primary">{{ a.completed }}</span></td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-                {% else %}<p class="text-muted mb-0">No approvals completed yet.</p>{% endif %}
-            </div>
-        </div>
+    {# Col 2: Approver Teraktif #}
+    <div class="rw-ops-col">
+      <div class="rw-panel-head">
+        <h2 class="rw-panel-title">Approver Teraktif</h2>
+        <span class="rw-panel-meta">Selesai</span>
+      </div>
+      {% if top_approvers %}
+        <table class="rw-ops-table">
+          <thead>
+            <tr>
+              <th style="width:28px;">No</th>
+              <th>Approver</th>
+              <th class="text-end">Diproses</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in top_approvers %}
+              <tr>
+                <td class="text-muted fw-semibold">{{ forloop.counter }}</td>
+                <td>
+                  <div class="fw-semibold text-dark">
+                    {% if a.completed_by__first_name %}
+                      {{ a.completed_by__first_name }} {{ a.completed_by__last_name }}
+                    {% else %}
+                      {{ a.completed_by__username }}
+                    {% endif %}
+                  </div>
+                  <div class="text-muted" style="font-size:11px;">@{{ a.completed_by__username }}</div>
+                </td>
+                <td class="text-end fw-bold" style="color:#3fa2f6;">{{ a.completed }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="text-muted small mb-0 py-2">Belum ada aktivitas review pada periode ini.</p>
+      {% endif %}
     </div>
+  </section>
 
-</div><!-- /container-fluid -->
+</div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
-<script>
-(function() {
-    'use strict';
-    var STATUS_COLORS = {
-        submitted: '#0dcaf0', pending_approval: '#ffc107',
-        approved: '#198754', rejected: '#dc3545', withdrawn: '#6c757d'
-    };
-
-    var chartDefaults = {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } }
-    };
-
-    // Daily submissions line chart
-    var dailyData = {{ daily_submissions_json }};
-    new Chart(document.getElementById('dailyChart'), {
-        type: 'line',
-        data: {
-            labels: dailyData.map(function(d) { return d.day; }),
-            datasets: [{
-                label: 'Submissions',
-                data: dailyData.map(function(d) { return d.count; }),
-                borderColor: '#0d6efd', backgroundColor: 'rgba(13,110,253,0.08)',
-                fill: true, tension: 0.35, pointRadius: 2, borderWidth: 2
-            }]
-        },
-        options: Object.assign({}, chartDefaults, {
-            scales: {
-                x: { ticks: { maxTicksLimit: 12, font: { size: 11 } }, grid: { display: false } },
-                y: { beginAtZero: true, ticks: { font: { size: 11 } }, grid: { color: 'rgba(0,0,0,0.04)' } }
-            },
-            interaction: { intersect: false, mode: 'index' }
-        })
-    });
-
-    // Status doughnut
-    var statusData = {{ status_breakdown_json }};
-    new Chart(document.getElementById('statusChart'), {
-        type: 'doughnut',
-        data: {
-            labels: statusData.map(function(d) { return d.status.replace('_', ' '); }),
-            datasets: [{
-                data: statusData.map(function(d) { return d.count; }),
-                backgroundColor: statusData.map(function(d) { return STATUS_COLORS[d.status] || '#adb5bd'; }),
-                borderWidth: 0
-            }]
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            cutout: '60%',
-            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 12, font: { size: 11 } } } }
-        }
-    });
-
-    // Monthly bar chart
-    var monthlyData = {{ monthly_submissions_json }};
-    new Chart(document.getElementById('monthlyChart'), {
-        type: 'bar',
-        data: {
-            labels: monthlyData.map(function(d) { return d.month; }),
-            datasets: [{
-                label: 'Submissions',
-                data: monthlyData.map(function(d) { return d.count; }),
-                backgroundColor: 'rgba(13,110,253,0.7)',
-                borderRadius: 4
-            }]
-        },
-        options: Object.assign({}, chartDefaults, {
-            scales: {
-                x: { ticks: { maxTicksLimit: 12, font: { size: 11 } }, grid: { display: false } },
-                y: { beginAtZero: true, ticks: { font: { size: 11 } }, grid: { color: 'rgba(0,0,0,0.04)' } }
-            }
-        })
-    });
-
-    // By form horizontal bar
-    var byFormData = {{ by_form_json }};
-    var byFormEl = document.getElementById('byFormChart');
-    if (byFormEl) {
-        new Chart(byFormEl, {
-            type: 'bar',
-            data: {
-                labels: byFormData.map(function(d) { return d.form_definition__name; }),
-                datasets: [{
-                    label: 'Submissions',
-                    data: byFormData.map(function(d) { return d.count; }),
-                    backgroundColor: 'rgba(102,16,242,0.7)',
-                    borderRadius: 4
-                }]
-            },
-            options: Object.assign({}, chartDefaults, {
-                indexAxis: 'y',
-                scales: {
-                    x: { beginAtZero: true, ticks: { font: { size: 11 } }, grid: { color: 'rgba(0,0,0,0.04)' } },
-                    y: { ticks: { font: { size: 11 } }, grid: { display: false } }
-                }
-            })
-        });
-    }
-})();
+<script type="application/json" id="chartDataPayload">
+{
+  "dailySubmissions": {{ daily_submissions_json }},
+  "statusBreakdown": {{ status_breakdown_json }},
+  "monthlySubmissions": {{ monthly_submissions_json }},
+  "byForm": {{ by_form_json }}
+}
 </script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/analytics-charts.js' %}"></script>
 {% endblock %}

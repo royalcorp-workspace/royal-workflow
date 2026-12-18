@@ -24,6 +24,9 @@ class FormEnhancements {
         };
         
         this.autoSaveTimer = null;
+        this._isAutoSaving = false;
+        const existingDraftInput = this.form ? this.form.querySelector('input[name="draft_id"]') : null;
+        this.activeDraftId = (existingDraftInput && existingDraftInput.value) ? String(existingDraftInput.value) : null;
         this.validationTimers = {};
         this.fieldValues = {};
         this.currentStep = 0;
@@ -1149,6 +1152,11 @@ class FormEnhancements {
      * Perform auto-save
      */
     async performAutoSave() {
+        if (this._isAutoSaving) {
+            return;
+        }
+        this._isAutoSaving = true;
+
         const indicator = document.getElementById('autoSaveIndicator');
         const status = document.getElementById('autoSaveStatus');
 
@@ -1183,6 +1191,10 @@ class FormEnhancements {
                 }
             }
 
+            if (this.activeDraftId && !data.draft_id) {
+                data.draft_id = this.activeDraftId;
+            }
+
             const response = await fetch(this.options.autoSaveEndpoint, {
                 method: 'POST',
                 headers: {
@@ -1193,15 +1205,40 @@ class FormEnhancements {
             });
 
             if (response.ok) {
-                if (indicator) {
-                    indicator.className = 'auto-save-indicator saved';
-                    if (status) status.innerHTML = '<i class="bi bi-cloud-check"></i> Saved';
+                let result = null;
+                try {
+                    result = await response.json();
+                } catch (_) {
+                    result = null;
+                }
 
-                    // Reset to normal after 3 seconds
-                    setTimeout(() => {
+                if (result && result.success && result.draft_id) {
+                    this.activeDraftId = String(result.draft_id);
+                    let draftInput = this.form.querySelector('input[name="draft_id"]');
+                    if (!draftInput) {
+                        draftInput = document.createElement('input');
+                        draftInput.type = 'hidden';
+                        draftInput.name = 'draft_id';
+                        draftInput.setAttribute('data-auto-created-draft', '1');
+                        this.form.appendChild(draftInput);
+                    }
+                    draftInput.value = this.activeDraftId;
+                }
+
+                if (indicator) {
+                    if (result && result.ignored) {
                         indicator.className = 'auto-save-indicator';
                         if (status) status.innerHTML = '<i class="bi bi-cloud-check"></i> Auto-save enabled';
-                    }, 3000);
+                    } else {
+                        indicator.className = 'auto-save-indicator saved';
+                        if (status) status.innerHTML = '<i class="bi bi-cloud-check"></i> Saved';
+
+                        // Reset to normal after 3 seconds
+                        setTimeout(() => {
+                            indicator.className = 'auto-save-indicator';
+                            if (status) status.innerHTML = '<i class="bi bi-cloud-check"></i> Auto-save enabled';
+                        }, 3000);
+                    }
                 }
             } else {
                 throw new Error('Save failed');
@@ -1212,6 +1249,8 @@ class FormEnhancements {
                 indicator.className = 'auto-save-indicator error';
                 if (status) status.innerHTML = '<i class="bi bi-exclamation-triangle"></i> Save failed';
             }
+        } finally {
+            this._isAutoSaving = false;
         }
 
         // Reset timer for next auto-save
@@ -1222,30 +1261,21 @@ class FormEnhancements {
      * Show validation alert message
      */
     showValidationAlert(message) {
-        // Remove any existing alert
         const existingAlert = this.form.querySelector('.validation-alert');
-        if (existingAlert) {
-            existingAlert.remove();
+        if (existingAlert) existingAlert.remove();
+
+        const reqs = this.form.querySelectorAll('input[required]:not([type="hidden"]), select[required], textarea[required]');
+        let marked = 0;
+        reqs.forEach((field) => {
+            if (field.disabled || field.offsetParent === null) return;
+            if (!String(field.value || '').trim() && window.RoyalWorkflowUI && window.RoyalWorkflowUI.showFieldError) {
+                window.RoyalWorkflowUI.showFieldError(field, 'Field ini wajib diisi.');
+                marked++;
+            }
+        });
+        if (marked === 0 && window.RoyalWorkflowUI && window.RoyalWorkflowUI.showError) {
+            window.RoyalWorkflowUI.showError(message || 'Mohon lengkapi field wajib sebelum melanjutkan.', 'Validasi Form');
         }
-
-        // Create alert element
-        const alert = document.createElement('div');
-        alert.className = 'alert alert-danger validation-alert d-flex align-items-center';
-        alert.setAttribute('role', 'alert');
-        alert.innerHTML = `
-            <i class="bi bi-exclamation-triangle-fill me-2"></i>
-            <div>${message}</div>
-        `;
-
-        // Insert at the top of the form
-        this.form.insertBefore(alert, this.form.firstChild);
-
-        // Auto-remove after 5 seconds
-        setTimeout(() => {
-            alert.style.transition = 'opacity 0.3s';
-            alert.style.opacity = '0';
-            setTimeout(() => alert.remove(), 300);
-        }, 5000);
     }
 
     /**

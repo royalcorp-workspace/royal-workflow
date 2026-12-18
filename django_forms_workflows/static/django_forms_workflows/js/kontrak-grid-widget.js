@@ -748,6 +748,9 @@
      * Helper: Number & Currency Formatter
      * -------------------------------------------------------------------------- */
     function formatRupiah(num) {
+        if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.formatRupiah === 'function') {
+            return window.RoyalWorkflowUI.formatRupiah(num, false);
+        }
         if (num === null || num === undefined || isNaN(num)) return '0';
         return Math.round(Number(num)).toLocaleString('id-ID');
     }
@@ -4992,7 +4995,7 @@
 
     function setupWizardFooter(form) {
         // Ambil elemen seluruh tombol yang relevan di form
-        const btnBackToForms = form.querySelector('#btnBackToForms') || Array.from(form.querySelectorAll('a, button')).find(el => (el.textContent || '').includes('Kembali ke Riwayat') || (el.textContent || '').trim().includes('Back'));
+        const btnBackToForms = form.querySelector('#btnBackToForms') || Array.from(form.querySelectorAll('a, button')).find(el => (el.textContent || '').includes('Kembali') || (el.textContent || '').trim().includes('Back'));
         const btnPrev = form.querySelector('#btnWizardPrev') || document.getElementById('btnWizardPrev') || form.querySelector('.btn-wizard-prev') || document.querySelector('.btn-wizard-prev');
         const btnNext = form.querySelector('#btnWizardNext') || document.getElementById('btnWizardNext') || form.querySelector('.btn-wizard-next') || document.querySelector('.btn-wizard-next');
         const btnNextText = form.querySelector('#btnWizardNextText') || document.getElementById('btnWizardNextText');
@@ -5092,58 +5095,30 @@
         }
 
         function showWizardValidationAlert(formElement, errorMessages, targetPane) {
-            // Remove previous validation alerts
-            formElement.querySelectorAll('.wizard-validation-alert, .validation-alert').forEach(el => el.remove());
+            // Remove previous summary validation alerts (errors are embedded directly on each field)
+            formElement.querySelectorAll('.wizard-validation-alert, .validation-alert, .rw-inline-field-error').forEach(el => el.remove());
             const globalErr = document.getElementById('form-error-summary');
             if (globalErr) globalErr.style.display = 'none';
 
-            const alert = document.createElement('div');
-            alert.className = 'alert alert-danger alert-dismissible fade show wizard-validation-alert w-100 mb-3 shadow-sm border-0 border-start border-danger border-4';
-            alert.setAttribute('role', 'alert');
+            const scope = targetPane || formElement;
+            const invalidFields = Array.from(scope.querySelectorAll('.is-invalid'));
+            const plainMsgs = Array.isArray(errorMessages)
+                ? errorMessages.map(m => String(m).replace(/<[^>]*>/g, '').trim())
+                : [];
 
-            let listHtml = '';
-            if (Array.isArray(errorMessages) && errorMessages.length > 0) {
-                listHtml = `<ul class="mb-0 mt-2 ps-3 small">${errorMessages.map(m => `<li>${m}</li>`).join('')}</ul>`;
-            }
-
-            alert.innerHTML = `
-                <div class="d-flex align-items-start gap-2">
-                    <i class="bi bi-exclamation-triangle-fill fs-5 text-danger flex-shrink-0 mt-1"></i>
-                    <div class="flex-grow-1">
-                        <strong>Mohon lengkapi field wajib sebelum melanjutkan:</strong>
-                        ${listHtml}
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            `;
-
-            // Insert alert before footer button bar (.form-wizard-footer) so user immediately sees what went wrong without breaking footer buttons layout
-            const wizardFooter = formElement.querySelector('.form-wizard-footer') || formElement.querySelector('.form-footer-actions');
-            if (wizardFooter && wizardFooter.parentNode) {
-                wizardFooter.parentNode.insertBefore(alert, wizardFooter);
-            } else if (targetPane) {
-                targetPane.appendChild(alert);
-            } else {
-                formElement.prepend(alert);
-            }
-
-            try {
-                alert.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            } catch (e) {}
-
-            // Also synchronize with window.formEnhancements if available
-            if (window.formEnhancements && typeof window.formEnhancements.showValidationAlert === 'function') {
-                try {
-                    window.formEnhancements.showValidationAlert('Mohon lengkapi seluruh field wajib sebelum melanjutkan.');
-                } catch (e) {}
-            }
-
-            setTimeout(() => {
-                if (alert.parentNode) {
-                    alert.classList.remove('show');
-                    setTimeout(() => alert.remove(), 300);
+            invalidFields.forEach((field, idx) => {
+                const msg = plainMsgs[idx] || 'Field ini wajib diisi atau diperbaiki.';
+                if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.showFieldError === 'function') {
+                    window.RoyalWorkflowUI.showFieldError(field, msg);
                 }
-            }, 8000);
+            });
+
+            if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.showWarning === 'function') {
+                window.RoyalWorkflowUI.showWarning(
+                    'Masih ada field wajib yang belum diisi atau belum valid. Silakan periksa kembali isian yang ditandai merah.',
+                    'Periksa Kembali Form'
+                );
+            }
         }
 
         // Setup Step 3 Warning Banner & Checkbox Layout
@@ -5539,7 +5514,7 @@
             setElVisible(btnPrev, !isFirst);
             setElVisible(btnNext, !isLast);
             if (btnNextText) {
-                btnNextText.textContent = 'Next';
+                btnNextText.textContent = 'Lanjut';
             }
             setElVisible(btnPreviewSPK, isLast);
             setElVisible(btnSubmit, isLast);
