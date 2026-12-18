@@ -47,16 +47,18 @@ def custom_form_list(request):
             is_active=True, is_listed=True
         ).select_related("category")
         if not request.user.is_superuser:
-            from django_forms_workflows.utils import user_can_initiate_kontrak_toko
+            from django_forms_workflows.utils import RESTRICTED_INITIATOR_SLUGS, user_can_initiate_form
             accessible_cat_pks = _get_accessible_category_pks(request.user)
             forms = forms.filter(
                 models.Q(category__isnull=True)
                 | models.Q(category_id__in=accessible_cat_pks)
             )
-            pk_fd = FormDefinition.objects.filter(slug="permohonan-kontrak").first()
-            if pk_fd and not user_can_initiate_kontrak_toko(request.user, pk_fd):
-                forms = forms.exclude(slug="permohonan-kontrak")
+            for restricted_slug in RESTRICTED_INITIATOR_SLUGS:
+                r_fd = FormDefinition.objects.filter(slug=restricted_slug).first()
+                if r_fd and not user_can_initiate_form(request.user, r_fd):
+                    forms = forms.exclude(slug=restricted_slug)
     else:
+        from django_forms_workflows.utils import RESTRICTED_INITIATOR_SLUGS, user_can_initiate_form
         user_groups = request.user.groups.all()
         accessible_cat_pks = _get_accessible_category_pks(request.user)
         forms = (
@@ -78,6 +80,10 @@ def custom_form_list(request):
             .distinct()
             .select_related("category")
         )
+        for restricted_slug in RESTRICTED_INITIATOR_SLUGS:
+            r_fd = FormDefinition.objects.filter(slug=restricted_slug).first()
+            if r_fd and not user_can_initiate_form(request.user, r_fd):
+                forms = forms.exclude(slug=restricted_slug)
 
     # Capture search query parameter
     q = (request.GET.get("q") or request.GET.get("search") or "").strip()
@@ -220,10 +226,38 @@ def custom_form_submit(request, slug):
 @login_required
 def custom_my_submissions(request):
     """
-    Decommissioned My Submissions view.
-    Redirects directly to the centralized Kontrak Toko submission hub.
+    Route My Submissions to an authorized submission hub for initiators,
+    or to Approval Inbox for approver-only users.
     """
-    return redirect("/forms/permohonan-kontrak/")
+    from django_forms_workflows.models import StageApprovalGroup
+    from django_forms_workflows.utils import RESTRICTED_INITIATOR_SLUGS, user_can_initiate_form
+
+    for target_slug in RESTRICTED_INITIATOR_SLUGS:
+        fd = FormDefinition.objects.filter(slug=target_slug, is_active=True).first()
+        if fd and user_can_initiate_form(request.user, fd):
+            return redirect(f"/forms/{target_slug}/")
+
+    user_groups = request.user.groups.all()
+    is_approver = (
+        request.user.is_staff
+        or ApprovalTask.objects.filter(
+            models.Q(assigned_to=request.user) | models.Q(assigned_group__in=user_groups)
+        )
+        .exclude(
+            workflow_stage__order=5,
+            submission__form_definition__slug="pengajuan-biaya",
+        )
+        .exists()
+        or StageApprovalGroup.objects.filter(group__in=user_groups)
+        .exclude(
+            stage__order=5,
+            stage__workflow__form_definition__slug="pengajuan-biaya",
+        )
+        .exists()
+    )
+    if is_approver:
+        return redirect("forms_workflows:approval_inbox")
+    return redirect("forms_workflows:form_list")
 
 
 @login_required

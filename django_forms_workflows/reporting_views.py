@@ -91,6 +91,27 @@ def analytics_dashboard(request):
     if not request.user.is_superuser:
         if request.user.is_staff:
             return redirect("forms_workflows:approval_inbox")
+        from .models import StageApprovalGroup
+
+        user_groups = request.user.groups.all()
+        is_approver = (
+            ApprovalTask.objects.filter(
+                Q(assigned_to=request.user) | Q(assigned_group__in=user_groups)
+            )
+            .exclude(
+                workflow_stage__order=5,
+                submission__form_definition__slug="pengajuan-biaya",
+            )
+            .exists()
+            or StageApprovalGroup.objects.filter(group__in=user_groups)
+            .exclude(
+                stage__order=5,
+                stage__workflow__form_definition__slug="pengajuan-biaya",
+            )
+            .exists()
+        )
+        if is_approver:
+            return redirect("forms_workflows:approval_inbox")
         return redirect("forms_workflows:form_list")
 
     # ── Time range filter ───────────────────────────────────────────────
