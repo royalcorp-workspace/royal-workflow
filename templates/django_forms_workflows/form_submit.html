@@ -340,28 +340,30 @@
 
             {# ── Revision Notice Banner ── #}
             {% if is_revision %}
-                <div class="alert alert-warning border border-warning shadow-sm mb-4 p-3 rounded-2">
-                    <div class="d-flex align-items-start gap-2.5">
-                        <i class="bi bi-exclamation-triangle-fill text-warning fs-5 mt-0.5 flex-shrink-0"></i>
-                        <div class="flex-grow-1">
-                            <div class="fw-bold text-dark">Pengajuan SPK #{{ revision_id }} Memerlukan Perbaikan Data</div>
-                            <div class="small text-secondary mb-1">
-                                Anda sedang mengedit pengajuan yang dikembalikan oleh peninjau. Perbaiki isian sesuai catatan di bawah ini, kemudian kirimkan kembali agar tiket diteruskan ke Tahap 1 (ASM).
-                            </div>
-                            {% if last_revision_task and last_revision_task.comments %}
-                            <div class="p-2.5 bg-white rounded border border-warning-subtle small mt-2">
-                                <div class="text-muted mb-1" style="font-size: 11.5px;">
-                                    <i class="bi bi-chat-quote-fill text-warning me-1"></i>
-                                    <strong>Catatan dari {% if last_revision_task.completed_by %}{{ last_revision_task.completed_by.get_full_name|default:last_revision_task.completed_by.username }}{% else %}Approver{% endif %}{% if last_revision_task.workflow_stage %} ({{ last_revision_task.workflow_stage.name }}){% endif %}:</strong>
-                                    <span>{{ last_revision_task.completed_at|date:"d M Y H:i" }}</span>
-                                </div>
-                                <div class="fst-italic text-dark ps-2 border-start border-2 border-warning" style="font-size: 0.925rem;">
-                                    &#8220;{{ last_revision_task.comments }}&#8221;
-                                </div>
-                            </div>
-                            {% endif %}
+                <div class="mb-4" role="alert" style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3px solid #d97706; border-radius: 6px; padding: 12px 16px;">
+                    <div class="fw-semibold text-dark" style="font-size: 0.92rem;">Perlu Perbaikan Data (SPK #{{ revision_id }})</div>
+                    <div class="text-muted mt-1" style="font-size: 0.84rem; line-height: 1.45;">
+                        Perbaiki isian sesuai catatan peninjau, lalu kirim kembali untuk diteruskan ke Tahap 1 (ASM).
+                    </div>
+                    {% if revision_notice_meta and revision_notice_meta.comments %}
+                    <div class="mt-2 pt-2" style="border-top: 1px solid #e2e8f0;">
+                        <div class="text-muted mb-1" style="font-size: 11.5px;">
+                            {{ revision_notice_meta.reviewer_name }}{% if revision_notice_meta.stage_name %} · {{ revision_notice_meta.stage_name }}{% endif %}{% if revision_notice_meta.completed_at %} · {{ revision_notice_meta.completed_at|date:"d M Y H:i" }}{% endif %}
+                        </div>
+                        <div class="text-dark" style="font-size: 0.875rem; font-style: normal; line-height: 1.45;">
+                            {{ revision_notice_meta.comments }}
                         </div>
                     </div>
+                    {% elif last_revision_task and last_revision_task.comments %}
+                    <div class="mt-2 pt-2" style="border-top: 1px solid #e2e8f0;">
+                        <div class="text-muted mb-1" style="font-size: 11.5px;">
+                            {% if last_revision_task.completed_by %}{{ last_revision_task.completed_by.get_full_name|default:last_revision_task.completed_by.username }}{% else %}Peninjau{% endif %}{% if last_revision_task.workflow_stage %} · {{ last_revision_task.workflow_stage.name }}{% endif %}{% if last_revision_task.completed_at %} · {{ last_revision_task.completed_at|date:"d M Y H:i" }}{% endif %}
+                        </div>
+                        <div class="text-dark" style="font-size: 0.875rem; font-style: normal; line-height: 1.45;">
+                            {{ last_revision_task.comments }}
+                        </div>
+                    </div>
+                    {% endif %}
                 </div>
             {% endif %}
 
@@ -512,6 +514,51 @@
             </form>
 
         </div>
+
+        {% if form_def.slug == 'release-credit-limit' %}
+        {# ── Modal Konfirmasi Sebelum Submit (Release Credit Limit) ── #}
+        <div class="modal fade" id="rclSubmitConfirmModal" tabindex="-1" aria-labelledby="rclSubmitConfirmModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg rounded-3">
+                    <div class="modal-header border-0 px-4 pt-4 pb-2">
+                        <h5 class="modal-title fw-semibold text-dark mb-0" id="rclSubmitConfirmModalLabel" style="font-size: 1.05rem;">Konfirmasi Pengajuan</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body px-4 pt-1 pb-3">
+                        <p class="text-muted mb-3" style="font-size: 0.84rem; line-height: 1.45;">
+                            Periksa kembali ringkasan di bawah ini sebelum mengirim ke alur approval.
+                        </p>
+                        <div style="font-size: 0.84rem;">
+                            <div class="d-flex justify-content-between align-items-baseline gap-3 py-2" style="border-bottom: 1px solid #e5e7eb;">
+                                <span class="text-muted flex-shrink-0">Customer</span>
+                                <span class="fw-medium text-dark text-end" id="rclConfirmCustomer" style="overflow-wrap: anywhere;">-</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-baseline gap-3 py-2" style="border-bottom: 1px solid #e5e7eb;">
+                                <span class="text-muted flex-shrink-0">Cabang</span>
+                                <span class="fw-medium text-dark text-end" id="rclConfirmCabang">-</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-baseline gap-3 py-2" style="border-bottom: 1px solid #e5e7eb;">
+                                <span class="text-muted flex-shrink-0">Jenis Produk</span>
+                                <span class="fw-medium text-dark text-end" id="rclConfirmJenisProduk">-</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-baseline gap-3 py-2" style="border-bottom: 1px solid #e5e7eb;">
+                                <span class="text-muted flex-shrink-0">Jenis Hold</span>
+                                <span class="fw-medium text-dark text-end" id="rclConfirmJenisHold">-</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-baseline gap-3 pt-2 pb-1">
+                                <span class="text-muted flex-shrink-0">Total SO Keseluruhan</span>
+                                <span class="text-dark text-end" id="rclConfirmTotalSo" style="font-size: 0.96rem; font-weight: 600; font-variant-numeric: tabular-nums;">Rp 0</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 px-4 pb-4 pt-2 gap-2">
+                        <button type="button" class="btn btn-light text-secondary fw-medium px-3" data-bs-dismiss="modal">Batal</button>
+                        <button type="button" class="btn btn-primary fw-medium px-3" id="btnRclConfirmSubmit">Kirim Pengajuan</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
 
         {# ── Batch Import Panel (If Enabled) ── #}
         {% if form_def.allow_batch_import %}

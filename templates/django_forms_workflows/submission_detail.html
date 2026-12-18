@@ -373,7 +373,7 @@
               {% elif submission.status == 'pending_approval' or submission.status == 'pending' %}
                   <span class="badge-status-pill badge-status-pending"><i class="bi bi-clock me-1"></i>Pending Approval</span>
               {% elif submission.status == 'needs_revision' %}
-                  <span class="badge-status-pill badge-status-needs_revision"><i class="bi bi-arrow-repeat me-1"></i>Perlu Revisi</span>
+                  <span class="badge-status-pill badge-status-needs_revision"><i class="bi bi-arrow-repeat me-1"></i>{% if is_store_revision and submission.form_definition.slug == 'permohonan-kontrak' %}Revisi Diminta Toko{% else %}Perlu Revisi{% endif %}</span>
               {% elif submission.status == 'approved' %}
                   <span class="badge-status-pill badge-status-approved"><i class="bi bi-check-circle me-1"></i>Approved</span>
                   {% if not is_manual_contract_flow and submission.form_data.alur_proses_kontrak != 'manual_upload' and submission.form_data.alur_proses_kontrak != True and submission.form_data.alur_proses_kontrak != 'true' and submission.form_data.alur_proses_kontrak != 'True' %}
@@ -534,10 +534,10 @@
             </div>
             <div style="font-size: 12.5px; color: #64748b; line-height: 1.4; margin-top: 2px;">
               {% if submission.stamped_document and submission.stamped_document.status == 'failed' %}
-                {% if "IP whitelist" in submission.stamped_document.error_message %}
-                  IP publik belum terdaftar di whitelist EzMeterai (403).
+                {% if ematerai_friendly_error %}
+                  {{ ematerai_friendly_error }}
                 {% else %}
-                  Kendala provider: {{ submission.stamped_document.error_message|cut:"Provider Upload Failed: "|cut:"Upload failed "|cut:"{"|cut:"}"|cut:'"msg":'|truncatechars:110 }}
+                  Pembubuhan e-Meterai belum dapat diselesaikan saat ini. Silakan hubungi tim terkait atau coba proses ulang.
                 {% endif %}
               {% elif submission.stamped_document and submission.stamped_document.provider == 'MockMeteraiProvider' %}
                 SPK saat ini dibubuhi stempel simulasi lokal. Klik Proses Ulang untuk menggunakan EzMeterai resmi.
@@ -640,9 +640,13 @@
             </div>
           </div>
         {% elif signing_token.status == 'rejected' %}
-          <div class="p-3 rounded-2 mt-3" style="background: #fef2f2; border: 1px solid #fecaca; font-size: 12.5px; color: #991b1b;">
-            <i class="bi bi-exclamation-circle-fill me-1.5"></i>
-            <strong>Catatan Revisi dari Toko:</strong> "{{ signing_token.rejection_reason }}"
+          <div class="mt-3" style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3px solid #d97706; border-radius: 6px; padding: 10px 14px; font-size: 12.5px;">
+            <div class="text-muted mb-1" style="font-size: 11.5px;">
+              Catatan Revisi dari Toko{% if signing_token.signer_name %} · {{ signing_token.signer_name }}{% endif %}
+            </div>
+            <div class="text-dark" style="font-style: normal; line-height: 1.45;">
+              {{ signing_token.rejection_reason }}
+            </div>
           </div>
         {% else %}
           <div class="text-muted mt-2 d-flex align-items-center gap-1.5" style="font-size: 11.5px;">
@@ -654,43 +658,51 @@
     </div>
   {% endif %}
 
-  {# ── High-Visibility Revision Notice Alert ── #}
+  {# ── Revision Notice Banner ── #}
   {% if submission.status == 'needs_revision' %}
-    <div class="alert alert-warning border border-warning shadow-sm mb-3 p-3 p-md-4 rounded-3" role="alert">
-      <div class="d-flex flex-column flex-md-row align-items-start justify-content-between gap-3">
-        <div class="d-flex align-items-start gap-3">
-          <div class="p-2 bg-warning bg-opacity-25 rounded-circle text-warning-emphasis flex-shrink-0">
-            <i class="bi bi-exclamation-triangle-fill fs-4 text-warning"></i>
+    <div class="mb-3" role="alert" style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3px solid #d97706; border-radius: 6px; padding: 14px 18px;">
+      <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
+        <div class="min-w-0 flex-grow-1">
+          <div class="fw-semibold text-dark" style="font-size: 0.95rem;">
+            {% if is_store_revision and submission.form_definition.slug == 'permohonan-kontrak' %}
+              Revisi Diminta Toko
+            {% else %}
+              Perlu Perbaikan Data
+            {% endif %}
           </div>
-          <div>
-            <h5 class="fw-bold text-dark mb-1 d-flex align-items-center gap-2 flex-wrap">
-              <span>Pengajuan Memerlukan Revisi</span>
-            </h5>
-            <p class="text-secondary small mb-2">
-              Peninjau meminta Anda untuk memperbaiki data pada pengajuan ini sebelum dapat diproses kembali ke Tahap 1 (ASM).
-            </p>
+          <p class="text-muted mb-0 mt-1" style="font-size: 0.84rem; line-height: 1.45;">
+            {% if is_store_revision and submission.form_definition.slug == 'permohonan-kontrak' %}
+              Mitra toko meminta penyesuaian pada draf kontrak. Perbaiki isian sesuai catatan di bawah, lalu kirim kembali untuk diteruskan ke Tahap 1 (ASM).
+            {% else %}
+              Peninjau meminta perbaikan data pada pengajuan ini sebelum dapat diproses kembali ke Tahap 1 (ASM).
+            {% endif %}
+          </p>
 
-            {% with last_revision_task=submission.approval_tasks.all|dictsortreversed:"completed_at"|first %}
-              {% if last_revision_task and last_revision_task.comments %}
-                <div class="p-3 bg-white rounded border border-warning-subtle my-2">
-                  <div class="d-flex align-items-center gap-2 small text-muted mb-1">
-                    <i class="bi bi-chat-quote-fill text-warning"></i>
-                    <strong>Catatan dari {% if last_revision_task.completed_by %}{{ last_revision_task.completed_by.get_full_name|default:last_revision_task.completed_by.username }}{% else %}Approver{% endif %}{% if last_revision_task.workflow_stage %} ({{ last_revision_task.workflow_stage.name }}){% endif %}:</strong>
-                    <span>{{ last_revision_task.completed_at|date:"d M Y H:i" }}</span>
-                  </div>
-                  <div class="fst-italic text-dark ps-3 border-start border-3 border-warning" style="font-size: 0.95rem;">
-                    &#8220;{{ last_revision_task.comments }}&#8221;
-                  </div>
-                </div>
-              {% endif %}
-            {% endwith %}
-          </div>
+          {% if revision_notice_meta and revision_notice_meta.comments %}
+            <div class="mt-2 pt-2" style="border-top: 1px solid #e2e8f0;">
+              <div class="text-muted mb-1" style="font-size: 11.5px;">
+                {{ revision_notice_meta.reviewer_name }}{% if revision_notice_meta.stage_name %} · {{ revision_notice_meta.stage_name }}{% endif %}{% if revision_notice_meta.completed_at %} · {{ revision_notice_meta.completed_at|date:"d M Y H:i" }}{% endif %}
+              </div>
+              <div class="text-dark" style="font-size: 0.875rem; font-style: normal; line-height: 1.45;">
+                {{ revision_notice_meta.comments }}
+              </div>
+            </div>
+          {% elif last_revision_task and last_revision_task.comments %}
+            <div class="mt-2 pt-2" style="border-top: 1px solid #e2e8f0;">
+              <div class="text-muted mb-1" style="font-size: 11.5px;">
+                {% if last_revision_task.completed_by %}{{ last_revision_task.completed_by.get_full_name|default:last_revision_task.completed_by.username }}{% else %}Peninjau{% endif %}{% if last_revision_task.workflow_stage %} · {{ last_revision_task.workflow_stage.name }}{% endif %}{% if last_revision_task.completed_at %} · {{ last_revision_task.completed_at|date:"d M Y H:i" }}{% endif %}
+              </div>
+              <div class="text-dark" style="font-size: 0.875rem; font-style: normal; line-height: 1.45;">
+                {{ last_revision_task.comments }}
+              </div>
+            </div>
+          {% endif %}
         </div>
 
         {% if submission.submitter == user %}
           <div class="flex-shrink-0 w-100 w-md-auto text-end">
-            <a href="{% url 'forms_workflows:form_submit' submission.form_definition.slug %}?revision={{ submission.id }}" class="btn btn-warning btn-lg fw-bold px-3 py-2 text-dark shadow-sm d-inline-flex align-items-center justify-content-center gap-2 w-100 w-md-auto">
-              <i class="bi bi-pencil-square fs-5"></i>
+            <a href="{% url 'forms_workflows:form_submit' submission.form_definition.slug %}?revision={{ submission.id }}" class="btn btn-primary btn-sm fw-medium px-3 py-2 d-inline-flex align-items-center justify-content-center gap-1.5 w-100 w-md-auto">
+              <i class="bi bi-pencil-square"></i>
               <span>{% if submission.form_definition.slug == 'permohonan-kontrak' or submission.form_definition.slug == 'release-credit-limit' %}Edit &amp; Resubmit{% else %}Perbaiki Pengajuan Sekarang{% endif %}</span>
             </a>
           </div>
@@ -733,7 +745,7 @@
               {% if submission.status == 'approved' %}
                 <span class="badge-status-pill badge-status-approved">{{ submission.get_status_display }}</span>
             {% elif submission.status == 'needs_revision' %}
-                <span class="badge-status-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle">{{ submission.get_status_display }}</span>
+                <span class="badge-status-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle">{% if is_store_revision and submission.form_definition.slug == 'permohonan-kontrak' %}Revisi Diminta Toko{% else %}{{ submission.get_status_display }}{% endif %}</span>
               {% elif submission.status == 'rejected' %}
                 <span class="badge-status-pill badge-status-rejected">{{ submission.get_status_display }}</span>
               {% elif submission.status == 'pending_approval' or submission.status == 'pending' %}

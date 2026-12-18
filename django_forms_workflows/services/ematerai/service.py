@@ -67,6 +67,59 @@ class EMeteraiService:
     High-level orchestrator service for e-Meterai stamping workflow.
     """
 
+    @staticmethod
+    def format_user_error(raw_error: Optional[str], doc_no: str = "", context: str = "detail") -> str:
+        """Map raw provider/technical error strings into clean Indonesian UI messages without raw JSON."""
+        raw_text = str(raw_error or "").strip()
+        if not raw_text:
+            return ""
+        err_low = raw_text.lower()
+        doc_label = str(doc_no or "dokumen").strip() or "dokumen"
+
+        if "insufficient quota" in err_low or "http 402" in err_low or "kuota" in err_low:
+            if context == "flash":
+                return (
+                    f"Pengajuan {doc_label} berhasil disetujui, namun pembubuhan e-Meterai belum dapat "
+                    "diproses karena kuota e-Meterai habis. Silakan hubungi tim terkait untuk pengisian "
+                    "kuota, lalu coba proses ulang pada halaman detail."
+                )
+            return (
+                "Pembubuhan e-Meterai belum dapat diproses karena kuota e-Meterai habis. "
+                "Silakan hubungi tim terkait untuk pengisian kuota, lalu coba proses ulang."
+            )
+
+        if "ip whitelist" in err_low or "http 403" in err_low or "forbidden" in err_low:
+            if context == "flash":
+                return (
+                    f"Pengajuan {doc_label} berhasil disetujui, namun pembubuhan e-Meterai terkendala "
+                    "IP server yang belum terdaftar di whitelist EzMeterai. Silakan hubungi administrator, "
+                    "lalu coba proses ulang pada halaman detail."
+                )
+            return "IP publik server belum terdaftar di whitelist EzMeterai (403). Silakan hubungi administrator."
+
+        if "http 401" in err_low or "unauthorized" in err_low or "api key" in err_low:
+            if context == "flash":
+                return (
+                    f"Pengajuan {doc_label} berhasil disetujui, namun autentikasi layanan e-Meterai gagal. "
+                    "Silakan hubungi administrator, lalu coba proses ulang pada halaman detail."
+                )
+            return "Autentikasi layanan e-Meterai belum valid. Silakan hubungi administrator."
+
+        if any(tok in err_low for tok in ("timeout", "timed out", "network error", "connection", "http 500", "http 502", "http 503", "http 504")):
+            if context == "flash":
+                return (
+                    f"Pengajuan {doc_label} berhasil disetujui, namun koneksi ke layanan e-Meterai sedang "
+                    "terganggu sementara. Silakan coba proses ulang pada halaman detail."
+                )
+            return "Koneksi ke layanan e-Meterai sedang terganggu sementara. Silakan coba proses ulang."
+
+        if context == "flash":
+            return (
+                f"Pengajuan {doc_label} berhasil disetujui, namun pembubuhan e-Meterai belum dapat "
+                "diselesaikan saat ini. Silakan hubungi tim terkait atau coba proses ulang pada halaman detail."
+            )
+        return "Pembubuhan e-Meterai belum dapat diselesaikan saat ini. Silakan hubungi tim terkait atau coba proses ulang."
+
     @classmethod
     def get_provider(cls, provider_name: Optional[str] = None) -> BaseMeteraiProvider:
         from . import get_meterai_provider

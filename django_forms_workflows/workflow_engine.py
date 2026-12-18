@@ -713,26 +713,34 @@ def ensure_signing_token_for_stage(
             signed_token.save(update_fields=["task"])
         return signed_token
 
+    pending_task = task or submission.approval_tasks.filter(
+        workflow_stage=stage, status="pending"
+    ).order_by("-created_at", "-id").first()
+
     # Check for existing pending token that is not expired
-    token = submission.signing_tokens.filter(status="pending").first()
+    token = submission.signing_tokens.filter(status="pending").order_by("-created_at").first()
     if token and not token.is_expired:
-        if task and not token.task_id:
-            token.task = task
+        if pending_task and not token.task_id:
+            token.task = pending_task
             token.save(update_fields=["task"])
         return token
 
-    # Check for existing rejected token (revision requested by partner)
+    # Check for existing rejected token (only reuse within the same active/revision cycle;
+    # after resubmit creates a newer Stage 4 task, issue a fresh pending token).
     rejected_token = submission.signing_tokens.filter(status="rejected").order_by("-created_at").first()
     if rejected_token:
-        if task and not rejected_token.task_id:
-            rejected_token.task = task
-            rejected_token.save(update_fields=["task"])
-        return rejected_token
+        same_cycle = (
+            submission.status == "needs_revision"
+            or (pending_task is not None and rejected_token.task_id == pending_task.id)
+        )
+        if same_cycle:
+            if pending_task and not rejected_token.task_id:
+                rejected_token.task = pending_task
+                rejected_token.save(update_fields=["task"])
+            return rejected_token
 
     if task is None:
-        task = submission.approval_tasks.filter(
-            workflow_stage=stage, status="pending"
-        ).first()
+        task = pending_task
 
     token = ContractSigningToken.objects.create(
         submission=submission,
@@ -846,37 +854,60 @@ def process_external_toko_rejection(
 ) -> bool:
     """Process rejection / revision request submitted via the external public signing portal.
 
-    Updates token to rejected and records the reason. The submission remains standby at
-    Stage 3 (Sales Support) with active revision notes so Sales Support can coordinate
-    with the partner and make adjustments.
+    Transitions the submission directly to ``needs_revision`` on the same ticket ID
+    so the initiator can revise and resubmit back through the workflow without manual withdrawal.
     """
     submission = token.submission
 
-    # 1. Update signing token
+    # 1. Locate active pending task before closing it
+    task = token.task if (token.task and token.task.status == "pending") else None
+    if not task:
+        task = (
+            submission.approval_tasks.filter(status="pending")
+            .order_by("-stage_number", "-id")
+            .first()
+        )
+
+    # 2. Update signing token
     token.status = "rejected"
     token.rejection_reason = rejection_reason
     if signer_name:
         token.signer_name = signer_name
     if signer_title:
         token.signer_title = signer_title
+    if task and not token.task_id:
+        token.task = task
     token.ip_address = ip_address
     token.user_agent = (user_agent or "")[:1000]
     token.save()
 
-    # 2. Locate Stage 3 task and record revision comments while keeping it pending
-    task = token.task
-    if not task or task.status != "pending":
-        task = submission.approval_tasks.filter(
-            status="pending",
-            workflow_stage__order=3,
-        ).first()
+    signer_display = (
+        f"{signer_name} ({signer_title})"
+        if signer_name and signer_title
+        else (signer_name or "Mitra Toko")
+    )
+    rev_comment = f"[Catatan Revisi dari Toko - {signer_display}]: {rejection_reason}"
 
-    signer_display = f"{signer_name} ({signer_title})" if signer_name else "Pihak Mitra Toko"
     if task:
-        task.comments = f"[Catatan Revisi dari {signer_display}]: {rejection_reason}"
-        task.save(update_fields=["comments"])
+        current_stage = task.workflow_stage
+        task.status = "returned"
+        task.decision = "request_revision"
+        task.comments = rev_comment
+        task.completed_by = None
+        task.completed_at = timezone.now()
+        task.save()
 
-    # 3. Record audit log
+        submission.approval_tasks.filter(status="pending").exclude(id=task.id).update(
+            status="skipped"
+        )
+    else:
+        current_stage = None
+        submission.approval_tasks.filter(status="pending").update(status="skipped")
+
+    submission.status = "needs_revision"
+    submission.save(update_fields=["status"])
+
+    # 3. Record audit log & trigger notifications
     AuditLog.objects.create(
         action="request_revision",
         object_type="FormSubmission",
@@ -885,10 +916,26 @@ def process_external_toko_rejection(
         user_ip=ip_address,
         changes={
             "token": str(token.token),
+            "task_id": task.id if task else None,
+            "stage": current_stage.name if current_stage else "Penandatanganan Toko",
+            "signer": signer_display,
+            "reason": rejection_reason,
             "rejection_reason": rejection_reason,
-            "stage": 3,
+            "source": "public_signing_portal",
             "action": "public_digital_signature_rejected",
         },
+    )
+
+    _dispatch_notification_rules(
+        submission,
+        "submission_returned",
+        task_id=task.id if task else None,
+    )
+    _dispatch_workflow_webhooks(
+        submission,
+        "submission.needs_revision",
+        task_id=task.id if task else None,
+        workflow_id=current_stage.workflow_id if current_stage else None,
     )
     return True
 

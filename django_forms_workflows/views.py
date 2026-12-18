@@ -41,6 +41,7 @@ from .models import (
 )
 from .utils import (
     check_rate_limit,
+    user_can_access_category,
     user_can_approve,
     user_can_initiate_kontrak_toko,
     user_can_submit_form,
@@ -48,6 +49,102 @@ from .utils import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _get_latest_revision_context(submission):
+    """Resolve the latest revision/rejection task and normalized UI metadata reliably."""
+    if not submission:
+        return None, None
+
+    last_revision_task = (
+        submission.approval_tasks.select_related("completed_by", "workflow_stage")
+        .filter(
+            models.Q(status__in=["returned", "needs_revision", "rejected"])
+            | models.Q(decision__in=["request_revision", "reject", "send_back"])
+        )
+        .order_by(models.F("completed_at").desc(nulls_last=True), "-id")
+        .first()
+    )
+
+    signing_tokens_mgr = getattr(submission, "signing_tokens", None)
+    latest_token = signing_tokens_mgr.order_by("-created_at").first() if signing_tokens_mgr else None
+    is_store_revision = bool(
+        latest_token
+        and latest_token.status == "rejected"
+        and (
+            not last_revision_task
+            or (
+                last_revision_task.completed_by_id is None
+                and (
+                    not last_revision_task.completed_at
+                    or latest_token.created_at <= last_revision_task.completed_at
+                    or latest_token.task_id == last_revision_task.id
+                )
+            )
+        )
+    )
+
+    revision_notice_meta = None
+    if is_store_revision and latest_token:
+        toko_actor = (
+            f"Mitra Toko ({latest_token.signer_name})"
+            if latest_token.signer_name
+            else (
+                f"Mitra Toko ({(submission.form_data or {}).get('nama_toko')})"
+                if (submission.form_data or {}).get("nama_toko")
+                else "Mitra Toko"
+            )
+        )
+        note_text = str(latest_token.rejection_reason or "").strip()
+        if not note_text and last_revision_task and last_revision_task.comments:
+            note_text = str(last_revision_task.comments).strip()
+        revision_notice_meta = {
+            "is_store_revision": True,
+            "reviewer_name": toko_actor,
+            "stage_name": "Portal Tanda Tangan Toko",
+            "completed_at": (last_revision_task.completed_at if last_revision_task else None) or latest_token.created_at,
+            "comments": note_text,
+        }
+    elif last_revision_task:
+        rev_user = last_revision_task.completed_by
+        rev_name = (
+            (rev_user.get_full_name() or rev_user.username)
+            if rev_user
+            else (last_revision_task.assigned_group.name if last_revision_task.assigned_group else "Peninjau")
+        )
+        stage_name = last_revision_task.workflow_stage.name if last_revision_task.workflow_stage else ""
+        revision_notice_meta = {
+            "is_store_revision": False,
+            "reviewer_name": rev_name,
+            "stage_name": stage_name,
+            "completed_at": last_revision_task.completed_at or last_revision_task.created_at,
+            "comments": str(last_revision_task.comments or "").strip(),
+        }
+    elif submission.status == "needs_revision":
+        rev_log = (
+            AuditLog.objects.filter(
+                object_type="FormSubmission",
+                object_id=submission.id,
+                action__in=["request_revision", "reject", "send_back"],
+            )
+            .select_related("user")
+            .order_by("-created_at")
+            .first()
+        )
+        if rev_log:
+            changes = rev_log.changes if isinstance(rev_log.changes, dict) else {}
+            rev_user = rev_log.user
+            rev_name = (rev_user.get_full_name() or rev_user.username) if rev_user else (changes.get("signer") or "Peninjau")
+            note_text = str(changes.get("reason") or changes.get("rejection_reason") or rev_log.comments or "").strip()
+            revision_notice_meta = {
+                "is_store_revision": bool(changes.get("source") == "public_signing_portal"),
+                "reviewer_name": rev_name,
+                "stage_name": str(changes.get("stage") or ""),
+                "completed_at": rev_log.created_at,
+                "comments": note_text,
+            }
+
+    return last_revision_task, revision_notice_meta
 
 
 def _render_kontrak_approver_only_forbidden(request, form_def):
@@ -269,6 +366,11 @@ def form_list(request):
             is_active=True, is_listed=True
         ).select_related("category")
         if not request.user.is_superuser:
+            accessible_cat_pks = _get_accessible_category_pks(request.user)
+            forms = forms.filter(
+                models.Q(category__isnull=True)
+                | models.Q(category_id__in=accessible_cat_pks)
+            )
             pk_fd = FormDefinition.objects.filter(slug="permohonan-kontrak").first()
             if pk_fd and not user_can_initiate_kontrak_toko(request.user, pk_fd):
                 forms = forms.exclude(slug="permohonan-kontrak")
@@ -1074,6 +1176,8 @@ def form_submit(request, slug):
             )
     else:
         # Authenticated permission checks for new submissions
+        if form_def.category_id and not request.user.is_superuser and not user_can_access_category(request.user, form_def.category):
+            return _render_kontrak_approver_only_forbidden(request, form_def)
         if form_def.slug == "permohonan-kontrak" and not user_can_initiate_kontrak_toko(request.user, form_def):
             return _render_kontrak_approver_only_forbidden(request, form_def)
         if not user_can_view_form(request.user, form_def):
@@ -1654,14 +1758,9 @@ def form_submit(request, slug):
         )
 
     last_revision_task = None
+    revision_notice_meta = None
     if revision_submission:
-        last_revision_task = (
-            revision_submission.approval_tasks.filter(
-                status="returned", decision="request_revision"
-            )
-            .order_by("-completed_at")
-            .first()
-        )
+        last_revision_task, revision_notice_meta = _get_latest_revision_context(revision_submission)
 
     _pb_ep = getattr(user_or_none, "employee_profile", None) if user_or_none else None
     _pb_user_branch = str(getattr(_pb_ep, "branch", "") or "").strip() if _pb_ep else ""
@@ -1698,6 +1797,7 @@ def form_submit(request, slug):
             "revision_id": revision_submission.id if revision_submission else None,
             "revision_submission": revision_submission,
             "last_revision_task": last_revision_task,
+            "revision_notice_meta": revision_notice_meta,
             "form_enhancements_config": form_enhancements_config,
             "is_anonymous": is_anonymous,
             "captcha_site_key": captcha_site_key,
@@ -2368,6 +2468,8 @@ def form_submission_hub(request, slug):
     """
     form_def = get_object_or_404(FormDefinition, slug=slug, is_active=True)
     user = request.user
+    if form_def.category_id and not user.is_superuser and not user_can_access_category(user, form_def.category):
+        return _render_kontrak_approver_only_forbidden(request, form_def)
     if form_def.slug == "permohonan-kontrak" and not user_can_initiate_kontrak_toko(user, form_def):
         return _render_kontrak_approver_only_forbidden(request, form_def)
     user_groups = user.groups.all()
@@ -2674,18 +2776,43 @@ def form_submission_hub(request, slug):
                 badge_class = "badge-status-menunggu"
 
         elif status_raw == "needs_revision":
-            rev_tasks = [t for t in all_tasks if t.status in ("needs_revision", "rejected") and t.comments]
-            rev_by = rev_tasks[0].completed_by if rev_tasks and rev_tasks[0].completed_by else None
-            rev_by_name = (rev_by.get_full_name() or rev_by.username) if rev_by else ""
-            stage_desc = "Perlu Revisi"
-            pic_name = rev_by_name or "-"
-            status_subtext = f"Oleh: {rev_by_name}" if rev_by_name else ""
-            status_label = (
-                "Perlu Revisi"
-                if bool(sub.form_definition and sub.form_definition.slug == "pengajuan-biaya")
-                else (f"Perlu Revisi (oleh {rev_by_name})" if rev_by_name else "Perlu Revisi")
+            rev_tasks = sorted(
+                [
+                    t
+                    for t in all_tasks
+                    if t.status in ("returned", "needs_revision", "rejected")
+                    and (t.comments or t.completed_by)
+                ],
+                key=lambda t: (t.completed_at or t.created_at),
+                reverse=True,
             )
-            badge_class = "badge-status-revisi"
+            latest_rev_task = rev_tasks[0] if rev_tasks else None
+            is_toko_rev = bool(
+                sub.form_definition
+                and sub.form_definition.slug == "permohonan-kontrak"
+                and latest_token
+                and latest_token.status == "rejected"
+                and (not latest_rev_task or latest_rev_task.completed_by_id is None)
+            )
+            if is_toko_rev:
+                toko_pic = latest_token.signer_name or fd.get("nama_toko") or "Mitra Toko"
+                stage_desc = "Revisi Diminta Toko"
+                pic_name = toko_pic
+                status_subtext = f"Oleh: {toko_pic}"
+                status_label = f"Revisi Diminta Toko ({toko_pic})"
+                badge_class = "badge-status-revisi"
+            else:
+                rev_by = latest_rev_task.completed_by if latest_rev_task and latest_rev_task.completed_by else None
+                rev_by_name = (rev_by.get_full_name() or rev_by.username) if rev_by else ""
+                stage_desc = "Perlu Revisi"
+                pic_name = rev_by_name or "-"
+                status_subtext = f"Oleh: {rev_by_name}" if rev_by_name else ""
+                status_label = (
+                    "Perlu Revisi"
+                    if bool(sub.form_definition and sub.form_definition.slug == "pengajuan-biaya")
+                    else (f"Perlu Revisi (oleh {rev_by_name})" if rev_by_name else "Perlu Revisi")
+                )
+                badge_class = "badge-status-revisi"
 
         elif status_raw == "approved":
             stage_desc = "Disetujui"
@@ -3188,6 +3315,26 @@ def submission_detail(request, submission_id):
         signing_token = signing_token.order_by("-created_at").first()
     signing_url = signing_token.get_signing_url(request) if signing_token else None
 
+    last_revision_task, revision_notice_meta = _get_latest_revision_context(submission)
+    is_store_revision = bool(
+        revision_notice_meta and revision_notice_meta.get("is_store_revision")
+    )
+
+    ematerai_friendly_error = ""
+    stamped_doc = getattr(submission, "stamped_document", None)
+    if stamped_doc and stamped_doc.status == "failed" and stamped_doc.error_message:
+        from .services.ematerai import EMeteraiService
+
+        doc_no_lbl = (
+            (submission.form_data or {}).get("nomor_spk")
+            or f"#{submission.id}"
+        )
+        ematerai_friendly_error = EMeteraiService.format_user_error(
+            stamped_doc.error_message,
+            doc_no=doc_no_lbl,
+            context="detail",
+        )
+
     # PWVM & Transfer Dana section visibility: only Kasir Cabang, Finance, and Superuser
     can_view_pwvm_section = _user_can_view_pwvm_section(request.user)
     if getattr(form_def, "slug", "") == "pengajuan-biaya" and not can_view_pwvm_section:
@@ -3241,6 +3388,10 @@ def submission_detail(request, submission_id):
             "is_manual_contract_flow": _is_manual_contract_flow(submission),
             "signing_token": signing_token,
             "signing_url": signing_url,
+            "last_revision_task": last_revision_task,
+            "revision_notice_meta": revision_notice_meta,
+            "is_store_revision": is_store_revision,
+            "ematerai_friendly_error": ematerai_friendly_error,
             "hide_approval_history": hide_approval_history,
             "is_approver_user": is_approver_user,
             "can_submit_this_form": user_can_submit_form(request.user, form_def) if form_def else False,
@@ -3931,7 +4082,7 @@ def _build_kontrak_approval_stages(submission, stages, all_sub_tasks):
 
     # Step 5: Approval & TTD Direksi (from DB stage order=4)
     dir_rejected = bool(st4_rejected)
-    dir_returned = (not dir_rejected) and bool(st4_returned)
+    dir_returned = (not dir_rejected) and (not toko_returned) and bool(st4_returned)
     dir_completed = (not dir_rejected) and (not dir_returned) and (
         bool(st4_approved) or submission.status == "approved"
     )
@@ -5582,11 +5733,15 @@ def approve_submission(request, task_id):
                         f"Pengajuan {doc_no} berhasil disetujui dan e-Meterai resmi telah berhasil dibubuhkan pada dokumen SPK.",
                     )
                 else:
-                    err_txt = f" ({stamped_doc.error_message})" if (stamped_doc and stamped_doc.error_message) else ""
-                    messages.warning(
-                        request,
-                        f"Pengajuan {doc_no} berhasil disetujui. Namun pembubuhan e-Meterai mengalami kendala{err_txt}. Anda dapat mencoba proses ulang pada halaman detail.",
+                    friendly_err = EMeteraiService.format_user_error(
+                        stamped_doc.error_message if stamped_doc else "",
+                        doc_no=doc_no,
+                        context="flash",
+                    ) or (
+                        f"Pengajuan {doc_no} berhasil disetujui, namun pembubuhan e-Meterai mengalami kendala. "
+                        "Silakan coba proses ulang pada halaman detail."
                     )
+                    messages.warning(request, friendly_err)
             except Exception as stamp_exc:
                 logger.error(
                     "Direct synchronous e-meterai stamping error for sub #%s: %s",
@@ -5594,10 +5749,14 @@ def approve_submission(request, task_id):
                     stamp_exc,
                     exc_info=True,
                 )
-                messages.warning(
-                    request,
-                    f"Pengajuan {doc_no} berhasil disetujui. Pembubuhan e-Meterai belum berhasil: {stamp_exc}. Gunakan tombol 'Proses Ulang e-Meterai' pada halaman detail.",
+                from .services.ematerai import EMeteraiService
+
+                friendly_err = EMeteraiService.format_user_error(
+                    str(stamp_exc),
+                    doc_no=doc_no,
+                    context="flash",
                 )
+                messages.warning(request, friendly_err)
             return redirect("forms_workflows:submission_detail", submission_id=submission.id)
 
         if decision == "approve":
@@ -5781,6 +5940,21 @@ def approve_submission(request, task_id):
 
     signing_url = signing_token.get_signing_url(request) if signing_token else None
 
+    ematerai_friendly_error = ""
+    stamped_doc = getattr(submission, "stamped_document", None)
+    if stamped_doc and stamped_doc.status == "failed" and stamped_doc.error_message:
+        from .services.ematerai import EMeteraiService
+
+        doc_no_lbl = (
+            (submission.form_data or {}).get("nomor_spk")
+            or f"#{submission.id}"
+        )
+        ematerai_friendly_error = EMeteraiService.format_user_error(
+            stamped_doc.error_message,
+            doc_no=doc_no_lbl,
+            context="detail",
+        )
+
     # Render document template preview if available (e.g. SPK document with store signature)
     rendered_doc_html = None
     form_def = submission.form_definition
@@ -5846,6 +6020,7 @@ def approve_submission(request, task_id):
             "rendered_doc_html": rendered_doc_html,
             "signing_token": signing_token,
             "signing_url": signing_url,
+            "ematerai_friendly_error": ematerai_friendly_error,
             "approval_step_form": approval_step_form,
             "approval_form_enhancements_config": approval_form_enhancements_config,
             "has_approval_step_fields": has_approval_step_fields,
@@ -9842,7 +10017,9 @@ def my_submissions_ajax(request):
             )
 
     base_qs = qs.select_related("form_definition__category").prefetch_related(
-        "form_definition__workflows"
+        "form_definition__workflows",
+        "signing_tokens",
+        "approval_tasks",
     )
     if not form_slug:
         base_qs = base_qs.defer("form_data")
@@ -9902,6 +10079,33 @@ def my_submissions_ajax(request):
             if sub.submitted_at
             else '<em class="text-muted">Not submitted</em>'
         )
+        tokens = sorted(
+            list(sub.signing_tokens.all()),
+            key=lambda tk: tk.created_at,
+            reverse=True,
+        )
+        latest_tok = tokens[0] if tokens else None
+        has_newer_internal_rev = any(
+            t.status in ("returned", "needs_revision", "rejected")
+            and t.completed_by_id is not None
+            and (not latest_tok or (t.completed_at and t.completed_at >= latest_tok.created_at))
+            for t in sub.approval_tasks.all()
+        )
+        if (
+            sub.status == "needs_revision"
+            and sub.form_definition
+            and sub.form_definition.slug == "permohonan-kontrak"
+            and latest_tok
+            and latest_tok.status == "rejected"
+            and not has_newer_internal_rev
+        ):
+            status_html = '<span class="badge bg-warning text-dark"><i class="bi bi-arrow-return-left me-1"></i>Revisi Diminta Toko</span>'
+        else:
+            status_html = _STATUS_BADGE.get(
+                sub.status,
+                f'<span class="badge bg-light text-dark">{escape(sub.status)}</span>',
+            )
+
         row = {
             "DT_RowId": f"row_{sub.id}",
             "checkbox": (
@@ -9913,10 +10117,7 @@ def my_submissions_ajax(request):
             "actions": " ".join(actions_parts),
             "category": _cat_html(cat),
             "form": escape(_get_submission_doc_number_label(sub)),
-            "status": _STATUS_BADGE.get(
-                sub.status,
-                f'<span class="badge bg-light text-dark">{escape(sub.status)}</span>',
-            ),
+            "status": status_html,
             "submitted_at": submitted_html,
         }
         if extra_fields and sub.form_data:
