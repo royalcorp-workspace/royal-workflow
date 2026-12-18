@@ -26,11 +26,21 @@
 
     // Palette matching enterprise design system
     var STATUS_COLORS = {
-      submitted: '#0284c7',
+      submitted: '#3FA2F6',
       pending_approval: '#f59e0b',
       approved: '#10b981',
       rejected: '#f43f5e',
+      needs_revision: '#f97316',
       withdrawn: '#94a3b8'
+    };
+
+    var STATUS_LABELS = {
+      submitted: 'Diajukan',
+      pending_approval: 'Menunggu Persetujuan',
+      approved: 'Disetujui',
+      rejected: 'Ditolak',
+      needs_revision: 'Perlu Revisi',
+      withdrawn: 'Ditarik'
     };
 
     var defaultFont = {
@@ -54,16 +64,16 @@
         data: {
           labels: dailyData.map(function(d) { return d.day; }),
           datasets: [{
-            label: 'Submissions',
+            label: 'Pengajuan',
             data: dailyData.map(function(d) { return d.count; }),
-            borderColor: '#0f172a',
-            backgroundColor: 'rgba(15, 23, 42, 0.05)',
+            borderColor: '#3FA2F6',
+            backgroundColor: 'rgba(63, 162, 246, 0.10)',
             fill: true,
-            tension: 0.2,
-            pointRadius: 2,
-            pointHoverRadius: 4,
-            pointBackgroundColor: '#0f172a',
-            borderWidth: 2
+            tension: 0.3,
+            pointRadius: 3,
+            pointHoverRadius: 5,
+            pointBackgroundColor: '#3FA2F6',
+            borderWidth: 2.5
           }]
         },
         options: Object.assign({}, chartSharedOptions, {
@@ -89,7 +99,7 @@
       new Chart(statusEl, {
         type: 'doughnut',
         data: {
-          labels: statusData.map(function(d) { return (d.status || '').replace('_', ' ').toUpperCase(); }),
+          labels: statusData.map(function(d) { return STATUS_LABELS[d.status] || (d.status || '').replace('_', ' ').toUpperCase(); }),
           datasets: [{
             data: statusData.map(function(d) { return d.count; }),
             backgroundColor: statusData.map(function(d) { return STATUS_COLORS[d.status] || '#cbd5e1'; }),
@@ -125,11 +135,11 @@
         data: {
           labels: monthlyData.map(function(d) { return d.month; }),
           datasets: [{
-            label: 'Submissions',
+            label: 'Pengajuan',
             data: monthlyData.map(function(d) { return d.count; }),
-            backgroundColor: '#334155',
-            hoverBackgroundColor: '#0f172a',
-            borderRadius: 4
+            backgroundColor: '#3FA2F6',
+            hoverBackgroundColor: '#2563eb',
+            borderRadius: 6
           }]
         },
         options: Object.assign({}, chartSharedOptions, {
@@ -156,11 +166,11 @@
         data: {
           labels: byFormData.map(function(d) { return d.form_definition__name; }),
           datasets: [{
-            label: 'Submissions',
+            label: 'Pengajuan',
             data: byFormData.map(function(d) { return d.count; }),
-            backgroundColor: '#0f172a',
-            hoverBackgroundColor: '#1e293b',
-            borderRadius: 4
+            backgroundColor: '#1C1917',
+            hoverBackgroundColor: '#3FA2F6',
+            borderRadius: 6
           }]
         },
         options: Object.assign({}, chartSharedOptions, {

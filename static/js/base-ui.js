@@ -111,6 +111,203 @@
         restoreButtons: resetNavFeedback
     };
 
+    // ── Uniform Global Popup Controller (#rwGlobalPopupModal) ──
+    function openGlobalPopup(opts) {
+        var modalEl = document.getElementById('rwGlobalPopupModal');
+        if (!modalEl || typeof bootstrap === 'undefined' || !bootstrap.Modal) {
+            if (opts.mode === 'confirm') {
+                if (window.confirm(opts.message || 'Apakah Anda yakin?')) {
+                    if (typeof opts.onConfirm === 'function') opts.onConfirm();
+                }
+            } else {
+                window.alert((opts.title ? opts.title + ': ' : '') + (opts.message || ''));
+            }
+            return;
+        }
+
+        var iconWrap = document.getElementById('rwGlobalPopupIconWrap');
+        var iconEl = document.getElementById('rwGlobalPopupIcon');
+        var titleEl = document.getElementById('rwGlobalPopupTitle');
+        var msgEl = document.getElementById('rwGlobalPopupMessage');
+        var cancelBtn = document.getElementById('rwGlobalPopupCancelBtn');
+        var confirmBtn = document.getElementById('rwGlobalPopupConfirmBtn');
+
+        var variant = opts.variant || 'info';
+        var styles = {
+            confirm: { bg: '#eff6ff', color: '#3fa2f6', icon: 'bi-question-circle', btnClass: 'btn-primary', btnText: opts.confirmText || 'Ya, Lanjutkan' },
+            danger:  { bg: '#fee2e2', color: '#dc2626', icon: 'bi-exclamation-triangle-fill', btnClass: 'btn-danger', btnText: opts.confirmText || 'Ya, Lanjutkan' },
+            success: { bg: '#dcfce7', color: '#15803d', icon: 'bi-check-circle-fill', btnClass: 'btn-success', btnText: opts.confirmText || 'Tutup' },
+            error:   { bg: '#fee2e2', color: '#dc2626', icon: 'bi-x-circle-fill', btnClass: 'btn-danger', btnText: opts.confirmText || 'Mengerti' },
+            warning: { bg: '#fef3c7', color: '#d97706', icon: 'bi-exclamation-triangle-fill', btnClass: 'btn-warning text-dark', btnText: opts.confirmText || 'Mengerti' },
+            info:    { bg: '#eff6ff', color: '#3fa2f6', icon: 'bi-info-circle-fill', btnClass: 'btn-primary', btnText: opts.confirmText || 'Mengerti' }
+        };
+        var st = styles[variant] || styles.info;
+
+        if (iconWrap) {
+            iconWrap.style.backgroundColor = st.bg;
+            iconWrap.style.color = st.color;
+        }
+        if (iconEl) {
+            iconEl.className = 'bi ' + st.icon + ' fs-3';
+        }
+        if (titleEl) titleEl.textContent = opts.title || 'Informasi';
+        if (msgEl) msgEl.textContent = opts.message || '';
+
+        if (cancelBtn) {
+            cancelBtn.style.display = (opts.mode === 'confirm') ? '' : 'none';
+            cancelBtn.textContent = opts.cancelText || 'Batal';
+        }
+        if (confirmBtn) {
+            confirmBtn.className = 'btn btn-sm px-4 fw-semibold ' + st.btnClass;
+            confirmBtn.textContent = st.btnText;
+            var newConfirmBtn = confirmBtn.cloneNode(true);
+            confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
+            confirmBtn = newConfirmBtn;
+
+            var modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+            confirmBtn.addEventListener('click', function() {
+                modalInstance.hide();
+                if (typeof opts.onConfirm === 'function') {
+                    opts.onConfirm();
+                }
+            });
+            modalInstance.show();
+        }
+    }
+
+    window.RoyalWorkflowUI.confirm = function(opts) {
+        opts = opts || {};
+        openGlobalPopup({
+            mode: 'confirm',
+            variant: opts.variant || 'confirm',
+            title: opts.title || 'Konfirmasi Pengiriman',
+            message: opts.message || 'Apakah Anda yakin ingin melanjutkan tindakan ini?',
+            confirmText: opts.confirmText || 'Ya, Lanjutkan',
+            cancelText: opts.cancelText || 'Batal',
+            onConfirm: opts.onConfirm
+        });
+    };
+    window.RoyalWorkflowUI.showSuccess = function(message, title) {
+        openGlobalPopup({ mode: 'alert', variant: 'success', title: title || 'Berhasil', message: message });
+    };
+    window.RoyalWorkflowUI.showError = function(message, title) {
+        openGlobalPopup({ mode: 'alert', variant: 'error', title: title || 'Gagal', message: message });
+    };
+    window.RoyalWorkflowUI.showWarning = function(message, title) {
+        openGlobalPopup({ mode: 'alert', variant: 'warning', title: title || 'Perhatian', message: message });
+    };
+
+    // ── Embedded Inline Field Validation Helpers ──
+    function clearFieldError(field) {
+        if (!field) return;
+        field.classList.remove('is-invalid');
+        delete field.dataset.rwErrorMsg;
+        var choicesWrap = field.closest('.choices');
+        var group = field.closest('.input-group');
+        var select2Next = (field.nextElementSibling && field.nextElementSibling.classList.contains('select2')) ? field.nextElementSibling : null;
+        var anchor = choicesWrap || select2Next || group || field;
+        var next = anchor.nextElementSibling;
+        if (next && next.classList.contains('rw-inline-field-error')) {
+            next.remove();
+        }
+        var td = field.closest('td');
+        if (td && !td.querySelector('.rw-inline-field-error')) {
+            td.style.verticalAlign = '';
+        }
+    }
+
+    function showFieldError(field, message) {
+        if (!field) return;
+        clearFieldError(field);
+        field.classList.add('is-invalid');
+
+        var msgText = message || 'Isian tidak valid.';
+        var errDiv = document.createElement('div');
+        errDiv.className = 'invalid-feedback d-block rw-inline-field-error';
+        errDiv.style.fontSize = '11.5px';
+        errDiv.style.lineHeight = '1.3';
+        errDiv.style.marginTop = '4px';
+        errDiv.textContent = msgText;
+
+        var choicesWrap = field.closest('.choices');
+        var group = field.closest('.input-group');
+        var select2Next = (field.nextElementSibling && field.nextElementSibling.classList.contains('select2')) ? field.nextElementSibling : null;
+        var anchor = choicesWrap || select2Next || group || field;
+
+        var td = field.closest('td');
+        if (td) {
+            td.style.verticalAlign = 'top';
+        }
+
+        if (anchor.parentNode) {
+            anchor.parentNode.insertBefore(errDiv, anchor.nextSibling);
+        }
+
+        if (!field.dataset.rwErrBound) {
+            field.dataset.rwErrBound = '1';
+            var onFix = function() {
+                if (!field.checkValidity || field.checkValidity()) {
+                    clearFieldError(field);
+                }
+            };
+            field.addEventListener('input', onFix);
+            field.addEventListener('change', onFix);
+        }
+    }
+
+    window.RoyalWorkflowUI.showFieldError = showFieldError;
+    window.RoyalWorkflowUI.clearFieldError = clearFieldError;
+
+    // ── Global Rupiah Nominal Formatting & Input Helpers ──
+    function parseRupiah(val) {
+        if (typeof val === 'number') return isFinite(val) ? Math.round(val) : 0;
+        var str = String(val === null || val === undefined ? '' : val).trim();
+        if (!str) return 0;
+        var digits = str.replace(/[^\d]/g, '');
+        return digits ? parseInt(digits, 10) : 0;
+    }
+
+    function formatRupiahDigits(val) {
+        var digits = String(val === null || val === undefined ? '' : val).replace(/[^\d]/g, '');
+        if (!digits) return '';
+        digits = digits.replace(/^0+(?=\d)/, '');
+        return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    function formatRupiah(val, withPrefix) {
+        var prefix = (withPrefix === false) ? '' : 'Rp ';
+        var num = parseRupiah(val);
+        return prefix + String(num).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    function bindRupiahInput(el) {
+        if (!el || el.dataset.rwRupiahBound === '1') return;
+        el.dataset.rwRupiahBound = '1';
+        el.setAttribute('inputmode', 'numeric');
+        el.style.fontVariantNumeric = 'tabular-nums';
+        if (el.value) {
+            el.value = formatRupiahDigits(el.value);
+        }
+        el.addEventListener('input', function() {
+            var formatted = formatRupiahDigits(el.value);
+            if (el.value !== formatted) {
+                el.value = formatted;
+            }
+        });
+        el.addEventListener('blur', function() {
+            if (el.value) {
+                el.value = formatRupiahDigits(el.value);
+            }
+        });
+    }
+
+    window.RoyalWorkflowUI.parseRupiah = parseRupiah;
+    window.RoyalWorkflowUI.formatRupiahDigits = formatRupiahDigits;
+    window.RoyalWorkflowUI.formatRupiah = formatRupiah;
+    window.RoyalWorkflowUI.bindRupiahInput = bindRupiahInput;
+    window.formatRupiah = formatRupiah;
+    window.parseRupiah = parseRupiah;
+
     function isExcludedNavLink(link, e) {
         // Evaluate defaultPrevented first so confirm() cancellations never trigger overlay
         if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
@@ -159,6 +356,9 @@
     document.addEventListener('DOMContentLoaded', function() {
         resetNavFeedback();
 
+        // Auto-bind global Rupiah inputs
+        document.querySelectorAll('.rw-rupiah-input, [data-rupiah-input]').forEach(bindRupiahInput);
+
         // Uniform Login-style #loadingOverlay on all internal navigation links
         // (sidebar, header, breadcrumb, Review, Detail, + Ajukan, Lanjutkan Draft)
         document.addEventListener('click', function(e) {
@@ -179,8 +379,28 @@
             showLoadingOverlay(navMsg);
         });
 
-        // Uniform #loadingOverlay + safe button state on POST forms
+        // Dispatch uniform Success/Error/Warning popup for Django server messages
+        var msgNodes = document.querySelectorAll('#rwServerMessagesPayload [data-text]');
+        if (msgNodes.length > 0) {
+            var lastMsg = msgNodes[msgNodes.length - 1];
+            var tags = (lastMsg.getAttribute('data-tags') || '').toLowerCase();
+            var text = lastMsg.getAttribute('data-text') || '';
+            if (text) {
+                if (tags.indexOf('error') !== -1 || tags.indexOf('danger') !== -1) {
+                    window.RoyalWorkflowUI.showError(text, 'Gagal');
+                } else if (tags.indexOf('warning') !== -1) {
+                    window.RoyalWorkflowUI.showWarning(text, 'Perhatian');
+                } else if (tags.indexOf('success') !== -1) {
+                    window.RoyalWorkflowUI.showSuccess(text, 'Berhasil');
+                } else {
+                    openGlobalPopup({ mode: 'alert', variant: 'info', title: 'Informasi', message: text });
+                }
+            }
+        }
+
+        // Uniform embedded field validation + confirmation popup + #loadingOverlay on ALL POST forms
         document.querySelectorAll('form[method="post"]').forEach(function(form) {
+            form.noValidate = true;
             form.addEventListener('submit', function(e) {
                 if (form.hasAttribute('data-no-spinner') || form.hasAttribute('data-download-spinner')) return;
 
@@ -189,16 +409,97 @@
                     (submitter.tagName === 'BUTTON' || (submitter.tagName === 'INPUT' && submitter.type === 'submit')) &&
                     form.contains(submitter);
 
+                var isDraft = submitter && (
+                    submitter.value === 'draft' ||
+                    submitter.id === 'btnSaveDraft' ||
+                    submitter.classList.contains('btn-save-draft')
+                );
+                var bypassValidation = (
+                    isDraft ||
+                    (isSubmitBtn && submitter.hasAttribute('formnovalidate')) ||
+                    form.hasAttribute('data-no-validate')
+                );
+
+                if (!bypassValidation && typeof form.checkValidity === 'function' && !form.checkValidity()) {
+                    e.preventDefault();
+                    form.querySelectorAll('.rw-inline-field-error').forEach(function(el) { el.remove(); });
+                    form.querySelectorAll('.is-invalid').forEach(function(el) { el.classList.remove('is-invalid'); });
+
+                    var invalidEls = form.querySelectorAll(':invalid');
+                    var firstInvalid = null;
+                    invalidEls.forEach(function(field) {
+                        if (field.tagName === 'FIELDSET') return;
+                        if (!firstInvalid) firstInvalid = field;
+                        var msgText = 'Isian tidak valid.';
+                        if (field.validity) {
+                            if (field.validity.valueMissing) {
+                                msgText = 'Field ini wajib diisi.';
+                            } else if (field.validity.typeMismatch || field.validity.patternMismatch) {
+                                msgText = 'Format isian tidak valid.';
+                            } else if (field.validationMessage) {
+                                msgText = field.validationMessage;
+                            }
+                        }
+                        showFieldError(field, msgText);
+                    });
+
+                    if (firstInvalid && typeof firstInvalid.focus === 'function') {
+                        firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                    window.RoyalWorkflowUI.showWarning(
+                        'Masih ada field wajib yang belum diisi atau belum valid. Silakan periksa kembali isian yang ditandai merah.',
+                        'Periksa Kembali Form'
+                    );
+                    return;
+                }
+
+                var actionAttr = (form.getAttribute('action') || '').toLowerCase();
+                var skipConfirm = (
+                    form.dataset.rwConfirmed === '1' ||
+                    form.hasAttribute('data-no-confirm') ||
+                    isDraft ||
+                    !!form.closest('.modal') ||
+                    actionAttr.indexOf('/accounts/login') !== -1 ||
+                    actionAttr.indexOf('/accounts/logout') !== -1 ||
+                    actionAttr.indexOf('/export') !== -1
+                );
+
+                if (!skipConfirm && !e.defaultPrevented) {
+                    e.preventDefault();
+                    var confirmMsg = (isSubmitBtn && submitter.getAttribute('data-confirm')) ||
+                        form.getAttribute('data-confirm') ||
+                        'Apakah Anda yakin ingin mengirim dan menyimpan data ini?';
+                    var confirmTitle = (isSubmitBtn && submitter.getAttribute('data-confirm-title')) ||
+                        form.getAttribute('data-confirm-title') ||
+                        'Konfirmasi Pengiriman';
+                    var confirmVariant = (isSubmitBtn && submitter.getAttribute('data-confirm-variant')) ||
+                        form.getAttribute('data-confirm-variant') ||
+                        'confirm';
+
+                    window.RoyalWorkflowUI.confirm({
+                        title: confirmTitle,
+                        message: confirmMsg,
+                        variant: confirmVariant,
+                        onConfirm: function() {
+                            form.dataset.rwConfirmed = '1';
+                            if (isSubmitBtn && submitter.name) {
+                                var hidden = document.createElement('input');
+                                hidden.type = 'hidden';
+                                hidden.name = submitter.name;
+                                hidden.value = submitter.value || '';
+                                form.appendChild(hidden);
+                            }
+                            window.submitWithLoading(form, form.dataset.loadingMessage || 'Memproses...', isSubmitBtn ? submitter : null);
+                        }
+                    });
+                    return;
+                }
+
                 setTimeout(function() {
                     if (e.defaultPrevented) {
                         resetNavFeedback();
                         return;
                     }
-                    var isDraft = submitter && (
-                        submitter.value === 'draft' ||
-                        submitter.id === 'btnSaveDraft' ||
-                        submitter.classList.contains('btn-save-draft')
-                    );
                     var loadingText = isDraft
                         ? 'Menyimpan draf pengajuan...'
                         : (form.dataset.loadingMessage || 'Memproses...');
@@ -218,17 +519,31 @@
             resetNavFeedback();
         }, true);
 
-        // Mobile sidebar drawer toggle handler
+        // Sidebar toggle handler (Desktop collapse + Mobile drawer)
         var sidebarToggle = document.getElementById('mobileSidebarToggle');
         var sidebarWrapper = document.querySelector('.sidebar-wrapper');
         var sidebarBackdrop = document.getElementById('sidebarBackdrop');
 
-        if (sidebarToggle && sidebarWrapper) {
+        try {
+            if (window.innerWidth >= 992 && localStorage.getItem('rw_sidebar_collapsed') === '1') {
+                document.body.classList.add('sidebar-collapsed');
+            }
+        } catch (e) {}
+
+        if (sidebarToggle && sidebarWrapper && !sidebarToggle.dataset.rwBound) {
+            sidebarToggle.dataset.rwBound = '1';
             sidebarToggle.addEventListener('click', function(e) {
                 e.stopPropagation();
-                sidebarWrapper.classList.toggle('show');
-                if (sidebarBackdrop) {
-                    sidebarBackdrop.classList.toggle('show');
+                if (window.innerWidth >= 992) {
+                    var collapsed = document.body.classList.toggle('sidebar-collapsed');
+                    try {
+                        localStorage.setItem('rw_sidebar_collapsed', collapsed ? '1' : '0');
+                    } catch (err) {}
+                } else {
+                    sidebarWrapper.classList.toggle('show');
+                    if (sidebarBackdrop) {
+                        sidebarBackdrop.classList.toggle('show');
+                    }
                 }
             });
         }

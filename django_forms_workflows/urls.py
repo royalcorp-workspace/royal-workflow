@@ -211,6 +211,8 @@ urlpatterns = [
         views.notification_preferences,
         name="notification_preferences",
     ),
+    # User self-service profile & password management
+    path("profile/", views.user_profile, name="user_profile"),
     # Form submission hub (direct landing from sidebar menu)
     path("<slug:slug>/", views.form_submission_hub, name="form_submission_hub"),
     # Server-side DataTables AJAX endpoints

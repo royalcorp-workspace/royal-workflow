@@ -150,7 +150,7 @@ class Command(BaseCommand):
             ],
         )
 
-        # 3. Category
+        # 3. Category (Sales & Marketing — isolated to Sales & Marketing + RCL groups)
         category = self._ensure_category(
             slug="sales-marketing",
             name="Sales & Marketing",
@@ -158,6 +158,25 @@ class Command(BaseCommand):
             icon="bi-graph-up-arrow",
             order=20,
         )
+        sales_cat_group_names = [
+            "Sales Staff",
+            "Sales Support",
+            "Sales Area Manager",
+            "Branch Manager",
+            "General Manager Sales",
+            "Sales National Manager",
+            "Area Sales Manager (L1)",
+            "Regional Sales Operation Manager (L2)",
+            "Commercial Director",
+            "Direksi",
+            "Promotor",
+            "Sales And Marketing",
+            "Accounting",
+            "Accounting Cabang",
+            "Finance Accounting Tax",
+            "Finance And Accounting",
+        ]
+        category.allowed_groups.set(Group.objects.filter(name__in=sales_cat_group_names))
 
         # 4. Form Definition
         form_steps = [
@@ -216,14 +235,16 @@ class Command(BaseCommand):
             form.description = clean_description
             form.save(update_fields=["name", "description"])
 
-        # Assign form access groups: strictly Sales Staff only (initiators)
+        # Assign form access groups: Sales Staff & Sales Support (initiators)
         self._set_form_groups(
             form,
             submit_groups=[
                 groups["Sales Staff"],
+                groups["Sales Support"],
             ],
             view_groups=[
                 groups["Sales Staff"],
+                groups["Sales Support"],
             ],
             admin_groups=[],
             reviewer_groups=[
@@ -246,6 +267,7 @@ class Command(BaseCommand):
             defaults={
                 "requires_approval": True,
                 "allow_bulk_export": True,
+                "hide_approval_history": False,
             },
         )
 

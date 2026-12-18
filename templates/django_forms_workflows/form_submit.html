@@ -306,16 +306,12 @@
             <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center pb-3 {% if form_def.slug == 'release-credit-limit' %}mb-3{% else %}mb-4{% endif %} border-bottom gap-2">
                 <div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                        {% if form_def.slug != 'pengajuan-biaya' %}
-                        <h1 class="form-doc-title mb-0">{% if form_def.slug == 'release-credit-limit' %}Form Pengajuan Release Credit Limit{% else %}{{ form_def.name }}{% endif %}</h1>
-                        {% endif %}
                         {% if is_revision %}
                             <span class="badge bg-warning text-dark border border-warning fw-semibold px-2 py-1"><i class="bi bi-pencil-square me-1"></i>Mode Revisi SPK #{{ revision_id }}</span>
                         {% elif is_draft %}
                             <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Draft</span>
                         {% endif %}
                     </div>
-                    <p class="form-doc-subtitle mt-1">{% if is_revision %}{% if form_def.slug == 'permohonan-kontrak' %}Revise the requested fields, then click Submit.{% else %}Perbaiki kolom formulir yang diminta, lalu klik Kirim Ulang Revisi.{% endif %}{% elif form_def.slug == 'release-credit-limit' %}Lengkapi informasi pengajuan sebelum mengirim ke Accounting Cabang.{% elif form_def.slug == 'pengajuan-biaya' %}Lengkapi seluruh kolom wajib di bawah ini sebelum mengirim pengajuan.{% else %}Complete all required fields below before submitting for approval.{% endif %}</p>
                 </div>
                 <div id="autoSaveSlot" class="d-flex align-items-center gap-2">
                     {% if form_def.instructions and form_def.slug == 'pengajuan-biaya' %}
@@ -332,7 +328,7 @@
                     {% endif %}
                     {% if form_def.enable_auto_save and user.is_authenticated and not is_revision %}
                     <div id="autoSaveIndicator" class="auto-save-indicator">
-                        <span id="autoSaveStatus"><i class="bi bi-cloud-check text-success me-1"></i> {% if form_def.slug == 'permohonan-kontrak' %}Auto-save enabled{% else %}Simpan otomatis aktif{% endif %}</span>
+                        <span id="autoSaveStatus"><i class="bi bi-cloud-check text-success me-1"></i> Simpan otomatis aktif</span>
                     </div>
                     {% endif %}
                 </div>
@@ -340,28 +336,30 @@
 
             {# ── Revision Notice Banner ── #}
             {% if is_revision %}
-                <div class="alert alert-warning border border-warning shadow-sm mb-4 p-3 rounded-2">
-                    <div class="d-flex align-items-start gap-2.5">
-                        <i class="bi bi-exclamation-triangle-fill text-warning fs-5 mt-0.5 flex-shrink-0"></i>
-                        <div class="flex-grow-1">
-                            <div class="fw-bold text-dark">Pengajuan SPK #{{ revision_id }} Memerlukan Perbaikan Data</div>
-                            <div class="small text-secondary mb-1">
-                                Anda sedang mengedit pengajuan yang dikembalikan oleh peninjau. Perbaiki isian sesuai catatan di bawah ini, kemudian kirimkan kembali agar tiket diteruskan ke Tahap 1 (ASM).
-                            </div>
-                            {% if last_revision_task and last_revision_task.comments %}
-                            <div class="p-2.5 bg-white rounded border border-warning-subtle small mt-2">
-                                <div class="text-muted mb-1" style="font-size: 11.5px;">
-                                    <i class="bi bi-chat-quote-fill text-warning me-1"></i>
-                                    <strong>Catatan dari {% if last_revision_task.completed_by %}{{ last_revision_task.completed_by.get_full_name|default:last_revision_task.completed_by.username }}{% else %}Approver{% endif %}{% if last_revision_task.workflow_stage %} ({{ last_revision_task.workflow_stage.name }}){% endif %}:</strong>
-                                    <span>{{ last_revision_task.completed_at|date:"d M Y H:i" }}</span>
-                                </div>
-                                <div class="fst-italic text-dark ps-2 border-start border-2 border-warning" style="font-size: 0.925rem;">
-                                    &#8220;{{ last_revision_task.comments }}&#8221;
-                                </div>
-                            </div>
-                            {% endif %}
+                <div class="mb-4" role="alert" style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3px solid #d97706; border-radius: 6px; padding: 12px 16px;">
+                    <div class="fw-semibold text-dark" style="font-size: 0.92rem;">Perlu Perbaikan Data (SPK #{{ revision_id }})</div>
+                    <div class="text-muted mt-1" style="font-size: 0.84rem; line-height: 1.45;">
+                        Perbaiki isian sesuai catatan peninjau, lalu kirim kembali untuk diteruskan ke Tahap 1 (ASM).
+                    </div>
+                    {% if revision_notice_meta and revision_notice_meta.comments %}
+                    <div class="mt-2 pt-2" style="border-top: 1px solid #e2e8f0;">
+                        <div class="text-muted mb-1" style="font-size: 11.5px;">
+                            {{ revision_notice_meta.reviewer_name }}{% if revision_notice_meta.stage_name %} · {{ revision_notice_meta.stage_name }}{% endif %}{% if revision_notice_meta.completed_at %} · {{ revision_notice_meta.completed_at|date:"d M Y H:i" }}{% endif %}
+                        </div>
+                        <div class="text-dark" style="font-size: 0.875rem; font-style: normal; line-height: 1.45;">
+                            {{ revision_notice_meta.comments }}
                         </div>
                     </div>
+                    {% elif last_revision_task and last_revision_task.comments %}
+                    <div class="mt-2 pt-2" style="border-top: 1px solid #e2e8f0;">
+                        <div class="text-muted mb-1" style="font-size: 11.5px;">
+                            {% if last_revision_task.completed_by %}{{ last_revision_task.completed_by.get_full_name|default:last_revision_task.completed_by.username }}{% else %}Peninjau{% endif %}{% if last_revision_task.workflow_stage %} · {{ last_revision_task.workflow_stage.name }}{% endif %}{% if last_revision_task.completed_at %} · {{ last_revision_task.completed_at|date:"d M Y H:i" }}{% endif %}
+                        </div>
+                        <div class="text-dark" style="font-size: 0.875rem; font-style: normal; line-height: 1.45;">
+                            {{ last_revision_task.comments }}
+                        </div>
+                    </div>
+                    {% endif %}
                 </div>
             {% endif %}
 
@@ -393,21 +391,11 @@
             </div>
             {% endif %}
 
-            {# ── Validation Error Banner ── #}
-            {% if form.errors %}
+            {# ── Non-field errors only (field-level errors are embedded directly on each field by crispy) ── #}
+            {% if form.non_field_errors %}
             <div class="alert alert-danger d-flex align-items-start gap-2 mb-4" role="alert" id="form-error-summary">
                 <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0 mt-0.5"></i>
-                <div>
-                    <div>
-                        <strong>{{ form.errors|length }} field{{ form.errors|length|pluralize }} perlu diperiksa.</strong>
-                        Mohon periksa dan lengkapi field berikut sebelum mengirim:
-                    </div>
-                    <ul class="mb-0 mt-1 ps-3 small">
-                        {% for field_name, field_errs in form.errors.items %}
-                            <li><strong>{{ field_name }}</strong>: {{ field_errs|join:", " }}</li>
-                        {% endfor %}
-                    </ul>
-                </div>
+                <div>{{ form.non_field_errors }}</div>
             </div>
             {% endif %}
 
@@ -456,19 +444,11 @@
                 <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top w-100 form-wizard-footer flex-wrap gap-2">
                     <div class="footer-left-actions d-flex gap-2 align-items-center flex-nowrap">
                         <a href="{% url 'forms_workflows:form_submission_hub' form_def.slug %}" class="btn btn-outline-secondary btn-back-to-forms" id="btnBackToForms">
-                            {% if form_def.slug == 'permohonan-kontrak' %}
-                                <i class="bi bi-arrow-left me-1"></i> Back
-                            {% else %}
-                                <i class="bi bi-arrow-left me-1"></i> Kembali
-                            {% endif %}
+                            <i class="bi bi-arrow-left me-1"></i> Kembali
                         </a>
                         {% if form_def.enable_multi_step %}
                         <button type="button" class="btn btn-outline-secondary btn-wizard-prev d-none" id="btnWizardPrev" formnovalidate>
-                            {% if form_def.slug == 'permohonan-kontrak' %}
-                                <i class="bi bi-arrow-left me-1"></i> Back
-                            {% else %}
-                                <i class="bi bi-arrow-left me-1"></i> Kembali
-                            {% endif %}
+                            <i class="bi bi-arrow-left me-1"></i> Kembali
                         </button>
                         {% endif %}
                     </div>
@@ -480,31 +460,23 @@
                         {% endif %}
                         {% if form_def.allow_save_draft and user.is_authenticated and not is_revision %}
                         <button type="submit" name="action" value="draft" class="btn btn-secondary btn-save-draft" id="btnSaveDraft" formnovalidate>
-                            {% if form_def.slug == 'permohonan-kontrak' %}
-                                <i class="bi bi-save me-1"></i> Save Draft
-                            {% else %}
-                                <i class="bi bi-save me-1"></i> Simpan Draft
-                            {% endif %}
+                            <i class="bi bi-save me-1"></i> Simpan Draft
                         </button>
                         {% endif %}
                         {% if form_def.enable_multi_step %}
                         <button type="button" class="btn btn-primary btn-wizard-next" id="btnWizardNext" formnovalidate>
                             {% if form_def.slug == 'permohonan-kontrak' %}
-                                <span id="btnWizardNextText">Next</span> <i class="bi bi-arrow-right ms-1"></i>
+                                <span id="btnWizardNextText">Lanjut</span> <i class="bi bi-arrow-right ms-1"></i>
                             {% else %}
                                 <span id="btnWizardNextText">Lanjut Detail Kontrak</span> <i class="bi bi-arrow-right ms-1"></i>
                             {% endif %}
                         </button>
                         {% endif %}
                         <button type="submit" name="action" value="submit" class="btn btn-primary btn-wizard-submit {% if form_def.enable_multi_step %}d-none{% endif %}" id="btnSubmitApplication">
-                            {% if form_def.slug == 'permohonan-kontrak' %}
-                                <i class="bi bi-check2-circle me-1"></i> Submit
+                            {% if is_revision %}
+                                <i class="bi bi-arrow-repeat me-1"></i> Kirim Ulang Revisi
                             {% else %}
-                                {% if is_revision %}
-                                    <i class="bi bi-arrow-repeat me-1"></i> Kirim Ulang Revisi
-                                {% else %}
-                                    <i class="bi bi-check2-circle me-1"></i> Kirim Pengajuan
-                                {% endif %}
+                                <i class="bi bi-check2-circle me-1"></i> Kirim Pengajuan
                             {% endif %}
                         </button>
                     </div>
@@ -599,7 +571,7 @@
                     indicator = document.createElement('div');
                     indicator.id = 'autoSaveIndicator';
                     indicator.className = 'auto-save-indicator';
-                    indicator.innerHTML = '<span id="autoSaveStatus"><i class="bi bi-cloud-check text-success me-1"></i> {% if form_def.slug == "permohonan-kontrak" %}Auto-save enabled{% else %}Simpan otomatis aktif{% endif %}</span>';
+                    indicator.innerHTML = '<span id="autoSaveStatus"><i class="bi bi-cloud-check text-success me-1"></i> Simpan otomatis aktif</span>';
                     if (slot) {
                         slot.appendChild(indicator);
                     } else {

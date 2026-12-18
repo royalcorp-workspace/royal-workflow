@@ -14,18 +14,28 @@
     'use strict';
 
     function formatRibuan(num) {
+        if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.formatRupiahDigits === 'function') {
+            var n = parseInt(num, 10);
+            return (!isNaN(n) && n > 0) ? window.RoyalWorkflowUI.formatRupiahDigits(n) : '';
+        }
         var n = parseInt(num, 10);
         if (isNaN(n) || n <= 0) return '';
         return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     }
 
     function formatRupiah(num) {
+        if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.formatRupiah === 'function') {
+            return window.RoyalWorkflowUI.formatRupiah(num, true);
+        }
         var n = parseInt(num, 10);
         if (isNaN(n) || n < 0) n = 0;
         return 'Rp ' + n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     }
 
     function parseRupiah(str) {
+        if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.parseRupiah === 'function') {
+            return window.RoyalWorkflowUI.parseRupiah(str);
+        }
         if (typeof str === 'number') return Math.max(0, Math.floor(str));
         if (!str) return 0;
         var clean = str.toString().replace(/[^0-9]/g, '');
@@ -1364,55 +1374,46 @@
         // =========================================================================
         // FORM SUBMISSION VALIDATION & DATA SYNC
         // =========================================================================
-        function showBiayaValidationAlert(errorsList, firstInvalidEl) {
+        function showBiayaValidationAlert(fieldErrors, nonFieldErrors, firstInvalidEl) {
             var existingAlert = form.querySelector('#biaya_validation_alert');
             if (existingAlert) existingAlert.remove();
+            form.querySelectorAll('.rw-inline-field-error').forEach(function (el) { el.remove(); });
 
-            var alertDiv = document.createElement('div');
-            alertDiv.id = 'biaya_validation_alert';
-            alertDiv.className = 'alert alert-danger border-danger shadow-sm mb-3';
-            alertDiv.setAttribute('role', 'alert');
-
-            var itemsHtml = errorsList.map(function (msg) {
-                return '<li>' + msg + '</li>';
-            }).join('');
-
-            alertDiv.innerHTML =
-                '<div class="d-flex align-items-start gap-2">' +
-                    '<i class="bi bi-exclamation-triangle-fill fs-5 text-danger mt-0.5 flex-shrink-0"></i>' +
-                    '<div class="w-100">' +
-                        '<div class="fw-bold mb-1">Pengajuan belum dapat disimpan / dikirim. Mohon periksa kembali data berikut:</div>' +
-                        '<ul class="mb-0 ps-3 small">' + itemsHtml + '</ul>' +
-                    '</div>' +
-                    '<button type="button" class="btn-close" aria-label="Close" onclick="this.closest(\'#biaya_validation_alert\').remove()"></button>' +
-                '</div>';
-
-            var footerBar = form.querySelector('.form-wizard-footer');
-            if (footerBar && footerBar.parentNode) {
-                footerBar.parentNode.insertBefore(alertDiv, footerBar);
-            } else {
-                form.insertBefore(alertDiv, form.firstChild);
-            }
+            (fieldErrors || []).forEach(function (item) {
+                if (item && item.el && window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.showFieldError === 'function') {
+                    window.RoyalWorkflowUI.showFieldError(item.el, item.msg);
+                }
+            });
 
             if (firstInvalidEl) {
                 firstInvalidEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                setTimeout(function () {
-                    try { firstInvalidEl.focus(); } catch (err) {}
-                }, 250);
-            } else {
-                alertDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+
+            if (window.RoyalWorkflowUI && window.RoyalWorkflowUI.showWarning) {
+                var warnMsg = (nonFieldErrors && nonFieldErrors.length > 0)
+                    ? nonFieldErrors.join(' ')
+                    : 'Masih ada field wajib yang belum diisi atau belum valid. Silakan periksa kembali isian yang ditandai merah.';
+                window.RoyalWorkflowUI.showWarning(warnMsg, 'Periksa Kembali Form');
             }
         }
 
-        // Clear invalid state on input/change
+        // Clear invalid state & inline error on input/change
         form.addEventListener('input', function (e) {
-            if (e.target && e.target.classList) {
-                e.target.classList.remove('is-invalid');
+            if (e.target) {
+                if (window.RoyalWorkflowUI && window.RoyalWorkflowUI.clearFieldError) {
+                    window.RoyalWorkflowUI.clearFieldError(e.target);
+                } else if (e.target.classList) {
+                    e.target.classList.remove('is-invalid');
+                }
             }
         });
         form.addEventListener('change', function (e) {
-            if (e.target && e.target.classList) {
-                e.target.classList.remove('is-invalid');
+            if (e.target) {
+                if (window.RoyalWorkflowUI && window.RoyalWorkflowUI.clearFieldError) {
+                    window.RoyalWorkflowUI.clearFieldError(e.target);
+                } else if (e.target.classList) {
+                    e.target.classList.remove('is-invalid');
+                }
             }
         });
 
@@ -1429,10 +1430,15 @@
             }
 
             // Validasi field utama & item pengajuan saat Submit
-            var errors = [];
+            var fieldErrors = [];
+            var nonFieldErrors = [];
             var firstInvalid = null;
             form.querySelectorAll('.is-invalid').forEach(function (el) {
-                el.classList.remove('is-invalid');
+                if (window.RoyalWorkflowUI && window.RoyalWorkflowUI.clearFieldError) {
+                    window.RoyalWorkflowUI.clearFieldError(el);
+                } else {
+                    el.classList.remove('is-invalid');
+                }
             });
 
             var requiredMainFields = [
@@ -1444,7 +1450,7 @@
                 var el = form.querySelector('[name="' + f.name + '"]');
                 if (el && !String(el.value || '').trim()) {
                     el.classList.add('is-invalid');
-                    errors.push('<strong>' + f.label + '</strong> wajib dipilih/diisi.');
+                    fieldErrors.push({ el: el, msg: f.label + ' wajib dipilih/diisi.' });
                     if (!firstInvalid) firstInvalid = el;
                 }
             });
@@ -1458,18 +1464,17 @@
             } else if (metodeVal && inputNamaBank && !String(inputNamaBank.value || '').trim()) {
                 inputNamaBank.classList.add('is-invalid');
                 var bankErrLabel = (metodeVal.indexOf('virtual account') !== -1 || metodeVal.indexOf('lainnya') !== -1) ? 'Nama Bank / Provider VA' : 'Nama Bank';
-                errors.push('<strong>' + bankErrLabel + '</strong> wajib diisi untuk metode pembayaran ini.');
+                fieldErrors.push({ el: inputNamaBank, msg: bankErrLabel + ' wajib diisi.' });
                 if (!firstInvalid) firstInvalid = inputNamaBank;
             }
 
             var rows = tbodyItems.querySelectorAll('tr.item-pengajuan-row');
             var totalEstimasi = 0;
-            rows.forEach(function (row, idx) {
+            rows.forEach(function (row) {
                 var inputDesc = row.querySelector('.item-input-desc');
                 var inputQty = row.querySelector('.item-input-qty');
                 var selSatuan = row.querySelector('.item-select-satuan');
                 var inputHarga = row.querySelector('.item-input-harga');
-                var rowNum = idx + 1;
 
                 var qtyVal = parseInt(inputQty ? inputQty.value : 0, 10) || 0;
                 var hargaVal = parseRupiah(inputHarga ? inputHarga.value : 0);
@@ -1477,37 +1482,41 @@
 
                 if (inputDesc && !inputDesc.value.trim()) {
                     inputDesc.classList.add('is-invalid');
-                    errors.push('<strong>Deskripsi Item #' + rowNum + '</strong> wajib diisi.');
+                    fieldErrors.push({ el: inputDesc, msg: 'Deskripsi wajib diisi.' });
                     if (!firstInvalid) firstInvalid = inputDesc;
                 }
                 if (qtyVal < 1) {
-                    if (inputQty) inputQty.classList.add('is-invalid');
-                    errors.push('<strong>Qty Item #' + rowNum + '</strong> minimal 1.');
+                    if (inputQty) {
+                        inputQty.classList.add('is-invalid');
+                        fieldErrors.push({ el: inputQty, msg: 'Minimal 1.' });
+                    }
                     if (!firstInvalid) firstInvalid = inputQty;
                 }
                 if (selSatuan && !selSatuan.value) {
                     selSatuan.classList.add('is-invalid');
-                    errors.push('<strong>Satuan Item #' + rowNum + '</strong> wajib dipilih (tidak boleh kosong).');
+                    fieldErrors.push({ el: selSatuan, msg: 'Wajib dipilih.' });
                     if (!firstInvalid) firstInvalid = selSatuan;
                 }
                 if (hargaVal <= 0) {
-                    if (inputHarga) inputHarga.classList.add('is-invalid');
-                    errors.push('<strong>Harga Satuan Item #' + rowNum + '</strong> harus lebih dari Rp 0 (tidak boleh 0).');
+                    if (inputHarga) {
+                        inputHarga.classList.add('is-invalid');
+                        fieldErrors.push({ el: inputHarga, msg: 'Harus > Rp 0.' });
+                    }
                     if (!firstInvalid) firstInvalid = inputHarga;
                 }
             });
-            if (errors.length === 0 && totalEstimasi <= 0) {
-                errors.push('<strong>Total Nominal Pengajuan</strong> tidak boleh Rp 0.');
+            if (fieldErrors.length === 0 && totalEstimasi <= 0) {
+                nonFieldErrors.push('Total Nominal Pengajuan tidak boleh Rp 0.');
             }
 
             if (valLimit > 0 && totalEstimasi > valSisaLimit) {
-                errors.push('<strong>Total Pengajuan (' + formatRupiah(totalEstimasi) + ')</strong> melebihi sisa limit ' + valLimitPeriodeLabel.toLowerCase() + ' cabang (' + formatRupiah(valSisaLimit) + ' dari batas ' + formatRupiah(valLimit) + ').');
+                nonFieldErrors.push('Total Pengajuan (' + formatRupiah(totalEstimasi) + ') melebihi sisa limit ' + valLimitPeriodeLabel.toLowerCase() + ' cabang (' + formatRupiah(valSisaLimit) + ' dari batas ' + formatRupiah(valLimit) + ').');
             }
 
-            if (errors.length > 0) {
+            if (fieldErrors.length > 0 || nonFieldErrors.length > 0) {
                 e.preventDefault();
                 e.stopPropagation();
-                showBiayaValidationAlert(errors, firstInvalid);
+                showBiayaValidationAlert(fieldErrors, nonFieldErrors, firstInvalid);
                 return false;
             }
 

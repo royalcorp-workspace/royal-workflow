@@ -102,7 +102,7 @@ class EzMeteraiProvider(BaseMeteraiProvider):
                         raw_response=res_data,
                     )
 
-            msg = res_data.get("message") or res_data.get("error") or response.text
+            msg = res_data.get("message") or res_data.get("msg") or res_data.get("error") or response.text
             return UploadResult(
                 success=False,
                 file_key="",
@@ -215,7 +215,7 @@ class EzMeteraiProvider(BaseMeteraiProvider):
                 )
 
 
-            msg = res_data.get("message") or res_data.get("error") or response.text
+            msg = res_data.get("message") or res_data.get("msg") or res_data.get("error") or response.text
             return StampingResult(
                 success=False,
                 document_id=file_key,

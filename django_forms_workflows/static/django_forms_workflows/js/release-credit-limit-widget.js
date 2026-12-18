@@ -762,6 +762,9 @@
         }
 
         function formatRupiahDigits(val) {
+            if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.formatRupiahDigits === 'function') {
+                return window.RoyalWorkflowUI.formatRupiahDigits(val);
+            }
             const digits = String(val || '').replace(/[^0-9]/g, '');
             if (!digits) return '';
             return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -1145,46 +1148,37 @@
                 
                 if (!isNomorValid || !isTotalValid) {
                     e.preventDefault();
-                    
-                    // ✅ FIX #3: Show alert banner above repeater
-                    const soContainer = document.getElementById('soItemsContainer');
-                    if (soContainer) {
-                        // Remove existing alert if any
-                        const existingAlert = soContainer.querySelector('.rcl-validation-alert');
-                        if (existingAlert) existingAlert.remove();
-                        
-                        // Create alert banner
-                        const alertDiv = document.createElement('div');
-                        alertDiv.className = 'alert alert-danger alert-dismissible fade show rcl-validation-alert';
-                        alertDiv.style.marginBottom = '1rem';
-                        alertDiv.innerHTML = `
-                            <strong><i class="bi bi-exclamation-triangle-fill me-2"></i>Validasi Gagal</strong>
-                            <p class="mb-0 mt-1">Pastikan minimal ada 1 Jenis SO dengan 1 Nomor Order yang terisi lengkap (Nomor SO dan Total SO harus diisi).</p>
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        `;
-                        
-                        // Insert at top of container
-                        soContainer.insertBefore(alertDiv, soContainer.firstChild);
-                        
-                        // Scroll to alert
-                        alertDiv.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        
-                        // Auto-dismiss after 8 seconds
-                        setTimeout(() => {
-                            if (alertDiv.parentNode) {
-                                alertDiv.classList.remove('show');
-                                setTimeout(() => alertDiv.remove(), 150);
-                            }
-                        }, 8000);
-                    } else {
-                        // Fallback: scroll to first input in repeater
-                        const firstInput = document.querySelector('[data-so-nomor-so-input]');
-                        if (firstInput) {
-                            firstInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                            setTimeout(() => firstInput.focus(), 300);
+
+                    const firstNomor = document.querySelector('[data-so-nomor-so-input]');
+                    const firstTotal = document.querySelector('[data-so-total-so-input]');
+                    let firstInvalid = null;
+
+                    if (!isNomorValid && firstNomor) {
+                        firstInvalid = firstNomor;
+                        if (window.RoyalWorkflowUI && window.RoyalWorkflowUI.showFieldError) {
+                            window.RoyalWorkflowUI.showFieldError(firstNomor, 'Nomor SO wajib diisi minimal 1 order.');
+                        } else {
+                            firstNomor.classList.add('is-invalid');
                         }
                     }
-                    
+                    if (!isTotalValid && firstTotal) {
+                        if (!firstInvalid) firstInvalid = firstTotal;
+                        if (window.RoyalWorkflowUI && window.RoyalWorkflowUI.showFieldError) {
+                            window.RoyalWorkflowUI.showFieldError(firstTotal, 'Total SO wajib diisi (> 0).');
+                        } else {
+                            firstTotal.classList.add('is-invalid');
+                        }
+                    }
+
+                    if (firstInvalid) {
+                        firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                    if (window.RoyalWorkflowUI && window.RoyalWorkflowUI.showWarning) {
+                        window.RoyalWorkflowUI.showWarning(
+                            'Masih ada field wajib yang belum diisi atau belum valid. Silakan periksa kembali isian yang ditandai merah.',
+                            'Periksa Kembali Form'
+                        );
+                    }
                     return;
                 }
 
