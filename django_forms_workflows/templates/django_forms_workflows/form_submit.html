@@ -389,21 +389,11 @@
             </div>
             {% endif %}
 
-            {# ── Validation Error Banner ── #}
-            {% if form.errors %}
+            {# ── Non-field errors only (field-level errors are embedded directly on each field by crispy) ── #}
+            {% if form.non_field_errors %}
             <div class="alert alert-danger d-flex align-items-start gap-2 mb-4" role="alert" id="form-error-summary">
                 <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0 mt-0.5"></i>
-                <div>
-                    <div>
-                        <strong>{{ form.errors|length }} field{{ form.errors|length|pluralize }} perlu diperiksa.</strong>
-                        Mohon periksa dan lengkapi field berikut sebelum mengirim:
-                    </div>
-                    <ul class="mb-0 mt-1 ps-3 small">
-                        {% for field_name, field_errs in form.errors.items %}
-                            <li><strong>{{ field_name }}</strong>: {{ field_errs|join:", " }}</li>
-                        {% endfor %}
-                    </ul>
-                </div>
+                <div>{{ form.non_field_errors }}</div>
             </div>
             {% endif %}
 

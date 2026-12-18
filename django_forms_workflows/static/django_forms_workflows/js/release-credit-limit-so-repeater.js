@@ -51,6 +51,9 @@
          * Format integer as Rupiah display string
          */
         function formatRupiahDisplay(num) {
+            if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.formatRupiah === 'function') {
+                return window.RoyalWorkflowUI.formatRupiah(num, true);
+            }
             if (!num || num === 0) return 'Rp 0';
             return 'Rp ' + String(num).replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1.');
         }

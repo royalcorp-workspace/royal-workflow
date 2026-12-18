@@ -3569,6 +3569,7 @@ def submission_detail(request, submission_id):
         "django_forms_workflows/submission_detail.html",
         {
             "submission": submission,
+            "doc_number_label": _get_submission_doc_number_label(submission),
             "approval_tasks": approval_tasks,
             "audit_history_rows": audit_history_rows,
             "active_tasks_count": active_tasks_count,
@@ -6190,6 +6191,7 @@ def approve_submission(request, task_id):
         {
             "task": task,
             "submission": submission,
+            "doc_number_label": _get_submission_doc_number_label(submission),
             "can_manage_ematerai": user_can_manage_ematerai(request.user, submission),
             "is_manual_contract_flow": _is_manual_contract_flow(submission),
             "rendered_doc_html": rendered_doc_html,

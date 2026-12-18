@@ -501,7 +501,13 @@
                 name: 'submission__form_definition__name',
                 className: 'align-middle',
                 render: function(data, type, row) {
-                    return '<span style="font-weight: 600; color: #0369a1; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.75px; letter-spacing: -0.015em;">' + data + '</span>';
+                    var anyHref = (row && row.actions) ? String(row.actions).match(/href="([^"]+)"/i) : null;
+                    var url = anyHref ? anyHref[1] : null;
+                    var style = 'font-weight: 600; color: #0369a1; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.75px; letter-spacing: -0.015em;';
+                    if (url) {
+                        return '<a href="' + url + '" class="text-decoration-none link-underline-opacity-0 link-underline-opacity-100-hover" style="' + style + '">' + data + '</a>';
+                    }
+                    return '<span style="' + style + '">' + data + '</span>';
                 }
             },
             {
@@ -818,7 +824,13 @@
                 name: 'form_definition__name',
                 className: 'align-middle',
                 render: function(data, type, row) {
-                    return '<span style="font-weight: 600; color: #0369a1; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.75px; letter-spacing: -0.015em;">' + data + '</span>';
+                    var anyHref = (row && row.actions) ? String(row.actions).match(/href="([^"]+)"/i) : null;
+                    var url = anyHref ? anyHref[1] : null;
+                    var style = 'font-weight: 600; color: #0369a1; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.75px; letter-spacing: -0.015em;';
+                    if (url) {
+                        return '<a href="' + url + '" class="text-decoration-none link-underline-opacity-0 link-underline-opacity-100-hover" style="' + style + '">' + data + '</a>';
+                    }
+                    return '<span style="' + style + '">' + data + '</span>';
                 }
             },
             {

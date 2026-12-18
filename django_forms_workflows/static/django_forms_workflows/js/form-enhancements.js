@@ -1261,30 +1261,21 @@ class FormEnhancements {
      * Show validation alert message
      */
     showValidationAlert(message) {
-        // Remove any existing alert
         const existingAlert = this.form.querySelector('.validation-alert');
-        if (existingAlert) {
-            existingAlert.remove();
+        if (existingAlert) existingAlert.remove();
+
+        const reqs = this.form.querySelectorAll('input[required]:not([type="hidden"]), select[required], textarea[required]');
+        let marked = 0;
+        reqs.forEach((field) => {
+            if (field.disabled || field.offsetParent === null) return;
+            if (!String(field.value || '').trim() && window.RoyalWorkflowUI && window.RoyalWorkflowUI.showFieldError) {
+                window.RoyalWorkflowUI.showFieldError(field, 'Field ini wajib diisi.');
+                marked++;
+            }
+        });
+        if (marked === 0 && window.RoyalWorkflowUI && window.RoyalWorkflowUI.showError) {
+            window.RoyalWorkflowUI.showError(message || 'Mohon lengkapi field wajib sebelum melanjutkan.', 'Validasi Form');
         }
-
-        // Create alert element
-        const alert = document.createElement('div');
-        alert.className = 'alert alert-danger validation-alert d-flex align-items-center';
-        alert.setAttribute('role', 'alert');
-        alert.innerHTML = `
-            <i class="bi bi-exclamation-triangle-fill me-2"></i>
-            <div>${message}</div>
-        `;
-
-        // Insert at the top of the form
-        this.form.insertBefore(alert, this.form.firstChild);
-
-        // Auto-remove after 5 seconds
-        setTimeout(() => {
-            alert.style.transition = 'opacity 0.3s';
-            alert.style.opacity = '0';
-            setTimeout(() => alert.remove(), 300);
-        }, 5000);
     }
 
     /**

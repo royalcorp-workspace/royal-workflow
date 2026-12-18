@@ -1035,4 +1035,16 @@ body {
     }
 }
 
+/* Global Smooth Button Border-Radius Standard */
+.btn:not(.rounded-pill):not(.rounded-circle):not(.btn-close),
+.btn-sm:not(.rounded-pill):not(.rounded-circle),
+.rw-btn,
+.btn-create-submission,
+.btn-action-detail,
+.btn-action-review,
+.btn-action-edit,
+.btn-action-approve {
+    border-radius: 10px !important;
+}
+
 

@@ -1,0 +1,313 @@
+{# ── Unified Clean Horizontal Approval Pipeline Partial (Anti-Slop) ── #}
+<style>
+  .rw-pipe-card {
+    background-color: #faf9f7;
+    border: 1px solid #e7e4de;
+    border-radius: 16px;
+    box-shadow: 0 2px 10px rgba(28, 25, 23, 0.03);
+    overflow: hidden;
+  }
+  .rw-pipe-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.9rem 1.25rem;
+    border-bottom: 1px solid #e7e4de;
+  }
+  .rw-pipe-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #1c1917;
+    margin: 0;
+  }
+  .rw-pipe-progress {
+    font-size: 12px;
+    font-weight: 600;
+    color: #78716c;
+    font-variant-numeric: tabular-nums;
+  }
+  .rw-pipe-body {
+    padding: 1.35rem 1.25rem 1.25rem;
+  }
+  .rw-pipe-track {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.25rem;
+    width: 100%;
+  }
+  .rw-pipe-step {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 0 0.45rem;
+  }
+  /* Connecting line between step nodes */
+  .rw-pipe-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 15px;
+    left: calc(50% + 20px);
+    width: calc(100% - 40px);
+    height: 2px;
+    background-color: #e7e4de;
+    z-index: 0;
+  }
+  .rw-pipe-step.is-done:not(:last-child)::after {
+    background-color: #10b981;
+  }
+  .rw-pipe-node {
+    position: relative;
+    z-index: 1;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12.5px;
+    font-weight: 700;
+    background-color: #f4f3f0;
+    border: 2px solid #d6d3d1;
+    color: #78716c;
+    flex-shrink: 0;
+    transition: transform 0.15s ease;
+  }
+  .rw-pipe-step.is-done .rw-pipe-node {
+    background-color: #10b981;
+    border-color: #10b981;
+    color: #ffffff;
+  }
+  .rw-pipe-step.is-active .rw-pipe-node {
+    background-color: #3fa2f6;
+    border-color: #3fa2f6;
+    color: #ffffff;
+    box-shadow: 0 0 0 4px rgba(63, 162, 246, 0.18);
+  }
+  .rw-pipe-step.is-returned .rw-pipe-node {
+    background-color: #f59e0b;
+    border-color: #f59e0b;
+    color: #ffffff;
+  }
+  .rw-pipe-step.is-rejected .rw-pipe-node {
+    background-color: #f43f5e;
+    border-color: #f43f5e;
+    color: #ffffff;
+  }
+  .rw-pipe-step.is-skipped .rw-pipe-node,
+  .rw-pipe-step.is-stopped .rw-pipe-node {
+    background-color: #e7e4de;
+    border-color: #d6d3d1;
+    color: #78716c;
+  }
+  .rw-pipe-step.is-skipped,
+  .rw-pipe-step.is-stopped {
+    opacity: 0.65;
+  }
+
+  .rw-pipe-content {
+    margin-top: 0.65rem;
+    width: 100%;
+    min-width: 0;
+  }
+  .rw-pipe-name {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #1c1917;
+    line-height: 1.3;
+    word-break: break-word;
+  }
+  .rw-pipe-status {
+    font-size: 11px;
+    font-weight: 600;
+    margin-top: 0.2rem;
+    line-height: 1.25;
+  }
+  .rw-pipe-step.is-done .rw-pipe-status { color: #059669; }
+  .rw-pipe-step.is-active .rw-pipe-status { color: #0284c7; }
+  .rw-pipe-step.is-returned .rw-pipe-status { color: #d97706; }
+  .rw-pipe-step.is-rejected .rw-pipe-status { color: #e11d48; }
+  .rw-pipe-step.is-upcoming .rw-pipe-status,
+  .rw-pipe-step.is-skipped .rw-pipe-status,
+  .rw-pipe-step.is-stopped .rw-pipe-status { color: #78716c; }
+
+  .rw-pipe-meta {
+    margin-top: 0.25rem;
+    font-size: 11px;
+    color: #78716c;
+    line-height: 1.35;
+  }
+  .rw-pipe-actor {
+    color: #44403c;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Responsive Mobile Vertical Stepper */
+  @media (max-width: 767.98px) {
+    .rw-pipe-track {
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+    .rw-pipe-step {
+      flex-direction: row;
+      align-items: flex-start;
+      text-align: left;
+      padding: 0;
+      width: 100%;
+      gap: 0.85rem;
+    }
+    .rw-pipe-step:not(:last-child)::after {
+      top: 34px;
+      left: 15px;
+      width: 2px;
+      height: calc(100% - 20px);
+    }
+    .rw-pipe-content {
+      margin-top: 0.05rem;
+    }
+  }
+</style>
+
+<div class="rw-pipe-card mb-3">
+  <div class="rw-pipe-head">
+    <h2 class="rw-pipe-title">Alur Persetujuan</h2>
+    <span class="rw-pipe-progress">
+      {% if rcl_ctx.progress_header_label %}
+        {{ rcl_ctx.progress_header_label }}
+      {% else %}
+        Tahap {{ current_stage_number|default:1 }} dari {{ total_stages }}
+      {% endif %}
+    </span>
+  </div>
+
+  <div class="rw-pipe-body">
+    <div class="rw-pipe-track">
+      {# ── Step 0: Pemohon ── #}
+      <div class="rw-pipe-step {% if submission.status == 'needs_revision' %}is-returned{% elif submission.status == 'draft' %}is-active{% else %}is-done{% endif %}">
+        <div class="rw-pipe-node">
+          {% if submission.status == 'needs_revision' %}
+            <i class="bi bi-arrow-counterclockwise"></i>
+          {% elif submission.status == 'draft' %}
+            1
+          {% else %}
+            <i class="bi bi-check-lg"></i>
+          {% endif %}
+        </div>
+        <div class="rw-pipe-content">
+          <div class="rw-pipe-name">Pemohon</div>
+          <div class="rw-pipe-status">
+            {% if submission.status == 'needs_revision' %}
+              Perlu Revisi
+            {% elif submission.status == 'draft' %}
+              Draf
+            {% else %}
+              Diajukan
+            {% endif %}
+          </div>
+          <div class="rw-pipe-meta">
+            <div class="rw-pipe-actor" title="{% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Pemohon{% endif %}">
+              {% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Pemohon{% endif %}
+            </div>
+            <div>{{ submission.submitted_at|default:submission.created_at|date:"d M Y, H:i" }}</div>
+          </div>
+        </div>
+      </div>
+
+      {# ── Approval Stages ── #}
+      {% for stage in approval_stages %}
+        <div class="rw-pipe-step {% if stage.is_rejected %}is-rejected{% elif stage.is_returned %}is-returned{% elif stage.is_skipped_by_matrix %}is-skipped{% elif stage.is_stopped %}is-stopped{% elif stage.is_completed %}is-done{% elif stage.is_current %}is-active{% else %}is-upcoming{% endif %}"
+             {% if stage.is_skipped_by_matrix %}title="Dilewati sesuai matriks"{% elif stage.is_stopped %}title="Dihentikan"{% endif %}>
+          <div class="rw-pipe-node">
+            {% if stage.is_rejected %}
+              <i class="bi bi-x-lg"></i>
+            {% elif stage.is_returned %}
+              <i class="bi bi-arrow-counterclockwise"></i>
+            {% elif stage.is_skipped_by_matrix %}
+              <i class="bi bi-dash"></i>
+            {% elif stage.is_stopped %}
+              <i class="bi bi-slash-circle"></i>
+            {% elif stage.is_completed %}
+              <i class="bi bi-check-lg"></i>
+            {% else %}
+              {{ stage.number }}
+            {% endif %}
+          </div>
+          <div class="rw-pipe-content">
+            <div class="rw-pipe-name">{{ stage.name }}</div>
+            <div class="rw-pipe-status">
+              {% if stage.is_rejected %}
+                Ditolak
+              {% elif stage.is_returned %}
+                Perlu Revisi
+              {% elif stage.is_skipped_by_matrix %}
+                Dilewati
+              {% elif stage.is_stopped %}
+                {% if submission.status == 'needs_revision' %}Tertunda{% else %}Dihentikan{% endif %}
+              {% elif stage.is_completed %}
+                Disetujui
+              {% elif stage.is_current %}
+                Menunggu
+              {% else %}
+                Berikutnya
+              {% endif %}
+            </div>
+            <div class="rw-pipe-meta">
+              {% if stage.is_completed or stage.is_rejected or stage.is_returned %}
+                {% if stage.actor_name %}
+                  <div class="rw-pipe-actor" title="{{ stage.actor_name }}">{{ stage.actor_name }}</div>
+                {% else %}
+                  {% with last_task=stage.tasks|last %}
+                    {% if last_task %}
+                      <div class="rw-pipe-actor">
+                        {% if last_task.completed_by %}
+                          {{ last_task.completed_by.get_full_name|default:last_task.completed_by.username }}
+                        {% elif last_task.assigned_to %}
+                          {{ last_task.assigned_to.get_full_name|default:last_task.assigned_to.username }}
+                        {% elif last_task.assigned_group %}
+                          {{ last_task.assigned_group.name }}
+                        {% endif %}
+                      </div>
+                      {% if last_task.completed_at %}
+                        <div>{{ last_task.completed_at|date:"d M Y, H:i" }}</div>
+                      {% endif %}
+                    {% endif %}
+                  {% endwith %}
+                {% endif %}
+                {% if stage.action_time %}
+                  <div>{{ stage.action_time|date:"d M Y, H:i" }}</div>
+                {% elif stage.action_time_str %}
+                  <div>{{ stage.action_time_str }}</div>
+                {% endif %}
+              {% elif stage.is_current %}
+                <div class="rw-pipe-actor">
+                  {% if stage.actor_name %}
+                    {{ stage.actor_name }}
+                  {% else %}
+                    {% with cur_task=stage.tasks|first %}
+                      {% if cur_task and cur_task.assigned_to %}
+                        {{ cur_task.assigned_to.get_full_name|default:cur_task.assigned_to.username }}
+                      {% elif cur_task and cur_task.assigned_group %}
+                        {{ cur_task.assigned_group.name }}
+                      {% endif %}
+                    {% endwith %}
+                  {% endif %}
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
