@@ -4965,4 +4965,105 @@ class TelegramNotificationConfig(models.Model):
         return f"{self.name} [{status}]"
 
 
+class MasterItemBiaya(models.Model):
+    """
+    Master Item Barang & Jasa untuk pencarian otomatis pada form
+    Pengajuan Biaya & Anggaran Operasional.
+
+    Perubahan atau penonaktifan master data TIDAK memengaruhi histori
+    pengajuan sebelumnya karena FormSubmission menyimpan snapshot pada form_data.
+    """
+
+    TIPE_CHOICES = [
+        ("Barang", "Barang"),
+        ("Jasa", "Jasa"),
+    ]
+
+    nama_item = models.CharField(
+        max_length=255,
+        db_index=True,
+        verbose_name="Nama Barang / Jasa",
+        help_text="Nama standar barang atau jasa (contoh: Mouse, Keyboard, Service Printer).",
+    )
+    tipe = models.CharField(
+        max_length=20,
+        choices=TIPE_CHOICES,
+        default="Barang",
+        db_index=True,
+        verbose_name="Jenis Kebutuhan",
+        help_text="Pilih Barang atau Jasa.",
+    )
+    kategori = models.CharField(
+        max_length=150,
+        db_index=True,
+        verbose_name="Kategori Barang / Jasa",
+        help_text="Kategori dari master Kategori Barang & PIC Pengajuan Biaya.",
+    )
+    pic_pusat = models.CharField(
+        max_length=150,
+        db_index=True,
+        verbose_name="Mapping PIC Pusat",
+        help_text="Nama PIC Pusat yang bertanggung jawab menangani item ini.",
+    )
+    default_satuan = models.CharField(
+        max_length=50,
+        blank=True,
+        default="",
+        verbose_name="Satuan Default",
+        help_text="Opsional. Contoh: Unit, Pcs, Rim, Kegiatan.",
+    )
+    sub_kategori = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        verbose_name="SubKategori Biaya (COA)",
+        help_text="Opsional. Referensi SubKategori Biaya dari rekap COA.",
+    )
+    kode_coa = models.CharField(
+        max_length=50,
+        blank=True,
+        default="",
+        verbose_name="Kode COA",
+        help_text="Opsional. Kode akun COA (contoh: 1806, 5999).",
+    )
+    kode_jde = models.CharField(
+        max_length=50,
+        blank=True,
+        default="",
+        verbose_name="Kode JDE New",
+        help_text="Opsional. Kode akun JDE baru (contoh: 523540).",
+    )
+    nama_coa = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        verbose_name="Nama Rekening COA",
+        help_text="Opsional. Nama rekening COA Royal.",
+    )
+    is_active = models.BooleanField(
+        default=True,
+        db_index=True,
+        verbose_name="Status Aktif",
+        help_text="Hanya item berstatus Aktif yang muncul pada pencarian di form Pengajuan Biaya.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["tipe", "kategori", "nama_item"]
+        verbose_name = "Master Item Barang & Jasa"
+        verbose_name_plural = "Master Item Barang & Jasa"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["nama_item", "tipe"],
+                name="uniq_master_item_biaya_nama_tipe",
+            )
+        ]
+
+    def __str__(self):
+        status = "Aktif" if self.is_active else "Nonaktif"
+        return f"[{self.tipe}] {self.nama_item} — {self.kategori} ({self.pic_pusat}) [{status}]"
+
+
+
 

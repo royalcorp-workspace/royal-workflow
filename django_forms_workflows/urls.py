@@ -32,6 +32,11 @@ urlpatterns = [
         views.pengajuan_biaya_config,
         name="pengajuan_biaya_config",
     ),
+    path(
+        "pengajuan-biaya/items/search/",
+        views.pengajuan_biaya_items_search,
+        name="pengajuan_biaya_items_search",
+    ),
     # Release Credit Limit dynamic workflow & review endpoints
     path(
         "release-credit-limit/evaluate-matrix/",

@@ -1,0 +1,21 @@
+{% extends "_error_base.html" %}
+
+{% block title %}403 — Akses Ditolak{% endblock %}
+{% block accent_color %}#f59e0b{% endblock %}
+{% block accent_color_2 %}#f59e0b{% endblock %}
+{% block badge_color %}#b45309{% endblock %}
+{% block badge_color_2 %}#b45309{% endblock %}
+{% block status_code %}403{% endblock %}
+{% block status_label %}Akses Terbatas{% endblock %}
+{% block heading %}Anda tidak memiliki akses{% endblock %}
+{% block description %}Akun Anda saat ini tidak memiliki izin untuk membuka halaman atau melakukan tindakan pada data ini.{% endblock %}
+{% block hint %}
+  <div class="rw-err-hint">
+    Jika Anda merasa seharusnya memiliki akses, silakan hubungi Administrator untuk pemeriksaan hak akses role/grup akun Anda.
+  </div>
+{% endblock %}
+{% block actions %}
+  <a href="/forms/" class="rw-btn rw-btn-primary">Kembali ke Formulir</a>
+  <button type="button" class="rw-btn rw-btn-secondary" onclick="history.back()">Halaman Sebelumnya</button>
+{% endblock %}
+{% block footer_code %}403 Forbidden{% endblock %}

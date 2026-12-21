@@ -49,11 +49,19 @@ def custom_logout(request):
     return redirect('/accounts/login/')
 
 
+from config import error_views as rw_error_views
+
 urlpatterns = [
     path('', RedirectView.as_view(url='/dashboard/', permanent=False), name='root-redirect'),
     path('favicon.ico', RedirectView.as_view(url='/static/images/logos/ras.png', permanent=False), name='favicon'),
     path('dashboard/', analytics_dashboard, name='dashboard'),
     path('admin/', admin.site.urls),
+
+    # Preview routes for Bumper UI error pages
+    path('error/403/', rw_error_views.custom_403, name='error_403_preview'),
+    path('error/404/', rw_error_views.custom_404, name='error_404_preview'),
+    path('error/500/', rw_error_views.custom_500, name='error_500_preview'),
+    path('error/503/', rw_error_views.custom_503, name='error_503_preview'),
 
     # Override logout agar menerima GET tanpa error 405 dan redirect ke login
     path('accounts/logout/', custom_logout, name='logout'),
@@ -78,4 +86,8 @@ from django.conf.urls.static import static
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+handler403 = 'config.error_views.custom_403'
+handler404 = 'config.error_views.custom_404'
+handler500 = 'config.error_views.custom_500'
 

@@ -965,6 +965,7 @@
         <div class="d-flex align-items-center gap-2">
           <label for="perPageSelect" class="pagination-perpage-label mb-0">Tampilkan:</label>
           <select id="perPageSelect" class="form-select form-select-sm page-len-select" aria-label="Jumlah data per halaman">
+            <option value="10" {% if per_page == 10 %}selected{% endif %}>10</option>
             <option value="15" {% if per_page == 15 %}selected{% endif %}>15</option>
             <option value="25" {% if per_page == 25 %}selected{% endif %}>25</option>
             <option value="50" {% if per_page == 50 %}selected{% endif %}>50</option>
@@ -972,17 +973,16 @@
           </select>
         </div>
 
-        {% if page_obj.has_other_pages %}
         <nav aria-label="Navigasi Halaman Pengajuan" class="d-flex align-items-center">
           <ul class="pagination pagination-sm mb-0 align-items-center">
-            {# Tombol Sebelumnya #}
+            {# Tombol Sebelumnya (icon only) #}
             {% if page_obj.has_previous %}
               <li class="page-item">
-                <a class="page-link" href="?{% if query_params_no_page %}{{ query_params_no_page }}&{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Sebelumnya" title="Halaman Sebelumnya">&lsaquo; Sebelumnya</a>
+                <a class="page-link" href="?{% if query_params_no_page %}{{ query_params_no_page }}&{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Sebelumnya" title="Halaman Sebelumnya"><i class="bi bi-chevron-left"></i></a>
               </li>
             {% else %}
               <li class="page-item disabled">
-                <span class="page-link" aria-hidden="true">&lsaquo; Sebelumnya</span>
+                <span class="page-link" aria-hidden="true"><i class="bi bi-chevron-left"></i></span>
               </li>
             {% endif %}
 
@@ -999,19 +999,18 @@
               {% endif %}
             {% endfor %}
 
-            {# Tombol Berikutnya #}
+            {# Tombol Berikutnya (icon only) #}
             {% if page_obj.has_next %}
               <li class="page-item">
-                <a class="page-link" href="?{% if query_params_no_page %}{{ query_params_no_page }}&{% endif %}page={{ page_obj.next_page_number }}" aria-label="Berikutnya" title="Halaman Berikutnya">Berikutnya &rsaquo;</a>
+                <a class="page-link" href="?{% if query_params_no_page %}{{ query_params_no_page }}&{% endif %}page={{ page_obj.next_page_number }}" aria-label="Berikutnya" title="Halaman Berikutnya"><i class="bi bi-chevron-right"></i></a>
               </li>
             {% else %}
               <li class="page-item disabled">
-                <span class="page-link" aria-hidden="true">Berikutnya &rsaquo;</span>
+                <span class="page-link" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
               </li>
             {% endif %}
           </ul>
         </nav>
-        {% endif %}
       </div>
     </div>
 

@@ -301,6 +301,7 @@
         var valTerpakai = parseRupiah(inputLimitTerpakai ? inputLimitTerpakai.value : '0');
         if (valLimit === 0) valLimit = 1000000;
         var valLimitPeriodeLabel = 'Mingguan';
+        var MASTER_ITEMS = [];
         var valSisaLimit = inputSisaLimit && inputSisaLimit.value !== ''
             ? parseRupiah(inputSisaLimit.value)
             : Math.max(0, valLimit - valTerpakai);
@@ -425,53 +426,135 @@
         mainContainer.appendChild(sec2Card);
 
         // ─────────────────────────────────────────────────────────────────────────
-        // 3. DETAIL ITEM PENGAJUAN (Struktur Tabel)
+        // 3. DETAIL ITEM PENGAJUAN (Search Master Data + Daftar Barang & Jasa)
         // ─────────────────────────────────────────────────────────────────────────
         var sec3Card = document.createElement('div');
-        sec3Card.className = 'card border shadow-sm mb-4';
-        sec3Card.innerHTML = 
-            '<div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">' +
-                '<h5 class="mb-0 fw-bold text-dark fs-6 d-flex align-items-center gap-2">' +
-                    '<i class="bi bi-table text-primary fs-5"></i> 3. Detail Item Pengajuan' +
-                '</h5>' +
-                '<span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1 fw-semibold font-monospace" id="table_badge_item_count">' +
-                    '1 Item' +
-                '</span>' +
+        sec3Card.className = 'card shadow-sm mb-4';
+        sec3Card.style.cssText = 'background-color:#faf9f7;border:1px solid #e7e4de;border-radius:16px;';
+        sec3Card.innerHTML =
+            '<style>' +
+                '.pb-mode-group{display:inline-flex;background:#efede8;padding:3px;border-radius:10px;border:1px solid #e7e4de;gap:2px;}' +
+                '.pb-mode-btn{border:none;background:transparent;color:#57534e;font-size:13px;font-weight:600;padding:6px 18px;border-radius:8px;cursor:pointer;transition:all .15s ease;}' +
+                '.pb-mode-btn.active{background:#3fa2f6;color:#fff;box-shadow:0 2px 6px rgba(63,162,246,.28);}' +
+                '.pb-search-wrap{position:relative;}' +
+                '.pb-search-input{width:100%;height:42px;border:1px solid #d6d3d1;border-radius:10px;padding:0 74px 0 38px;font-size:13.5px;background:#fff;color:#1c1917;outline:none;transition:border-color .15s,box-shadow .15s;}' +
+                '.pb-search-input:focus{border-color:#3fa2f6;box-shadow:0 0 0 3px rgba(63,162,246,.16);}' +
+                '.pb-search-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#78716c;pointer-events:none;}' +
+                '.pb-enter-hint{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:600;color:#78716c;background:#f4f3f0;border:1px solid #e7e4de;border-radius:6px;padding:2px 7px;pointer-events:none;}' +
+                '.pb-search-dropdown{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:1050;background:#fff;border:1px solid #e7e4de;border-radius:12px;box-shadow:0 10px 28px rgba(28,25,23,.12);max-height:280px;overflow-y:auto;display:none;}' +
+                '.pb-search-dropdown.show{display:block;}' +
+                '.pb-search-item{padding:9px 14px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #f4f3f0;font-size:13px;}' +
+                '.pb-search-item:last-child{border-bottom:none;}' +
+                '.pb-search-item:hover,.pb-search-item.active{background:#eff6ff;}' +
+                '.pb-subcard{background:#fff;border:1px solid #e7e4de;border-radius:12px;overflow:hidden;}' +
+                '.pb-subcard-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#f8f7f4;border-bottom:1px solid #e7e4de;}' +
+                '.pb-item-table{margin:0;width:100%;font-size:13px;}' +
+                '.pb-item-table thead th{background:#f8f7f4;color:#57534e;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:9px 12px;border-bottom:1px solid #e7e4de;white-space:nowrap;}' +
+                '.pb-item-table tbody td{padding:9px 12px;border-bottom:1px solid #f1efea;vertical-align:middle;}' +
+                '.pb-item-table tbody tr:last-child td{border-bottom:none;}' +
+                '.pb-item-table tfoot td{background:#f8f7f4;padding:10px 12px;border-top:1px solid #e7e4de;font-weight:700;}' +
+                '.pb-readonly-name{font-weight:600;color:#1c1917;background:#f4f3f0;border:1px solid #e7e4de;border-radius:8px;padding:5px 10px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;}' +
+                '.pb-nowrap{white-space:nowrap;font-variant-numeric:tabular-nums;}' +
+                '.pb-summary-box{background:#fff;border:1px solid #e7e4de;border-radius:12px;padding:14px 18px;}' +
+            '</style>' +
+            '<div class="card-header py-3 px-3 px-md-4 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background:#faf9f7;border-bottom:1px solid #e7e4de;border-radius:16px 16px 0 0;">' +
+                '<h5 class="mb-0 fw-bold fs-6" style="color:#1c1917;">3. Detail Item Pengajuan</h5>' +
+                '<div class="d-flex align-items-center gap-2">' +
+                    '<span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 fw-semibold" id="pb_badge_pic" style="font-size:11.5px;">PIC: -</span>' +
+                    '<span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1 fw-semibold font-monospace" id="table_badge_item_count" style="font-size:11.5px;">0 Item</span>' +
+                '</div>' +
             '</div>' +
             '<div class="card-body p-3 p-md-4">' +
-                '<div class="table-responsive">' +
-                    '<table class="table table-bordered table-hover align-middle mb-2" id="table_item_pengajuan">' +
-                        '<thead class="table-light">' +
-                            '<tr>' +
-                                '<th style="width: 42px;" class="text-center">No</th>' +
-                                '<th style="min-width: 120px; width: 125px;">Tipe</th>' +
-                                '<th style="min-width: 185px; width: 195px;">Kategori</th>' +
-                                '<th style="min-width: 135px; width: 145px;">PIC Pusat</th>' +
-                                '<th style="min-width: 210px;">Deskripsi Item / Jasa</th>' +
-                                '<th style="min-width: 75px; width: 80px;">Qty</th>' +
-                                '<th style="min-width: 130px; width: 135px;">Satuan</th>' +
-                                '<th style="min-width: 155px; width: 165px;">Harga Satuan</th>' +
-                                '<th style="min-width: 145px; width: 155px;">Subtotal</th>' +
-                                '<th style="width: 50px;" class="text-center">Aksi</th>' +
-                            '</tr>' +
-                        '</thead>' +
-                        '<tbody id="tbody_item_pengajuan"></tbody>' +
-                        '<tfoot class="table-light fw-bold">' +
-                            '<tr>' +
-                                '<td colspan="8" class="text-end py-2.5">Total Pengajuan:</td>' +
-                                '<td class="text-primary fs-5 font-monospace py-2.5" id="table_total_nominal">Rp 0</td>' +
-                                '<td></td>' +
-                            '</tr>' +
-                        '</tfoot>' +
-                    '</table>' +
+                '<div class="mb-3">' +
+                    '<div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center gap-2 mb-2">' +
+                        '<label class="form-label fw-semibold small text-dark mb-0 me-1" style="white-space:nowrap;">Jenis Kebutuhan</label>' +
+                        '<div class="pb-mode-group" role="group" aria-label="Pilih Jenis Kebutuhan">' +
+                            '<button type="button" class="pb-mode-btn active" data-pb-mode="Barang" id="pb_mode_barang">Barang</button>' +
+                            '<button type="button" class="pb-mode-btn" data-pb-mode="Jasa" id="pb_mode_jasa">Jasa</button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="pb-search-wrap">' +
+                        '<i class="bi bi-search pb-search-icon"></i>' +
+                        '<input type="text" class="pb-search-input" id="pb_master_search_input" placeholder="Cari nama barang..." autocomplete="off">' +
+                        '<span class="pb-enter-hint">Enter &#8629;</span>' +
+                        '<div class="pb-search-dropdown" id="pb_master_search_dropdown"></div>' +
+                    '</div>' +
                 '</div>' +
-                '<div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">' +
-                    '<button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1.5 fw-semibold" id="btn_add_item_row">' +
-                        '<i class="bi bi-plus-circle"></i><span>Tambah Item</span>' +
-                    '</button>' +
-                    '<span class="text-muted small">' +
-                        '<i class="bi bi-calculator me-1"></i>Subtotal dihitung otomatis (Qty &times; Harga Satuan)' +
-                    '</span>' +
+
+                '<div class="pb-subcard mb-3">' +
+                    '<div class="pb-subcard-head">' +
+                        '<span class="fw-bold text-dark" style="font-size:13px;">Daftar Barang</span>' +
+                        '<span class="badge bg-light text-secondary border font-monospace" id="pb_count_barang" style="font-size:11px;">0 Item</span>' +
+                    '</div>' +
+                    '<div class="table-responsive">' +
+                        '<table class="table pb-item-table align-middle" id="table_daftar_barang">' +
+                            '<thead>' +
+                                '<tr>' +
+                                    '<th style="min-width:170px;width:22%;">Nama Barang</th>' +
+                                    '<th style="min-width:190px;">Deskripsi</th>' +
+                                    '<th style="width:82px;text-align:center;">Qty</th>' +
+                                    '<th style="min-width:155px;width:18%;">Harga Satuan (Rp)</th>' +
+                                    '<th style="min-width:130px;width:15%;text-align:right;">Subtotal</th>' +
+                                    '<th style="width:46px;text-align:center;">Aksi</th>' +
+                                '</tr>' +
+                            '</thead>' +
+                            '<tbody id="tbody_daftar_barang"></tbody>' +
+                            '<tfoot>' +
+                                '<tr>' +
+                                    '<td colspan="4" class="text-end text-secondary">Subtotal Barang</td>' +
+                                    '<td class="text-end font-monospace text-dark pb-nowrap" id="pb_subtotal_barang">Rp 0</td>' +
+                                    '<td></td>' +
+                                '</tr>' +
+                            '</tfoot>' +
+                        '</table>' +
+                    '</div>' +
+                '</div>' +
+
+                '<div class="pb-subcard mb-3">' +
+                    '<div class="pb-subcard-head">' +
+                        '<span class="fw-bold text-dark" style="font-size:13px;">Daftar Jasa</span>' +
+                        '<span class="badge bg-light text-secondary border font-monospace" id="pb_count_jasa" style="font-size:11px;">0 Item</span>' +
+                    '</div>' +
+                    '<div class="table-responsive">' +
+                        '<table class="table pb-item-table align-middle" id="table_daftar_jasa">' +
+                            '<thead>' +
+                                '<tr>' +
+                                    '<th style="min-width:190px;width:28%;">Nama Jasa</th>' +
+                                    '<th style="min-width:220px;">Deskripsi</th>' +
+                                    '<th style="min-width:170px;width:22%;text-align:right;">Harga Jasa (Rp)</th>' +
+                                    '<th style="width:46px;text-align:center;">Aksi</th>' +
+                                '</tr>' +
+                            '</thead>' +
+                            '<tbody id="tbody_daftar_jasa"></tbody>' +
+                            '<tfoot>' +
+                                '<tr>' +
+                                    '<td colspan="2" class="text-end text-secondary">Subtotal Jasa</td>' +
+                                    '<td class="text-end font-monospace text-dark pb-nowrap" id="pb_subtotal_jasa">Rp 0</td>' +
+                                    '<td></td>' +
+                                '</tr>' +
+                            '</tfoot>' +
+                        '</table>' +
+                    '</div>' +
+                '</div>' +
+
+                '<div class="pb-summary-box">' +
+                    '<div class="fw-bold text-dark mb-2" style="font-size:13px;">Ringkasan Pengajuan</div>' +
+                    '<div class="d-flex justify-content-between align-items-center py-1 small">' +
+                        '<span class="text-secondary">PIC Pusat</span>' +
+                        '<span class="fw-semibold text-dark" id="pb_summary_pic">-</span>' +
+                    '</div>' +
+                    '<div class="d-flex justify-content-between align-items-center py-1 small border-top">' +
+                        '<span class="text-secondary">Subtotal Barang</span>' +
+                        '<span class="font-monospace fw-semibold text-dark pb-nowrap" id="pb_summary_barang">Rp 0</span>' +
+                    '</div>' +
+                    '<div class="d-flex justify-content-between align-items-center py-1 small">' +
+                        '<span class="text-secondary">Subtotal Jasa</span>' +
+                        '<span class="font-monospace fw-semibold text-dark pb-nowrap" id="pb_summary_jasa">Rp 0</span>' +
+                    '</div>' +
+                    '<div class="d-flex justify-content-between align-items-center pt-2 mt-1 border-top">' +
+                        '<span class="fw-bold text-dark">Total Keseluruhan Pengajuan</span>' +
+                        '<span class="fs-5 fw-bold font-monospace pb-nowrap" style="color:#16a34a;" id="table_total_nominal">Rp 0</span>' +
+                    '</div>' +
                 '</div>' +
             '</div>';
         mainContainer.appendChild(sec3Card);
@@ -547,41 +630,23 @@
             fCabang.className = 'col-md-6 mb-3';
             row1_2.appendChild(fCabang);
         }
-        var fJenisWrap = document.createElement('div');
-        fJenisWrap.className = 'col-md-6 mb-3';
-        fJenisWrap.innerHTML =
-            '<label for="select_jenis_pengajuan" class="form-label fw-semibold">Jenis Pengajuan <span class="text-danger">*</span></label>' +
-            '<select id="select_jenis_pengajuan" class="form-select">' +
-                '<option value="Barang">Barang</option>' +
-                '<option value="Non-Barang">Non-Barang</option>' +
-                '<option value="Keduanya" selected>Keduanya (Barang &amp; Non-Barang)</option>' +
-            '</select>' +
-            '<div class="form-text text-muted" style="font-size: 11px;">Pilih Barang, Non-Barang, atau Keduanya untuk menggabungkan beberapa kategori dalam 1 form.</div>';
-        row1_2.appendChild(fJenisWrap);
+        if (fPic) {
+            fPic.className = 'col-md-6 mb-3';
+            var picLbl = fPic.querySelector('label');
+            if (picLbl) picLbl.innerHTML = 'Ringkasan PIC Pusat &amp; Kategori';
+            row1_2.appendChild(fPic);
+        }
         sec1Body.appendChild(row1_2);
 
         if (fKategori) fKategori.style.display = 'none';
 
         var row1_3 = document.createElement('div');
         row1_3.className = 'row g-3';
-        if (fPic) {
-            fPic.className = 'col-md-6 mb-3';
-            var picLbl = fPic.querySelector('label');
-            if (picLbl) picLbl.innerHTML = 'Ringkasan PIC Pusat &amp; Kategori';
-            row1_3.appendChild(fPic);
-        }
         if (fCatatan) {
-            fCatatan.className = 'col-md-6 mb-3';
+            fCatatan.className = 'col-12 mb-3';
             row1_3.appendChild(fCatatan);
         }
         sec1Body.appendChild(row1_3);
-
-        var selectJenisEl = document.getElementById('select_jenis_pengajuan');
-        if (selectJenisEl) {
-            selectJenisEl.addEventListener('change', function () {
-                applyJenisToAllRows(selectJenisEl.value);
-            });
-        }
 
         // Synchronize Kategori Barang -> PIC Mapping
         function syncPicMapping() {
@@ -674,6 +739,9 @@
                     if (typeof refreshVaDropdown === 'function') {
                         refreshVaDropdown();
                     }
+                }
+                if (cfg && Array.isArray(cfg.master_items)) {
+                    MASTER_ITEMS = cfg.master_items.slice();
                 }
                 if (cfg && typeof cfg.limit_anggaran === 'number') {
                     valLimit = cfg.limit_anggaran;
@@ -907,332 +975,428 @@
         }
 
         // =========================================================================
-        // SECTION 3: DETAIL ITEM PENGAJUAN (TABLE REPEATER)
+        // SECTION 3: DETAIL ITEM PENGAJUAN (SEARCH MASTER DATA + BARANG & JASA)
         // =========================================================================
-        var tbodyItems = document.getElementById('tbody_item_pengajuan');
-        var btnAddItemRow = document.getElementById('btn_add_item_row');
+        var tbodyBarang = document.getElementById('tbody_daftar_barang');
+        var tbodyJasa = document.getElementById('tbody_daftar_jasa');
         var lblBadgeCount = document.getElementById('table_badge_item_count');
+        var lblBadgePic = document.getElementById('pb_badge_pic');
+        var lblCountBarang = document.getElementById('pb_count_barang');
+        var lblCountJasa = document.getElementById('pb_count_jasa');
+        var lblSubBarang = document.getElementById('pb_subtotal_barang');
+        var lblSubJasa = document.getElementById('pb_subtotal_jasa');
+        var lblSumPic = document.getElementById('pb_summary_pic');
+        var lblSumBarang = document.getElementById('pb_summary_barang');
+        var lblSumJasa = document.getElementById('pb_summary_jasa');
         var lblTableTotal = document.getElementById('table_total_nominal');
         var cardValEstimasi = document.getElementById('card_val_estimasi');
+        var searchInput = document.getElementById('pb_master_search_input');
+        var searchDropdown = document.getElementById('pb_master_search_dropdown');
+        var btnModeBarang = document.getElementById('pb_mode_barang');
+        var btnModeJasa = document.getElementById('pb_mode_jasa');
 
-        var itemsList = [];
-        // Attempt to load existing items from JSON
-        if (inputItemsData && inputItemsData.value) {
-            try {
-                var parsed = JSON.parse(inputItemsData.value);
-                if (Array.isArray(parsed) && parsed.length > 0) {
-                    itemsList = parsed;
-                }
-            } catch (e) {
-                console.warn('Failed to parse existing items_data:', e);
-            }
+        var activeMode = 'Barang';
+        var searchTimer = null;
+        var currentResults = [];
+        var activeHighlightIdx = -1;
+
+        function escapeHtml(str) {
+            return String(str === null || str === undefined ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
         }
-        if (itemsList.length === 0) {
-            itemsList.push({
+
+        function setActiveMode(mode) {
+            activeMode = (mode === 'Jasa') ? 'Jasa' : 'Barang';
+            if (btnModeBarang) btnModeBarang.classList.toggle('active', activeMode === 'Barang');
+            if (btnModeJasa) btnModeJasa.classList.toggle('active', activeMode === 'Jasa');
+            if (searchInput) {
+                searchInput.placeholder = activeMode === 'Jasa' ? 'Cari nama jasa...' : 'Cari nama barang...';
+                searchInput.value = '';
+                searchInput.focus();
+            }
+            hideSearchDropdown();
+        }
+
+        if (btnModeBarang) btnModeBarang.addEventListener('click', function () { setActiveMode('Barang'); });
+        if (btnModeJasa) btnModeJasa.addEventListener('click', function () { setActiveMode('Jasa'); });
+
+        function hideSearchDropdown() {
+            if (searchDropdown) {
+                searchDropdown.classList.remove('show');
+                searchDropdown.innerHTML = '';
+            }
+            currentResults = [];
+            activeHighlightIdx = -1;
+        }
+
+        function renderSearchResults(results) {
+            currentResults = Array.isArray(results) ? results : [];
+            activeHighlightIdx = currentResults.length > 0 ? 0 : -1;
+            if (!searchDropdown) return;
+            if (currentResults.length === 0) {
+                searchDropdown.innerHTML = '<div class="px-3 py-2 text-muted small">Item tidak ditemukan di Master Data.</div>';
+                searchDropdown.classList.add('show');
+                return;
+            }
+            var html = '';
+            currentResults.forEach(function (item, idx) {
+                var metaLine = item.kategori || '-';
+                if (item.sub_kategori) {
+                    metaLine += ' &bull; ' + item.sub_kategori;
+                }
+                html += '<div class="pb-search-item' + (idx === 0 ? ' active' : '') + '" data-idx="' + idx + '">' +
+                    '<div style="min-width:0;">' +
+                        '<div class="fw-semibold text-dark">' + escapeHtml(item.nama_item) + '</div>' +
+                        '<div class="text-muted text-truncate" style="font-size:11.5px;max-width:540px;">' + metaLine + '</div>' +
+                    '</div>' +
+                    '<span class="badge bg-success-subtle text-success border border-success-subtle flex-shrink-0" style="font-size:11px;">PIC: ' + escapeHtml(item.pic_pusat || '-') + '</span>' +
+                '</div>';
+            });
+            searchDropdown.innerHTML = html;
+            searchDropdown.classList.add('show');
+            searchDropdown.querySelectorAll('.pb-search-item').forEach(function (el) {
+                el.addEventListener('mousedown', function (e) {
+                    e.preventDefault();
+                    var i = parseInt(el.getAttribute('data-idx'), 10);
+                    if (currentResults[i]) {
+                        selectMasterItem(currentResults[i]);
+                    }
+                });
+            });
+        }
+
+        function updateHighlight() {
+            if (!searchDropdown) return;
+            var items = searchDropdown.querySelectorAll('.pb-search-item');
+            items.forEach(function (el, i) {
+                el.classList.toggle('active', i === activeHighlightIdx);
+                if (i === activeHighlightIdx) {
+                    el.scrollIntoView({ block: 'nearest' });
+                }
+            });
+        }
+
+        function runMasterSearch(qText) {
+            var q = String(qText || '').trim();
+            // Instant client-side filter first (zero latency)
+            if (MASTER_ITEMS.length > 0) {
+                var qLow = q.toLowerCase();
+                var localMatches = MASTER_ITEMS.filter(function (it) {
+                    if (it.tipe !== activeMode) return false;
+                    if (!qLow) return true;
+                    return (
+                        String(it.nama_item || '').toLowerCase().indexOf(qLow) !== -1 ||
+                        String(it.kategori || '').toLowerCase().indexOf(qLow) !== -1 ||
+                        String(it.pic_pusat || '').toLowerCase().indexOf(qLow) !== -1
+                    );
+                }).slice(0, 20);
+                renderSearchResults(localMatches);
+            }
+            // Always sync with live DB endpoint (reflects real-time Master Item edits without hardcode)
+            var url = '/forms/pengajuan-biaya/items/search/?tipe=' + encodeURIComponent(activeMode) + '&q=' + encodeURIComponent(q);
+            fetch(url, {
+                method: 'GET',
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then(function (resp) { return resp.ok ? resp.json() : null; })
+            .then(function (data) {
+                if (data && Array.isArray(data.results)) {
+                    renderSearchResults(data.results);
+                }
+            })
+            .catch(function () {});
+        }
+
+        function selectMasterItem(master) {
+            var itemData = {
+                master_item_id: master.id || null,
+                tipe: master.tipe === 'Jasa' ? 'Jasa' : 'Barang',
+                nama_item: master.nama_item || '',
+                nama: master.nama_item || '',
+                kategori: master.kategori || 'ATK',
+                pic: master.pic_pusat || ((KATEGORI_MAPPING[master.kategori] && KATEGORI_MAPPING[master.kategori].pic) || 'Rina Kartika'),
                 deskripsi: '',
                 qty: 1,
-                satuan: '',
-                harga_satuan: '',
+                satuan: master.default_satuan || (master.tipe === 'Jasa' ? 'Kegiatan' : 'Unit'),
+                harga_satuan: 0,
                 subtotal: 0
-            });
-        }
-
-        function getCategoryItems(categoryName) {
-            var cat = KATEGORI_MAPPING[categoryName] || KATEGORI_MAPPING['ATK'];
-            return cat.items;
-        }
-
-        function getCategoriesByTipe(tipe) {
-            var keys = Object.keys(KATEGORI_MAPPING);
-            if (!tipe || tipe === 'Keduanya') return keys;
-            var filtered = keys.filter(function (k) {
-                return (KATEGORI_MAPPING[k] && KATEGORI_MAPPING[k].tipe ? KATEGORI_MAPPING[k].tipe : 'Barang') === tipe;
-            });
-            return filtered.length > 0 ? filtered : keys;
-        }
-
-        function buildKategoriOptionsHtml(tipe, selectedKat) {
-            var cats = getCategoriesByTipe(tipe);
-            var html = '';
-            var matched = false;
-            cats.forEach(function (k) {
-                var isSel = (selectedKat === k);
-                if (isSel) matched = true;
-                html += '<option value="' + k.replace(/"/g, '&quot;') + '"' + (isSel ? ' selected' : '') + '>' + k + '</option>';
-            });
-            if (selectedKat && !matched && KATEGORI_MAPPING[selectedKat]) {
-                html += '<option value="' + selectedKat.replace(/"/g, '&quot;') + '" selected>' + selectedKat + '</option>';
+            };
+            addItemRowToTable(itemData);
+            if (searchInput) {
+                searchInput.value = '';
+                searchInput.focus();
             }
-            return html;
-        }
-
-        function applyJenisToAllRows(jenisVal) {
-            if (!tbodyItems) return;
-            var rows = tbodyItems.querySelectorAll('tr.item-pengajuan-row');
-            rows.forEach(function (row) {
-                var selTipe = row.querySelector('.item-select-tipe');
-                var selKat = row.querySelector('.item-select-kategori');
-                var inpPic = row.querySelector('.item-input-pic');
-                if (!selTipe || !selKat) return;
-                if (jenisVal === 'Barang' || jenisVal === 'Non-Barang') {
-                    selTipe.value = jenisVal;
-                    selTipe.disabled = true;
-                } else {
-                    selTipe.disabled = false;
-                }
-                var allowedCats = getCategoriesByTipe(selTipe.value);
-                var curKat = selKat.value;
-                var nextKat = allowedCats.indexOf(curKat) !== -1 ? curKat : (allowedCats[0] || curKat);
-                selKat.innerHTML = buildKategoriOptionsHtml(selTipe.value, nextKat);
-                if (inpPic) {
-                    inpPic.value = (KATEGORI_MAPPING[nextKat] && KATEGORI_MAPPING[nextKat].pic) || 'Rina Kartika';
-                }
-            });
+            hideSearchDropdown();
             recalculateItemTable();
         }
 
-        function refreshAllRowKategoriDropdowns() {
-            if (!tbodyItems) return;
-            var rows = tbodyItems.querySelectorAll('tr.item-pengajuan-row');
-            rows.forEach(function (row) {
-                var selTipe = row.querySelector('.item-select-tipe');
-                var selKat = row.querySelector('.item-select-kategori');
-                var inpPic = row.querySelector('.item-input-pic');
-                if (!selTipe || !selKat) return;
-                var curKat = selKat.value;
-                selKat.innerHTML = buildKategoriOptionsHtml(selTipe.value, curKat);
-                var chosen = selKat.value;
-                if (inpPic) {
-                    inpPic.value = (KATEGORI_MAPPING[chosen] && KATEGORI_MAPPING[chosen].pic) || 'Rina Kartika';
+        if (searchInput) {
+            searchInput.addEventListener('input', function () {
+                clearTimeout(searchTimer);
+                var val = searchInput.value;
+                searchTimer = setTimeout(function () {
+                    runMasterSearch(val);
+                }, 150);
+            });
+            searchInput.addEventListener('focus', function () {
+                runMasterSearch(searchInput.value);
+            });
+            searchInput.addEventListener('keydown', function (e) {
+                if (e.key === 'ArrowDown') {
+                    if (currentResults.length > 0) {
+                        e.preventDefault();
+                        activeHighlightIdx = (activeHighlightIdx + 1) % currentResults.length;
+                        updateHighlight();
+                    }
+                } else if (e.key === 'ArrowUp') {
+                    if (currentResults.length > 0) {
+                        e.preventDefault();
+                        activeHighlightIdx = (activeHighlightIdx - 1 + currentResults.length) % currentResults.length;
+                        updateHighlight();
+                    }
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (currentResults.length > 0) {
+                        var pickIdx = activeHighlightIdx >= 0 ? activeHighlightIdx : 0;
+                        selectMasterItem(currentResults[pickIdx]);
+                    } else {
+                        runMasterSearch(searchInput.value);
+                    }
+                } else if (e.key === 'Escape') {
+                    hideSearchDropdown();
                 }
             });
-            recalculateItemTable();
+            searchInput.addEventListener('blur', function () {
+                setTimeout(hideSearchDropdown, 180);
+            });
         }
 
-        function createItemRow(itemData, index) {
-            var tr = document.createElement('tr');
-            tr.className = 'item-pengajuan-row';
-
-            var jenisHeader = document.getElementById('select_jenis_pengajuan');
-            var headerMode = jenisHeader ? jenisHeader.value : 'Keduanya';
-            var defaultKat = (inputKategori && inputKategori.value) ? inputKategori.value : 'ATK';
-            var initKat = itemData.kategori || itemData.kategori_barang || defaultKat;
-            var initTipe = itemData.tipe || (KATEGORI_MAPPING[initKat] && KATEGORI_MAPPING[initKat].tipe) || 'Barang';
-            if (headerMode === 'Barang' || headerMode === 'Non-Barang') {
-                initTipe = headerMode;
-                var avail = getCategoriesByTipe(initTipe);
-                if (avail.indexOf(initKat) === -1 && avail.length > 0) {
-                    initKat = avail[0];
+        function ensureEmptyState(tbody, colSpan, message) {
+            if (!tbody) return;
+            var hasRows = tbody.querySelectorAll('tr.pb-data-row').length > 0;
+            var emptyRow = tbody.querySelector('tr.pb-empty-row');
+            if (!hasRows) {
+                if (!emptyRow) {
+                    var tr = document.createElement('tr');
+                    tr.className = 'pb-empty-row';
+                    tr.innerHTML = '<td colspan="' + colSpan + '" class="text-center text-muted py-3 small">' + escapeHtml(message) + '</td>';
+                    tbody.appendChild(tr);
                 }
+            } else if (emptyRow) {
+                emptyRow.remove();
             }
-            var initPic = itemData.pic || (KATEGORI_MAPPING[initKat] && KATEGORI_MAPPING[initKat].pic) || 'Rina Kartika';
+        }
 
-            var currentSatuan = itemData.satuan || '';
-            var satuanOptionsHtml = '<option value=""' + (!currentSatuan ? ' selected' : '') + '>Pilih Satuan</option>';
-            SATUAN_OPTIONS.forEach(function (sat) {
-                var isSelected = (currentSatuan === sat);
-                satuanOptionsHtml += '<option value="' + sat + '"' + (isSelected ? ' selected' : '') + '>' + sat + '</option>';
-            });
+        function addItemRowToTable(itemData) {
+            var isJasa = (itemData.tipe === 'Jasa' || itemData.tipe === 'Non-Barang');
+            var tbody = isJasa ? tbodyJasa : tbodyBarang;
+            if (!tbody) return;
 
-            var descVal = (itemData.deskripsi || itemData.nama || '').replace(/"/g, '&quot;');
-            var qtyVal = parseInt(itemData.qty, 10) || 1;
+            var emptyRow = tbody.querySelector('tr.pb-empty-row');
+            if (emptyRow) emptyRow.remove();
+
+            var namaItem = String(itemData.nama_item || itemData.nama || itemData.deskripsi || 'Item').trim();
+            var kategori = String(itemData.kategori || itemData.kategori_barang || 'ATK').trim();
+            var pic = String(itemData.pic || (KATEGORI_MAPPING[kategori] && KATEGORI_MAPPING[kategori].pic) || 'Rina Kartika').trim();
+            var descVal = String(itemData.deskripsi || '');
+            // Avoid echoing namaItem as deskripsi only when empty on new pick
+            var qtyVal = isJasa ? 1 : (parseInt(itemData.qty, 10) || 1);
+            var satuanVal = String(itemData.satuan || (isJasa ? 'Kegiatan' : 'Unit')).trim();
             var rawHarga = itemData.harga_satuan !== undefined ? itemData.harga_satuan : itemData.harga;
             var hargaNum = parseRupiah(rawHarga);
             var hargaAttrVal = hargaNum > 0 ? formatRibuan(hargaNum) : '';
             var subtotalVal = qtyVal * hargaNum;
-            var tipeDisabledAttr = (headerMode === 'Barang' || headerMode === 'Non-Barang') ? ' disabled' : '';
 
-            tr.innerHTML = 
-                '<td class="text-center fw-bold row-index-cell">' + (index + 1) + '</td>' +
-                '<td>' +
-                    '<select class="form-select form-select-sm item-select-tipe"' + tipeDisabledAttr + '>' +
-                        '<option value="Barang"' + (initTipe === 'Barang' ? ' selected' : '') + '>Barang</option>' +
-                        '<option value="Non-Barang"' + (initTipe === 'Non-Barang' ? ' selected' : '') + '>Non-Barang</option>' +
-                    '</select>' +
-                '</td>' +
-                '<td>' +
-                    '<select class="form-select form-select-sm item-select-kategori" required>' + buildKategoriOptionsHtml(initTipe, initKat) + '</select>' +
-                '</td>' +
-                '<td>' +
-                    '<input type="text" class="form-control form-control-sm bg-light fw-semibold text-dark item-input-pic" value="' + String(initPic).replace(/"/g, '&quot;') + '" readonly tabindex="-1">' +
-                '</td>' +
-                '<td>' +
-                    '<input type="text" class="form-control form-control-sm item-input-desc" placeholder="Ketik deskripsi / nama item atau jasa..." value="' + descVal + '" required>' +
-                '</td>' +
-                '<td>' +
-                    '<input type="number" class="form-control form-control-sm text-center item-input-qty" min="1" value="' + qtyVal + '">' +
-                '</td>' +
-                '<td>' +
-                    '<select class="form-select form-select-sm item-select-satuan" required>' + satuanOptionsHtml + '</select>' +
-                '</td>' +
-                '<td>' +
-                    '<div class="input-group input-group-sm">' +
-                        '<span class="input-group-text bg-light fw-semibold">Rp</span>' +
-                        '<input type="text" inputmode="numeric" class="form-control form-control-sm text-end font-monospace item-input-harga" placeholder="0" value="' + hargaAttrVal + '" required>' +
-                    '</div>' +
-                '</td>' +
-                '<td>' +
-                    '<div class="fw-bold font-monospace text-end text-dark item-val-subtotal">' + formatRupiah(subtotalVal) + '</div>' +
-                '</td>' +
-                '<td class="text-center">' +
-                    '<button type="button" class="btn btn-outline-danger btn-sm p-1 btn-delete-item-row" title="Hapus Item">' +
-                        '<i class="bi bi-trash"></i>' +
-                    '</button>' +
-                '</td>';
+            var tr = document.createElement('tr');
+            tr.className = 'pb-data-row ' + (isJasa ? 'pb-row-jasa' : 'pb-row-barang');
+            tr.dataset.tipe = isJasa ? 'Jasa' : 'Barang';
+            tr.dataset.masterItemId = itemData.master_item_id || '';
+            tr.dataset.namaItem = namaItem;
+            tr.dataset.kategori = kategori;
+            tr.dataset.pic = pic;
+            tr.dataset.satuan = satuanVal;
 
-            // Event bindings
-            var selectTipe = tr.querySelector('.item-select-tipe');
-            var selectKategori = tr.querySelector('.item-select-kategori');
-            var inputRowPic = tr.querySelector('.item-input-pic');
-            var inputDesc = tr.querySelector('.item-input-desc');
-            var inputQty = tr.querySelector('.item-input-qty');
-            var selectSatuan = tr.querySelector('.item-select-satuan');
-            var inputHarga = tr.querySelector('.item-input-harga');
+            if (isJasa) {
+                tr.innerHTML =
+                    '<td>' +
+                        '<div class="pb-readonly-name" title="' + escapeHtml(namaItem) + ' (' + escapeHtml(kategori) + ')">' + escapeHtml(namaItem) + '</div>' +
+                    '</td>' +
+                    '<td>' +
+                        '<input type="text" class="form-control form-control-sm pb-input-desc" placeholder="Detail pekerjaan..." value="' + escapeHtml(descVal) + '">' +
+                    '</td>' +
+                    '<td>' +
+                        '<div class="input-group input-group-sm flex-nowrap">' +
+                            '<span class="input-group-text bg-light fw-semibold flex-shrink-0">Rp</span>' +
+                            '<input type="text" inputmode="numeric" class="form-control form-control-sm text-end font-monospace pb-input-harga" style="flex:1 1 auto;width:1%;min-width:0;" placeholder="0" value="' + hargaAttrVal + '">' +
+                        '</div>' +
+                    '</td>' +
+                    '<td class="text-center">' +
+                        '<button type="button" class="btn btn-outline-danger btn-sm p-1 btn-delete-item-row" title="Hapus Jasa">' +
+                            '<i class="bi bi-trash"></i>' +
+                        '</button>' +
+                    '</td>';
+            } else {
+                tr.innerHTML =
+                    '<td>' +
+                        '<div class="pb-readonly-name" title="' + escapeHtml(namaItem) + ' (' + escapeHtml(kategori) + ')">' + escapeHtml(namaItem) + '</div>' +
+                    '</td>' +
+                    '<td>' +
+                        '<input type="text" class="form-control form-control-sm pb-input-desc" placeholder="Keterangan / spesifikasi..." value="' + escapeHtml(descVal) + '">' +
+                    '</td>' +
+                    '<td>' +
+                        '<input type="number" class="form-control form-control-sm text-center pb-input-qty" min="1" value="' + qtyVal + '">' +
+                    '</td>' +
+                    '<td>' +
+                        '<div class="input-group input-group-sm flex-nowrap">' +
+                            '<span class="input-group-text bg-light fw-semibold flex-shrink-0">Rp</span>' +
+                            '<input type="text" inputmode="numeric" class="form-control form-control-sm text-end font-monospace pb-input-harga" style="flex:1 1 auto;width:1%;min-width:0;" placeholder="0" value="' + hargaAttrVal + '">' +
+                        '</div>' +
+                    '</td>' +
+                    '<td class="text-end">' +
+                        '<span class="fw-bold font-monospace text-dark pb-nowrap pb-val-subtotal">' + formatRupiah(subtotalVal) + '</span>' +
+                    '</td>' +
+                    '<td class="text-center">' +
+                        '<button type="button" class="btn btn-outline-danger btn-sm p-1 btn-delete-item-row" title="Hapus Barang">' +
+                            '<i class="bi bi-trash"></i>' +
+                        '</button>' +
+                    '</td>';
+            }
+
+            var inputDesc = tr.querySelector('.pb-input-desc');
+            var inputQty = tr.querySelector('.pb-input-qty');
+            var inputHarga = tr.querySelector('.pb-input-harga');
             var btnDelete = tr.querySelector('.btn-delete-item-row');
 
-            selectTipe.addEventListener('change', function () {
-                var cats = getCategoriesByTipe(selectTipe.value);
-                var nextK = cats.indexOf(selectKategori.value) !== -1 ? selectKategori.value : (cats[0] || '');
-                selectKategori.innerHTML = buildKategoriOptionsHtml(selectTipe.value, nextK);
-                var chosenK = selectKategori.value;
-                if (inputRowPic) {
-                    inputRowPic.value = (KATEGORI_MAPPING[chosenK] && KATEGORI_MAPPING[chosenK].pic) || 'Rina Kartika';
-                }
-                recalculateItemTable();
-            });
-
-            selectKategori.addEventListener('change', function () {
-                var chosenK = selectKategori.value;
-                if (inputRowPic) {
-                    inputRowPic.value = (KATEGORI_MAPPING[chosenK] && KATEGORI_MAPPING[chosenK].pic) || 'Rina Kartika';
-                }
-                recalculateItemTable();
-            });
-
-            inputDesc.addEventListener('input', function () {
-                recalculateItemTable();
-            });
-
-            selectSatuan.addEventListener('change', function () {
-                recalculateItemTable();
-            });
-
-            inputQty.addEventListener('input', function () {
-                if (parseInt(inputQty.value, 10) < 1 || isNaN(parseInt(inputQty.value, 10))) {
-                    inputQty.value = 1;
-                }
-                recalculateItemTable();
-            });
-
-            inputHarga.addEventListener('input', function () {
-                var numericVal = parseRupiah(inputHarga.value);
-                inputHarga.value = numericVal > 0 ? formatRibuan(numericVal) : '';
-                recalculateItemTable();
-            });
-
-            btnDelete.addEventListener('click', function () {
-                var allRows = tbodyItems.querySelectorAll('tr.item-pengajuan-row');
-                if (allRows.length > 1) {
+            if (inputDesc) {
+                inputDesc.addEventListener('input', function () {
+                    recalculateItemTable();
+                });
+            }
+            if (inputQty) {
+                inputQty.addEventListener('input', function () {
+                    var v = parseInt(inputQty.value, 10);
+                    if (isNaN(v) || v < 1) inputQty.value = 1;
+                    recalculateItemTable();
+                });
+            }
+            if (inputHarga) {
+                inputHarga.addEventListener('input', function () {
+                    var numericVal = parseRupiah(inputHarga.value);
+                    inputHarga.value = numericVal > 0 ? formatRibuan(numericVal) : '';
+                    recalculateItemTable();
+                });
+            }
+            if (btnDelete) {
+                btnDelete.addEventListener('click', function () {
                     tr.remove();
-                } else {
-                    // Reset single row
-                    inputDesc.value = '';
-                    inputQty.value = 1;
-                    selectSatuan.value = '';
-                    if (window.jQuery && window.jQuery(selectSatuan).data('select2')) {
-                        window.jQuery(selectSatuan).val('').trigger('change');
-                    }
-                    inputHarga.value = '';
-                }
-                reindexTableRows();
-                recalculateItemTable();
-            });
+                    recalculateItemTable();
+                });
+            }
 
-            initSelect2Element(selectSatuan, { dropdownAutoWidth: false });
-
-            return tr;
-        }
-
-        function reindexTableRows() {
-            var rows = tbodyItems.querySelectorAll('tr.item-pengajuan-row');
-            rows.forEach(function (row, idx) {
-                var cell = row.querySelector('.row-index-cell');
-                if (cell) cell.textContent = idx + 1;
-            });
-            if (lblBadgeCount) {
-                lblBadgeCount.textContent = rows.length + ' Item';
+            tbody.appendChild(tr);
+            if (inputDesc && !descVal) {
+                setTimeout(function () { inputDesc.focus(); }, 30);
             }
         }
 
+        function refreshSatuanDropdowns() {
+            // Satuan is sourced from MasterItemBiaya default_satuan
+        }
+
+        function refreshAllRowKategoriDropdowns() {
+            recalculateItemTable();
+        }
+
         function recalculateItemTable() {
-            var rows = tbodyItems.querySelectorAll('tr.item-pengajuan-row');
-            var totalSum = 0;
+            var rowsBarang = tbodyBarang ? Array.prototype.slice.call(tbodyBarang.querySelectorAll('tr.pb-row-barang')) : [];
+            var rowsJasa = tbodyJasa ? Array.prototype.slice.call(tbodyJasa.querySelectorAll('tr.pb-row-jasa')) : [];
+            var allRows = rowsBarang.concat(rowsJasa);
+
+            var subBarang = 0;
+            var subJasa = 0;
             var serializedItems = [];
             var rincianLines = [];
             var uniqueKats = [];
             var uniquePics = [];
 
-            rows.forEach(function (row, idx) {
-                var selectTipe = row.querySelector('.item-select-tipe');
-                var selectKat = row.querySelector('.item-select-kategori');
-                var inputRowPic = row.querySelector('.item-input-pic');
-                var inputDesc = row.querySelector('.item-input-desc');
-                var inputQty = row.querySelector('.item-input-qty');
-                var selectSatuan = row.querySelector('.item-select-satuan');
-                var inputHarga = row.querySelector('.item-input-harga');
-                var subtotalCell = row.querySelector('.item-val-subtotal');
-
-                var rowTipe = selectTipe ? selectTipe.value : 'Barang';
-                var rowKat = selectKat ? selectKat.value : (inputKategori ? inputKategori.value : 'ATK');
-                var rowPic = inputRowPic ? inputRowPic.value : ((KATEGORI_MAPPING[rowKat] && KATEGORI_MAPPING[rowKat].pic) || 'Rina Kartika');
-                if (rowKat && uniqueKats.indexOf(rowKat) === -1) uniqueKats.push(rowKat);
-                if (rowPic && uniquePics.indexOf(rowPic) === -1) uniquePics.push(rowPic);
+            allRows.forEach(function (row, idx) {
+                var isJasa = row.dataset.tipe === 'Jasa';
+                var namaItem = row.dataset.namaItem || 'Item';
+                var rowKat = row.dataset.kategori || 'ATK';
+                var rowPic = row.dataset.pic || ((KATEGORI_MAPPING[rowKat] && KATEGORI_MAPPING[rowKat].pic) || 'Rina Kartika');
+                var rowSat = row.dataset.satuan || (isJasa ? 'Kegiatan' : 'Unit');
+                var inputDesc = row.querySelector('.pb-input-desc');
+                var inputQty = row.querySelector('.pb-input-qty');
+                var inputHarga = row.querySelector('.pb-input-harga');
+                var subtotalEl = row.querySelector('.pb-val-subtotal');
 
                 var desc = inputDesc ? inputDesc.value.trim() : '';
-                if (!desc) {
-                    desc = 'Item #' + (idx + 1);
-                }
-
-                var qty = parseInt(inputQty ? inputQty.value : 1, 10) || 1;
-                var satuan = selectSatuan ? selectSatuan.value : '';
+                var qty = isJasa ? 1 : (parseInt(inputQty ? inputQty.value : 1, 10) || 1);
                 var harga = parseRupiah(inputHarga ? inputHarga.value : 0);
                 var subtotal = qty * harga;
 
-                if (subtotalCell) {
-                    subtotalCell.textContent = formatRupiah(subtotal);
-                }
+                if (subtotalEl) subtotalEl.textContent = formatRupiah(subtotal);
+                if (isJasa) subJasa += subtotal;
+                else subBarang += subtotal;
 
-                totalSum += subtotal;
+                if (rowKat && uniqueKats.indexOf(rowKat) === -1) uniqueKats.push(rowKat);
+                if (rowPic && uniquePics.indexOf(rowPic) === -1) uniquePics.push(rowPic);
 
                 serializedItems.push({
                     no: idx + 1,
-                    tipe: rowTipe,
+                    master_item_id: row.dataset.masterItemId ? parseInt(row.dataset.masterItemId, 10) : null,
+                    tipe: isJasa ? 'Jasa' : 'Barang',
                     kategori: rowKat,
                     pic: rowPic,
-                    deskripsi: desc,
-                    nama: desc,
+                    nama_item: namaItem,
+                    nama: namaItem,
+                    deskripsi: desc || namaItem,
                     qty: qty,
-                    satuan: satuan,
+                    satuan: rowSat,
                     harga_satuan: harga,
                     harga: harga,
                     subtotal: subtotal
                 });
 
-                rincianLines.push((idx + 1) + '. [' + rowTipe + ' - ' + rowKat + ' | PIC: ' + rowPic + '] ' + desc + ' (' + qty + ' ' + satuan + ' @ ' + formatRupiah(harga) + ') = ' + formatRupiah(subtotal));
+                if (isJasa) {
+                    rincianLines.push((idx + 1) + '. [Jasa - ' + rowKat + ' | PIC: ' + rowPic + '] ' + namaItem + ' - ' + (desc || namaItem) + ' = ' + formatRupiah(subtotal));
+                } else {
+                    rincianLines.push((idx + 1) + '. [Barang - ' + rowKat + ' | PIC: ' + rowPic + '] ' + namaItem + ' - ' + (desc || namaItem) + ' (' + qty + ' @ ' + formatRupiah(harga) + ') = ' + formatRupiah(subtotal));
+                }
             });
+
+            var totalSum = subBarang + subJasa;
+            var picText = uniquePics.length > 0 ? uniquePics.join(', ') : '-';
+
+            ensureEmptyState(tbodyBarang, 6, 'Belum ada barang yang dipilih. Gunakan kolom pencarian di atas.');
+            ensureEmptyState(tbodyJasa, 4, 'Belum ada jasa yang dipilih.');
+
+            if (lblCountBarang) lblCountBarang.textContent = rowsBarang.length + ' Item';
+            if (lblCountJasa) lblCountJasa.textContent = rowsJasa.length + ' Item';
+            if (lblBadgeCount) lblBadgeCount.textContent = allRows.length + ' Item';
+            if (lblBadgePic) lblBadgePic.textContent = 'PIC: ' + picText;
+            if (lblSumPic) lblSumPic.textContent = picText;
+            if (lblSubBarang) lblSubBarang.textContent = formatRupiah(subBarang);
+            if (lblSubJasa) lblSubJasa.textContent = formatRupiah(subJasa);
+            if (lblSumBarang) lblSumBarang.textContent = formatRupiah(subBarang);
+            if (lblSumJasa) lblSumJasa.textContent = formatRupiah(subJasa);
+            if (lblTableTotal) lblTableTotal.textContent = formatRupiah(totalSum);
+            if (cardValEstimasi) cardValEstimasi.textContent = formatRupiah(totalSum);
 
             if (inputKategori && uniqueKats.length > 0) {
                 inputKategori.value = uniqueKats[0];
             }
-            if (inputPic && uniquePics.length > 0) {
-                inputPic.value = uniquePics.join(', ') + (uniqueKats.length > 1 ? ' (' + uniqueKats.join(', ') + ')' : ' (' + (uniqueKats[0] || '') + ')');
+            if (inputPic) {
+                inputPic.value = uniquePics.length > 0
+                    ? uniquePics.join(', ') + (uniqueKats.length > 0 ? ' (' + uniqueKats.join(', ') + ')' : '')
+                    : '';
             }
 
-            // Update UI
-            if (lblTableTotal) lblTableTotal.textContent = formatRupiah(totalSum);
-            if (cardValEstimasi) cardValEstimasi.textContent = formatRupiah(totalSum);
-
-            // Flowchart node validation: Limit pengajuan mencukupi?
+            // Integrate Total Keseluruhan Pengajuan with Section 2: Informasi Limit
             var badgeLimit = document.getElementById('badge_limit_status');
             var warnLimit = document.getElementById('limit_warning_text');
             var boxEstimasi = document.getElementById('box_val_estimasi');
@@ -1254,15 +1418,13 @@
                     badgeLimit.className = 'badge bg-success-subtle text-success border border-success-subtle font-monospace px-2 py-1';
                     badgeLimit.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Ya (Mencukupi)';
                 }
-                if (warnLimit) {
-                    warnLimit.style.display = 'none';
-                }
+                if (warnLimit) warnLimit.style.display = 'none';
                 if (boxEstimasi) {
                     boxEstimasi.className = 'p-3 rounded border bg-primary-subtle border-primary-subtle h-100';
                 }
             }
 
-            // Sync hidden inputs
+            // Sync hidden inputs (backward compatible with existing backend)
             if (inputTotalNominal) {
                 inputTotalNominal.value = totalSum;
                 inputTotalNominal.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1275,28 +1437,22 @@
             }
         }
 
-        // Render initial rows
-        tbodyItems.innerHTML = '';
-        itemsList.forEach(function (item, idx) {
-            tbodyItems.appendChild(createItemRow(item, idx));
-        });
-        reindexTableRows();
+        // Load existing items (draft / revision compatibility)
+        if (inputItemsData && inputItemsData.value) {
+            try {
+                var existingItems = JSON.parse(inputItemsData.value);
+                if (Array.isArray(existingItems) && existingItems.length > 0) {
+                    existingItems.forEach(function (it) {
+                        if (it && typeof it === 'object') {
+                            addItemRowToTable(it);
+                        }
+                    });
+                }
+            } catch (e) {
+                console.warn('Failed to parse existing items_data:', e);
+            }
+        }
         recalculateItemTable();
-
-        btnAddItemRow.addEventListener('click', function () {
-            var newIdx = tbodyItems.querySelectorAll('tr.item-pengajuan-row').length;
-
-            tbodyItems.appendChild(createItemRow({
-                deskripsi: '',
-                qty: 1,
-                satuan: '',
-                harga_satuan: '',
-                subtotal: 0
-            }, newIdx));
-
-            reindexTableRows();
-            recalculateItemTable();
-        });
 
         // =========================================================================
         // SECTION 5: LAMPIRAN (MULTI-ATTACHMENT REPEATER)
@@ -1468,34 +1624,33 @@
                 if (!firstInvalid) firstInvalid = inputNamaBank;
             }
 
-            var rows = tbodyItems.querySelectorAll('tr.item-pengajuan-row');
+            var allItemRows = Array.prototype.slice.call(form.querySelectorAll('tr.pb-data-row'));
             var totalEstimasi = 0;
-            rows.forEach(function (row) {
-                var inputDesc = row.querySelector('.item-input-desc');
-                var inputQty = row.querySelector('.item-input-qty');
-                var selSatuan = row.querySelector('.item-select-satuan');
-                var inputHarga = row.querySelector('.item-input-harga');
+            if (allItemRows.length === 0) {
+                nonFieldErrors.push('Tambahkan minimal 1 item Barang atau Jasa melalui kolom pencarian.');
+                if (!firstInvalid && searchInput) firstInvalid = searchInput;
+            }
+            allItemRows.forEach(function (row) {
+                var isJasa = row.dataset.tipe === 'Jasa';
+                var inputDesc = row.querySelector('.pb-input-desc');
+                var inputQty = row.querySelector('.pb-input-qty');
+                var inputHarga = row.querySelector('.pb-input-harga');
 
-                var qtyVal = parseInt(inputQty ? inputQty.value : 0, 10) || 0;
+                var qtyVal = isJasa ? 1 : (parseInt(inputQty ? inputQty.value : 0, 10) || 0);
                 var hargaVal = parseRupiah(inputHarga ? inputHarga.value : 0);
                 totalEstimasi += (qtyVal * hargaVal);
 
                 if (inputDesc && !inputDesc.value.trim()) {
                     inputDesc.classList.add('is-invalid');
-                    fieldErrors.push({ el: inputDesc, msg: 'Deskripsi wajib diisi.' });
+                    fieldErrors.push({ el: inputDesc, msg: isJasa ? 'Detail pekerjaan wajib diisi.' : 'Deskripsi wajib diisi.' });
                     if (!firstInvalid) firstInvalid = inputDesc;
                 }
-                if (qtyVal < 1) {
+                if (!isJasa && qtyVal < 1) {
                     if (inputQty) {
                         inputQty.classList.add('is-invalid');
                         fieldErrors.push({ el: inputQty, msg: 'Minimal 1.' });
                     }
                     if (!firstInvalid) firstInvalid = inputQty;
-                }
-                if (selSatuan && !selSatuan.value) {
-                    selSatuan.classList.add('is-invalid');
-                    fieldErrors.push({ el: selSatuan, msg: 'Wajib dipilih.' });
-                    if (!firstInvalid) firstInvalid = selSatuan;
                 }
                 if (hargaVal <= 0) {
                     if (inputHarga) {
@@ -1505,8 +1660,8 @@
                     if (!firstInvalid) firstInvalid = inputHarga;
                 }
             });
-            if (fieldErrors.length === 0 && totalEstimasi <= 0) {
-                nonFieldErrors.push('Total Nominal Pengajuan tidak boleh Rp 0.');
+            if (allItemRows.length > 0 && fieldErrors.length === 0 && totalEstimasi <= 0) {
+                nonFieldErrors.push('Total Keseluruhan Pengajuan tidak boleh Rp 0.');
             }
 
             if (valLimit > 0 && totalEstimasi > valSisaLimit) {

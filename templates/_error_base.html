@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Terjadi Kendala{% endblock %} — Royal Workflow</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Plus Jakarta Sans", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #faf9f7;
+      color: #1c1917;
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Minimal Top Hairline Header */
+    .rw-topbar {
+      width: 100%;
+      border-bottom: 1px solid #e7e4de;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .rw-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: #1c1917;
+      font-weight: 700;
+      font-size: 14.5px;
+      letter-spacing: -0.015em;
+    }
+    .rw-brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background-color: #1c1917;
+      color: #faf9f7;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .rw-topbar-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: #78716c;
+      letter-spacing: 0.04em;
+    }
+
+    /* Open Full-Bleed Asymmetrical Editorial Stage (No Boxed Card) */
+    .rw-stage {
+      flex: 1;
+      width: 100%;
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 48px 32px;
+      display: grid;
+      grid-template-columns: minmax(240px, 0.9fr) minmax(0, 1.1fr);
+      align-items: center;
+      gap: clamp(36px, 6vw, 88px);
+    }
+
+    /* Left: Monumental Typographic Anchor */
+    .rw-numeral-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      padding-left: 28px;
+      border-left: 5px solid {% block accent_color %}#3fa2f6{% endblock %};
+    }
+    .rw-numeral {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: clamp(92px, 14vw, 168px);
+      font-weight: 800;
+      line-height: 0.92;
+      letter-spacing: -0.06em;
+      color: #1c1917;
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+    .rw-numeral-sub {
+      margin-top: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: {% block badge_color %}#0369a1{% endblock %};
+    }
+
+    /* Right: Clear Message & Actions */
+    .rw-content-col {
+      max-width: 480px;
+    }
+    .rw-status-line {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: {% block badge_color_2 %}#0369a1{% endblock %};
+    }
+    .rw-status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: {% block accent_color_2 %}#3fa2f6{% endblock %};
+      flex-shrink: 0;
+    }
+    .rw-title {
+      margin: 0 0 14px;
+      font-size: clamp(26px, 3vw, 34px);
+      font-weight: 700;
+      line-height: 1.18;
+      letter-spacing: -0.025em;
+      color: #1c1917;
+    }
+    .rw-desc {
+      margin: 0 0 24px;
+      font-size: 15px;
+      line-height: 1.65;
+      color: #57534e;
+    }
+    .rw-err-hint {
+      margin: 0 0 28px;
+      padding: 14px 0;
+      border-top: 1px solid #e7e4de;
+      border-bottom: 1px solid #e7e4de;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #78716c;
+    }
+    .rw-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .rw-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 42px;
+      padding: 0 22px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .rw-btn-primary {
+      background-color: #3fa2f6;
+      color: #ffffff;
+    }
+    .rw-btn-primary:hover { background-color: #2563eb; }
+    .rw-btn-secondary {
+      background-color: transparent;
+      color: #1c1917;
+      border-color: #d6d3d1;
+    }
+    .rw-btn-secondary:hover {
+      background-color: #f4f3f0;
+      border-color: #a8a29e;
+    }
+
+    /* Minimal Hairline Footer */
+    .rw-footer {
+      width: 100%;
+      border-top: 1px solid #e7e4de;
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12.5px;
+      color: #78716c;
+    }
+    .rw-footer-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .rw-footer-links a {
+      color: #57534e;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .rw-footer-links a:hover {
+      color: #1c1917;
+      text-decoration: underline;
+    }
+
+    @media (max-width: 767.98px) {
+      .rw-topbar, .rw-footer { padding: 14px 20px; }
+      .rw-stage {
+        grid-template-columns: 1fr;
+        gap: 28px;
+        padding: 36px 20px;
+        align-content: center;
+      }
+      .rw-numeral-col { padding-left: 18px; border-left-width: 4px; }
+      .rw-numeral { font-size: 84px; }
+      .rw-actions { flex-direction: column; }
+      .rw-btn { width: 100%; height: 44px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="rw-topbar">
+    <a href="/" class="rw-brand" aria-label="Royal Workflow">
+      <span class="rw-brand-mark" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="6" height="6" rx="1.5"/>
+          <rect x="15" y="3" width="6" height="6" rx="1.5"/>
+          <rect x="9" y="15" width="6" height="6" rx="1.5"/>
+          <path d="M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"/>
+          <path d="M12 13v2"/>
+        </svg>
+      </span>
+      <span>Royal Workflow</span>
+    </a>
+    <span class="rw-topbar-code">HTTP {% block footer_code %}---{% endblock %}</span>
+  </header>
+
+  <main class="rw-stage" role="main" aria-labelledby="errHeading">
+    <div class="rw-numeral-col">
+      <div class="rw-numeral">{% block status_code %}ERR{% endblock %}</div>
+      <div class="rw-numeral-sub">{% block status_label %}Status{% endblock %}</div>
+    </div>
+
+    <div class="rw-content-col">
+      <div class="rw-status-line">
+        <span class="rw-status-dot" aria-hidden="true"></span>
+        <span>Royal Corporation &bull; Portal Internal</span>
+      </div>
+      <h1 id="errHeading" class="rw-title">{% block heading %}Terjadi Kendala{% endblock %}</h1>
+      <p class="rw-desc">{% block description %}Halaman tidak dapat ditampilkan saat ini.{% endblock %}</p>
+
+      {% block hint %}{% endblock %}
+
+      <div class="rw-actions">
+        {% block actions %}
+          <a href="/" class="rw-btn rw-btn-primary">Kembali ke Beranda</a>
+          <button type="button" class="rw-btn rw-btn-secondary" onclick="history.back()">Halaman Sebelumnya</button>
+        {% endblock %}
+      </div>
+    </div>
+  </main>
+
+  <footer class="rw-footer">
+    <span>&copy; 2026 Royal Workflow</span>
+    <nav class="rw-footer-links" aria-label="Pintasan">
+      <a href="/forms/">Daftar Formulir</a>
+      <a href="/forms/approvals/">Approvals</a>
+      <a href="/accounts/login/">Login</a>
+    </nav>
+  </footer>
+</body>
+</html>

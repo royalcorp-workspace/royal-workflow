@@ -810,12 +810,21 @@ def _get_pengajuan_biaya_master_config(cabang=None, exclude_submission_id=None):
     if not va_options:
         va_options = default_va
 
+    # Active Master Item Barang & Jasa from DB (zero hardcode)
+    from .models import MasterItemBiaya
+    master_items = list(
+        MasterItemBiaya.objects.filter(is_active=True)
+        .values("id", "nama_item", "tipe", "kategori", "sub_kategori", "pic_pusat", "default_satuan")
+        .order_by("tipe", "nama_item")
+    )
+
     sisa_limit = max(0, limit_anggaran - limit_terpakai)
     periode_labels = {"mingguan": "Mingguan", "bulanan": "Bulanan", "harian": "Harian"}
     return {
         "kategori_mapping": kategori_map,
         "satuan_options": satuan_options,
         "va_options": va_options,
+        "master_items": master_items,
         "limit_anggaran": limit_anggaran,
         "limit_terpakai": limit_terpakai,
         "sisa_limit": sisa_limit,
@@ -890,6 +899,31 @@ def pengajuan_biaya_config(request):
         exclude_pk = None
     cfg = _get_pengajuan_biaya_master_config(cabang=cabang, exclude_submission_id=exclude_pk)
     return JsonResponse(cfg)
+
+
+@login_required
+def pengajuan_biaya_items_search(request):
+    """Search active MasterItemBiaya records for autocomplete on Pengajuan Biaya form."""
+    from django.db.models import Q
+    from .models import MasterItemBiaya
+
+    q = str(request.GET.get("q") or "").strip()
+    tipe = str(request.GET.get("tipe") or "").strip()
+    qs = MasterItemBiaya.objects.filter(is_active=True)
+    if tipe in ("Barang", "Jasa"):
+        qs = qs.filter(tipe=tipe)
+    if q:
+        qs = qs.filter(
+            Q(nama_item__icontains=q)
+            | Q(kategori__icontains=q)
+            | Q(sub_kategori__icontains=q)
+            | Q(pic_pusat__icontains=q)
+        )
+    results = list(
+        qs.values("id", "nama_item", "tipe", "kategori", "sub_kategori", "pic_pusat", "default_satuan")
+        .order_by("nama_item")[:20]
+    )
+    return JsonResponse({"results": results})
 
 
 def _generate_fpb_number(user=None, cabang=None, tanggal_str=None, submission_pk=None):
@@ -1050,6 +1084,8 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
         items_list = raw_items
 
     calc_total = 0
+    subtotal_barang = 0
+    subtotal_jasa = 0
     rincian_lines = []
     norm_items = []
     unique_kats = []
@@ -1057,36 +1093,51 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
     unique_tipes = []
     for idx, it in enumerate(items_list, 1):
         if isinstance(it, dict):
-            desc = it.get("deskripsi") or it.get("nama") or it.get("Nama Item") or f"Item {idx}"
+            nama_item = str(it.get("nama_item") or it.get("nama") or it.get("Nama Item") or it.get("deskripsi") or f"Item {idx}").strip()
+            desc = str(it.get("deskripsi") or nama_item).strip()
             it_kat = str(it.get("kategori") or it.get("kategori_barang") or kategori).strip()
             kat_info = kat_map.get(it_kat) or {}
-            it_tipe = str(it.get("tipe") or kat_info.get("tipe") or "Barang").strip()
-            if it_tipe not in ("Barang", "Non-Barang"):
+            raw_tipe = str(it.get("tipe") or kat_info.get("tipe") or "Barang").strip()
+            if raw_tipe == "Non-Barang":
+                it_tipe = "Jasa"
+            elif raw_tipe in ("Barang", "Jasa"):
+                it_tipe = raw_tipe
+            else:
                 it_tipe = "Barang"
-            it_pic = str(kat_info.get("pic") or it.get("pic") or pic).strip()
+            it_pic = str(it.get("pic") or kat_info.get("pic") or pic).strip()
             if it_kat and it_kat not in unique_kats:
                 unique_kats.append(it_kat)
             if it_pic and it_pic not in unique_pics:
                 unique_pics.append(it_pic)
             if it_tipe and it_tipe not in unique_tipes:
                 unique_tipes.append(it_tipe)
-            try:
-                qty = int(it.get("qty") or it.get("Qty") or 1)
-            except (ValueError, TypeError):
+            if it_tipe == "Jasa":
                 qty = 1
-            satuan = it.get("satuan") or it.get("Satuan") or "Pcs"
+                satuan = str(it.get("satuan") or it.get("Satuan") or "Kegiatan").strip()
+            else:
+                try:
+                    qty = max(1, int(it.get("qty") or it.get("Qty") or 1))
+                except (ValueError, TypeError):
+                    qty = 1
+                satuan = str(it.get("satuan") or it.get("Satuan") or "Unit").strip()
             try:
                 harga = int(it.get("harga_satuan") or it.get("harga") or it.get("Harga Satuan") or 0)
             except (ValueError, TypeError):
                 harga = 0
             subtotal = qty * harga
+            if it_tipe == "Jasa":
+                subtotal_jasa += subtotal
+            else:
+                subtotal_barang += subtotal
             norm_items.append({
                 "no": idx,
+                "master_item_id": it.get("master_item_id"),
                 "tipe": it_tipe,
                 "kategori": it_kat,
                 "pic": it_pic,
+                "nama_item": nama_item,
+                "nama": nama_item,
                 "deskripsi": desc,
-                "nama": desc,
                 "qty": qty,
                 "satuan": satuan,
                 "harga_satuan": harga,
@@ -1094,9 +1145,14 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
                 "subtotal": subtotal,
             })
             calc_total += subtotal
-            rincian_lines.append(
-                f"{idx}. [{it_tipe} - {it_kat} | PIC: {it_pic}] {desc} ({qty} {satuan} @ Rp {harga:,}) = Rp {subtotal:,}".replace(",", ".")
-            )
+            if it_tipe == "Jasa":
+                rincian_lines.append(
+                    f"{idx}. [Jasa - {it_kat} | PIC: {it_pic}] {nama_item} - {desc} = Rp {subtotal:,}".replace(",", ".")
+                )
+            else:
+                rincian_lines.append(
+                    f"{idx}. [Barang - {it_kat} | PIC: {it_pic}] {nama_item} - {desc} ({qty} @ Rp {harga:,}) = Rp {subtotal:,}".replace(",", ".")
+                )
 
     if unique_kats:
         form_data["kategori_barang"] = ", ".join(unique_kats)
@@ -1105,12 +1161,14 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
         form_data["pic"] = ", ".join(unique_pics)
         form_data["nama_pic"] = form_data["pic"]
     if len(unique_tipes) > 1:
-        form_data["jenis_pengajuan"] = "Barang & Non-Barang"
+        form_data["jenis_pengajuan"] = "Barang & Jasa"
     elif len(unique_tipes) == 1:
         form_data["jenis_pengajuan"] = unique_tipes[0]
     else:
         form_data["jenis_pengajuan"] = str(form_data.get("jenis_pengajuan") or "Barang")
 
+    form_data["subtotal_barang"] = subtotal_barang
+    form_data["subtotal_jasa"] = subtotal_jasa
     if calc_total > 0 or not form_data.get("total_nominal"):
         form_data["total_nominal"] = calc_total
     form_data["items_data"] = json.dumps(norm_items)
@@ -2952,8 +3010,8 @@ def form_submission_hub(request, slug):
         .prefetch_related(tasks_prefetch, tokens_prefetch)
     )
 
-    # Whitelist & parse per_page (default 15, options [15, 25, 50, 100])
-    PER_PAGE_CHOICES = [15, 25, 50, 100]
+    # Whitelist & parse per_page (default 15, options [10, 15, 25, 50, 100])
+    PER_PAGE_CHOICES = [10, 15, 25, 50, 100]
     DEFAULT_PER_PAGE = 15
     try:
         per_page = int(request.GET.get("per_page", DEFAULT_PER_PAGE))
@@ -9313,17 +9371,26 @@ def _resolve_form_data_urls(form_data):
         else:
             resolved["items_list"] = []
 
-    # Sanitize each item in items_list to guarantee keys exist
+    # Sanitize each item in items_list to guarantee keys exist & split Barang vs Jasa
     if "items_list" in resolved and isinstance(resolved["items_list"], list):
         clean_items = []
+        items_barang = []
+        items_jasa = []
+        sub_barang = 0
+        sub_jasa = 0
         for it in resolved["items_list"]:
             if isinstance(it, dict):
                 c_it = dict(it)
-                d_val = str(c_it.get("deskripsi") or c_it.get("nama") or "Item").strip()
+                nama_val = str(c_it.get("nama_item") or c_it.get("nama") or c_it.get("deskripsi") or "Item").strip()
+                d_val = str(c_it.get("deskripsi") or nama_val).strip()
+                c_it["nama_item"] = nama_val
+                c_it["nama"] = nama_val
                 c_it["deskripsi"] = d_val
-                c_it["nama"] = d_val
+                raw_t = str(c_it.get("tipe") or "Barang").strip()
+                norm_t = "Jasa" if raw_t in ("Jasa", "Non-Barang") else "Barang"
+                c_it["tipe"] = norm_t
                 c_it["qty"] = c_it.get("qty") or 1
-                c_it["satuan"] = c_it.get("satuan") or "Pcs"
+                c_it["satuan"] = c_it.get("satuan") or ("Kegiatan" if norm_t == "Jasa" else "Pcs")
                 h_val = c_it.get("harga_satuan") if c_it.get("harga_satuan") is not None else (c_it.get("harga") or 0)
                 c_it["harga_satuan"] = h_val
                 c_it["harga"] = h_val
@@ -9332,9 +9399,25 @@ def _resolve_form_data_urls(form_data):
                 except Exception:
                     c_it["subtotal"] = 0
                 clean_items.append(c_it)
+                if norm_t == "Jasa":
+                    items_jasa.append(c_it)
+                    try:
+                        sub_jasa += int(round(float(c_it["subtotal"] or 0)))
+                    except Exception:
+                        pass
+                else:
+                    items_barang.append(c_it)
+                    try:
+                        sub_barang += int(round(float(c_it["subtotal"] or 0)))
+                    except Exception:
+                        pass
             else:
                 clean_items.append(it)
         resolved["items_list"] = clean_items
+        resolved["items_barang"] = items_barang
+        resolved["items_jasa"] = items_jasa
+        resolved["subtotal_barang"] = sub_barang
+        resolved["subtotal_jasa"] = sub_jasa
 
     # Normalize and resolve multi-attachment lampiran_list safely to prevent VariableDoesNotExist
     raw_lamp = form_data.get("lampiran_list")

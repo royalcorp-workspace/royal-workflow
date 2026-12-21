@@ -36,6 +36,7 @@ from .models import (
     FormTemplate,
     LDAPGroupProfile,
     ManagedFile,
+    MasterItemBiaya,
     NotificationLog,
     NotificationRule,
     PaymentRecord,
@@ -2565,6 +2566,8 @@ class SharedOptionListItemsWidget(forms.Widget):
             parsed = []
 
         slug_low = self.list_slug.lower()
+        if slug_low == "master-item-biaya":
+            return self._render_master_item_readonly_table(name, attrs, parsed)
         if slug_low == "kategori-barang-pic" or any(isinstance(x, dict) and "pic" in x for x in parsed):
             mode = "kategori_pic"
         elif slug_low == "plafon-limit-cabang" or any(
@@ -2607,14 +2610,14 @@ class SharedOptionListItemsWidget(forms.Widget):
         html = f"""
         <div id="{widget_id}" class="sol-table-editor" data-mode="{mode}" data-branches='{branches_json.replace("'", "&#39;")}' style="max-width: 960px;">
           <input type="hidden" name="{name}" id="{hidden_id}" value='{items_json.replace("'", "&#39;")}'>
-          <table style="width:100%; border-collapse:collapse; margin-bottom:10px; background:#fff; border:1px solid #d1d5db;">
+          <table style="width:100%; border-collapse:collapse; margin-bottom:10px; background:var(--body-bg, #fff); color:var(--body-fg, #111827); border:1px solid var(--hairline-color, #d1d5db);">
             <thead>
-              <tr style="background:#f3f4f6; text-align:left;">
-                <th style="padding:8px 10px; border-bottom:1px solid #d1d5db; width:40px; text-align:center;">No</th>
-                <th style="padding:8px 10px; border-bottom:1px solid #d1d5db;" class="sol-col-1"></th>
-                <th style="padding:8px 10px; border-bottom:1px solid #d1d5db;" class="sol-col-2"></th>
-                <th style="padding:8px 10px; border-bottom:1px solid #d1d5db; display:none;" class="sol-col-3"></th>
-                <th style="padding:8px 10px; border-bottom:1px solid #d1d5db; width:90px; text-align:center;">Aksi</th>
+              <tr style="background:var(--darkened-bg, #f3f4f6); color:var(--body-fg, #111827); text-align:left;">
+                <th style="padding:8px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db); width:40px; text-align:center;">No</th>
+                <th style="padding:8px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db);" class="sol-col-1"></th>
+                <th style="padding:8px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db);" class="sol-col-2"></th>
+                <th style="padding:8px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db); display:none;" class="sol-col-3"></th>
+                <th style="padding:8px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db); width:90px; text-align:center;">Aksi</th>
               </tr>
             </thead>
             <tbody class="sol-tbody"></tbody>
@@ -2769,13 +2772,6 @@ class SharedOptionListItemsWidget(forms.Widget):
                 + '<option value="harian"' + (pVal === "harian" ? ' selected' : '') + '>Harian</option>'
                 + '</select></td>';
             }}
-              var pVal = String(v3 || "mingguan").toLowerCase();
-              td3Html = '<td style="padding:6px 8px; border-bottom:1px solid #e5e7eb;"><select class="sol-in-3" style="width:100%; box-sizing:border-box; padding:5px 8px;">'
-                + '<option value="mingguan"' + (pVal === "mingguan" ? ' selected' : '') + '>Mingguan (Senin-Minggu)</option>'
-                + '<option value="bulanan"' + (pVal === "bulanan" ? ' selected' : '') + '>Bulanan</option>'
-                + '<option value="harian"' + (pVal === "harian" ? ' selected' : '') + '>Harian</option>'
-                + '</select></td>';
-            }}
 
             var td1Html = '';
             if (mode === "provider_va" || mode === "plafon_limit") {{
@@ -2840,6 +2836,136 @@ class SharedOptionListItemsWidget(forms.Widget):
             addRow("");
             syncHidden();
           }});
+        }})();
+        </script>
+        """
+        return mark_safe(html)
+
+    def _render_master_item_readonly_table(self, name, attrs, parsed):
+        """Fast searchable paginated table view for SharedOptionList(slug='master-item-biaya')."""
+        items_json = json.dumps(parsed, ensure_ascii=False)
+        widget_id = f"sol_master_view_{name}"
+        hidden_id = (attrs or {}).get("id", f"id_{name}")
+        manage_url = reverse("admin:django_forms_workflows_masteritembiaya_changelist")
+        html = f"""
+        <div id="{widget_id}" style="max-width: 1080px;">
+          <input type="hidden" name="{name}" id="{hidden_id}" value='{items_json.replace("'", "&#39;")}'>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+              <input type="text" class="vTextField sol-mv-search" placeholder="Cari nama barang/jasa, kategori, PIC, atau COA..." style="width:320px; max-width:100%;">
+              <select class="sol-mv-tipe" style="padding:5px 8px;">
+                <option value="">Semua Jenis</option>
+                <option value="Barang">Barang</option>
+                <option value="Jasa">Jasa</option>
+              </select>
+              <span class="sol-mv-count" style="font-size:12px; color:#9ca3af;"></span>
+            </div>
+            <a href="{manage_url}" class="button" style="padding:6px 12px; background:#0284c7; color:#fff; border-color:#0284c7; text-decoration:none;">
+              Kelola Tambah / Edit / Nonaktifkan &rarr;
+            </a>
+          </div>
+          <div style="overflow-x:auto; border:1px solid var(--hairline-color, #d1d5db); border-radius:6px; background:var(--body-bg, #fff); color:var(--body-fg, #111827);">
+            <table style="width:100%; border-collapse:collapse; font-size:12.5px; background:var(--body-bg, #fff); color:var(--body-fg, #111827);">
+              <thead>
+                <tr style="background:var(--darkened-bg, #f3f4f6); color:var(--body-fg, #111827); text-align:left;">
+                  <th style="padding:9px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db); width:44px; text-align:center; color:var(--body-fg, #111827);">No</th>
+                  <th style="padding:9px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db); color:var(--body-fg, #111827);">Nama Barang / Jasa</th>
+                  <th style="padding:9px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db); width:84px; color:var(--body-fg, #111827);">Jenis</th>
+                  <th style="padding:9px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db); color:var(--body-fg, #111827);">Kategori &amp; SubKategori</th>
+                  <th style="padding:9px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db); width:145px; color:var(--body-fg, #111827);">PIC Pusat</th>
+                  <th style="padding:9px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db); width:100px; color:var(--body-fg, #111827);">Kode COA</th>
+                </tr>
+              </thead>
+              <tbody class="sol-mv-tbody" style="color:var(--body-fg, #111827);"></tbody>
+            </table>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-top:8px; font-size:12px;">
+            <span class="sol-mv-page-info" style="color:var(--body-quiet-color, #6b7280);"></span>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="button sol-mv-prev" style="padding:4px 10px;" aria-label="Sebelumnya" title="Sebelumnya">&lsaquo;</button>
+              <button type="button" class="button sol-mv-next" style="padding:4px 10px;" aria-label="Berikutnya" title="Berikutnya">&rsaquo;</button>
+            </div>
+          </div>
+          <p style="font-size:11.5px; color:var(--body-quiet-color, #6b7280); margin-top:6px;">
+            Data ini disinkronkan otomatis dengan tabel <strong>Master Item Barang &amp; Jasa</strong> dan <strong>Kategori Barang &amp; PIC Pengajuan Biaya</strong>.
+          </p>
+        </div>
+        <script>
+        (function() {{
+          var root = document.getElementById("{widget_id}");
+          if (!root) return;
+          var hidden = document.getElementById("{hidden_id}");
+          var tbody = root.querySelector(".sol-mv-tbody");
+          var searchEl = root.querySelector(".sol-mv-search");
+          var tipeEl = root.querySelector(".sol-mv-tipe");
+          var countEl = root.querySelector(".sol-mv-count");
+          var pageInfoEl = root.querySelector(".sol-mv-page-info");
+          var prevBtn = root.querySelector(".sol-mv-prev");
+          var nextBtn = root.querySelector(".sol-mv-next");
+          var allData = [];
+          try {{ allData = JSON.parse(hidden.value || "[]"); }} catch (e) {{ allData = []; }}
+          if (!Array.isArray(allData)) allData = [];
+          var pageSize = 25;
+          var page = 1;
+
+          function esc(s) {{
+            return String(s === null || s === undefined ? "" : s)
+              .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+          }}
+
+          function getFiltered() {{
+            var q = (searchEl.value || "").trim().toLowerCase();
+            var t = tipeEl.value || "";
+            return allData.filter(function(it) {{
+              if (t && it.tipe !== t) return false;
+              if (!q) return true;
+              return (
+                String(it.nama_item || it.label || "").toLowerCase().indexOf(q) !== -1 ||
+                String(it.kategori || "").toLowerCase().indexOf(q) !== -1 ||
+                String(it.sub_kategori || "").toLowerCase().indexOf(q) !== -1 ||
+                String(it.pic_pusat || "").toLowerCase().indexOf(q) !== -1 ||
+                String(it.kode_coa || "").toLowerCase().indexOf(q) !== -1
+              );
+            }});
+          }}
+
+          function render() {{
+            var filtered = getFiltered();
+            var totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+            if (page > totalPages) page = totalPages;
+            var start = (page - 1) * pageSize;
+            var slice = filtered.slice(start, start + pageSize);
+            countEl.textContent = filtered.length + " item aktif";
+            pageInfoEl.textContent = "Halaman " + page + " dari " + totalPages + " (" + (filtered.length === 0 ? 0 : start + 1) + "-" + Math.min(start + pageSize, filtered.length) + " dari " + filtered.length + ")";
+            prevBtn.disabled = page <= 1;
+            nextBtn.disabled = page >= totalPages;
+
+            if (slice.length === 0) {{
+              tbody.innerHTML = '<tr><td colspan="6" style="padding:16px; text-align:center; color:#6b7280;">Tidak ada item yang cocok.</td></tr>';
+              return;
+            }}
+            var html = "";
+            slice.forEach(function(it, i) {{
+              var badgeBg = it.tipe === "Jasa" ? "#fef3c7" : "#dbeafe";
+              var badgeCol = it.tipe === "Jasa" ? "#92400e" : "#1e40af";
+              var tdStyle = 'padding:7px 10px; border-bottom:1px solid var(--hairline-color, #e5e7eb); color:var(--body-fg, #111827); vertical-align:middle;';
+              html += '<tr>'
+                + '<td style="' + tdStyle + ' text-align:center;">' + (start + i + 1) + '</td>'
+                + '<td style="' + tdStyle + ' font-weight:600;">' + esc(it.nama_item || it.label) + '</td>'
+                + '<td style="' + tdStyle + '"><span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; background:' + badgeBg + '; color:' + badgeCol + ';">' + esc(it.tipe || "Barang") + '</span></td>'
+                + '<td style="' + tdStyle + '">' + esc(it.kategori || "-") + (it.sub_kategori ? '<div style="font-size:11px; color:var(--body-quiet-color, #9ca3af);">' + esc(it.sub_kategori) + '</div>' : '') + '</td>'
+                + '<td style="' + tdStyle + '">' + esc(it.pic_pusat || "-") + '</td>'
+                + '<td style="' + tdStyle + ' font-family:monospace;">' + esc(it.kode_coa || "-") + '</td>'
+                + '</tr>';
+            }});
+            tbody.innerHTML = html;
+          }}
+
+          searchEl.addEventListener("input", function() {{ page = 1; render(); }});
+          tipeEl.addEventListener("change", function() {{ page = 1; render(); }});
+          prevBtn.addEventListener("click", function() {{ if (page > 1) {{ page--; render(); }} }});
+          nextBtn.addEventListener("click", function() {{ page++; render(); }});
+          render();
         }})();
         </script>
         """
@@ -3743,5 +3869,112 @@ class TelegramNotificationConfigAdmin(admin.ModelAdmin):
                 )
 
     test_telegram_connection.short_description = "⚡ Uji Coba Kirim Pesan ke Telegram"
+
+
+class MasterItemBiayaForm(forms.ModelForm):
+    """Custom Admin Form with dynamic Kategori choices from SharedOptionList."""
+
+    kategori = forms.ChoiceField(
+        label="Kategori Barang / Jasa",
+        choices=[],
+        help_text="Pilihan diambil otomatis dari Master Kategori Barang & PIC Pengajuan Biaya.",
+    )
+
+    class Meta:
+        model = MasterItemBiaya
+        fields = (
+            "nama_item",
+            "tipe",
+            "kategori",
+            "pic_pusat",
+            "default_satuan",
+            "sub_kategori",
+            "kode_coa",
+            "kode_jde",
+            "nama_coa",
+            "is_active",
+        )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        choices = []
+        pic_map = {}
+        sol_kat = SharedOptionList.objects.filter(slug="kategori-barang-pic", is_active=True).first()
+        if sol_kat and isinstance(sol_kat.items, list):
+            for it in sol_kat.items:
+                if isinstance(it, dict):
+                    val = str(it.get("value") or it.get("label") or "").strip()
+                    pic = str(it.get("pic") or "").strip()
+                    if val:
+                        choices.append((val, val))
+                        if pic:
+                            pic_map[val] = pic
+        cur_kat = getattr(self.instance, "kategori", "") or ""
+        if cur_kat and all(c[0] != cur_kat for c in choices):
+            choices.append((cur_kat, cur_kat))
+        self.fields["kategori"].choices = [("", "— Pilih Kategori —")] + choices
+        if not choices:
+            self.fields["kategori"] = forms.CharField(
+                label="Kategori Barang / Jasa",
+                max_length=150,
+            )
+        else:
+            self.fields["kategori"].widget.attrs["data-pic-map"] = json.dumps(pic_map)
+        self.fields["pic_pusat"].required = False
+        self.fields["pic_pusat"].help_text = (
+            "Jika dikosongkan, otomatis diisi sesuai mapping Kategori Barang & PIC."
+        )
+
+    def clean(self):
+        cleaned = super().clean()
+        pic = str(cleaned.get("pic_pusat") or "").strip()
+        kat = str(cleaned.get("kategori") or "").strip()
+        if not pic and kat:
+            sol_kat = SharedOptionList.objects.filter(slug="kategori-barang-pic", is_active=True).first()
+            if sol_kat and isinstance(sol_kat.items, list):
+                for it in sol_kat.items:
+                    if isinstance(it, dict) and str(it.get("value") or it.get("label") or "").strip() == kat:
+                        pic = str(it.get("pic") or "").strip()
+                        break
+            cleaned["pic_pusat"] = pic or "Rina Kartika"
+        return cleaned
+
+
+@admin.register(MasterItemBiaya)
+class MasterItemBiayaAdmin(admin.ModelAdmin):
+    form = MasterItemBiayaForm
+    list_display = (
+        "nama_item",
+        "tipe",
+        "kategori",
+        "sub_kategori",
+        "pic_pusat",
+        "kode_coa",
+        "kode_jde",
+        "is_active",
+        "updated_at",
+    )
+    list_editable = ("is_active",)
+    list_filter = ("tipe", "kategori", "sub_kategori", "pic_pusat", "kode_coa", "is_active")
+    search_fields = ("nama_item", "kategori", "sub_kategori", "pic_pusat", "kode_coa", "kode_jde", "nama_coa")
+    ordering = ("tipe", "kategori", "nama_item")
+    actions = ["activate_items", "deactivate_items"]
+
+    def activate_items(self, request, queryset):
+        from .signals import sync_master_items_to_shared_option_list
+        updated = queryset.update(is_active=True)
+        sync_master_items_to_shared_option_list()
+        self.message_user(request, f"{updated} item berhasil diaktifkan.", level=messages.SUCCESS)
+
+    activate_items.short_description = "Aktifkan item terpilih"
+
+    def deactivate_items(self, request, queryset):
+        from .signals import sync_master_items_to_shared_option_list
+        updated = queryset.update(is_active=False)
+        sync_master_items_to_shared_option_list()
+        self.message_user(request, f"{updated} item berhasil dinonaktifkan.", level=messages.SUCCESS)
+
+    deactivate_items.short_description = "Nonaktifkan item terpilih"
+
 
 
