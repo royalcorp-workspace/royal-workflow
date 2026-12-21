@@ -43,6 +43,13 @@ User = get_user_model()
 class Command(BaseCommand):
     help = "Seed the 'Pengajuan Biaya & Anggaran Operasional' form & 6-stage workflow definition."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--reset-submissions",
+            action="store_true",
+            help="Hapus data FormSubmission pengajuan-biaya lama (non-aktif secara default).",
+        )
+
     @transaction.atomic
     def handle(self, *args, **options):
         self.stdout.write("=================================================================")
@@ -58,6 +65,7 @@ class Command(BaseCommand):
         group_gm_pusat, _ = Group.objects.get_or_create(name="General Manager Sales")
         group_finance_transfer, _ = Group.objects.get_or_create(name="Finance (Transfer & Pencairan)")
         group_finance_closing, _ = Group.objects.get_or_create(name="Finance (Verifikasi Realisasi Closing)")
+        group_finance_team, _ = Group.objects.get_or_create(name="Finance Team")
 
         # 1.b Akun Pengujian Per-Peran & Hierarki HRMS (Dedicated Role-Based Testing Accounts)
         default_pwd = "Bandung*123#"
@@ -180,6 +188,30 @@ class Command(BaseCommand):
             self.stdout.write("Updated existing FormDefinition and refreshed fields.")
         else:
             self.stdout.write("Created new FormDefinition.")
+
+        # Set explicit category & form group permissions so non-finance users
+        # cannot see or access 'Keuangan & Anggaran Operasional' / 'pengajuan-biaya'.
+        category.allowed_groups.set([
+            group_maker,
+            group_atasan_cabang,
+            group_pic_pusat,
+            group_atasan_pic,
+            group_finance_transfer,
+            group_finance_closing,
+            group_finance_team,
+        ])
+        form.submit_groups.set([group_maker])
+        form.view_groups.set([
+            group_maker,
+            group_atasan_cabang,
+            group_pic_pusat,
+            group_atasan_pic,
+            group_finance_transfer,
+            group_finance_closing,
+            group_finance_team,
+            group_sales_area_manager,
+            group_gm_pusat,
+        ])
 
         # 4. Master Data Terpusat & Prefill Dinamis (HRMS / EmployeeProfile)
         prefill_date, _ = PrefillSource.objects.update_or_create(
@@ -1011,10 +1043,11 @@ class Command(BaseCommand):
 
         self.stdout.write("Configured NotificationRules for Submission, 6-Stage Approvals, Reminders, and Final Approval.")
 
-        # 7. Bersihkan submission lama jika ada agar bersih (Clean Slate)
-        deleted_count, _ = FormSubmission.objects.filter(form_definition=form).delete()
-        if deleted_count > 0:
-            self.stdout.write(f"Membersihkan {deleted_count} submission data lama.")
+        # 7. Bersihkan submission lama HANYA jika flag --reset-submissions diberikan
+        if options.get("reset_submissions"):
+            deleted_count, _ = FormSubmission.objects.filter(form_definition=form).delete()
+            if deleted_count > 0:
+                self.stdout.write(f"Membersihkan {deleted_count} submission data lama.")
 
         self.stdout.write(
             self.style.SUCCESS(

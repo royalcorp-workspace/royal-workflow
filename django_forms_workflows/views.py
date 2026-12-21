@@ -40,10 +40,13 @@ from .models import (
     TaskDelegation,
 )
 from .utils import (
+    RESTRICTED_INITIATOR_SLUGS,
     check_rate_limit,
     user_can_access_category,
     user_can_approve,
+    user_can_initiate_form,
     user_can_initiate_kontrak_toko,
+    user_can_initiate_pengajuan_biaya,
     user_can_submit_form,
     user_can_view_form,
 )
@@ -148,16 +151,17 @@ def _get_latest_revision_context(submission):
 
 
 def _render_kontrak_approver_only_forbidden(request, form_def):
-    """Return a clean HTTP 403 response (without traceback) when an approver-only role accesses Kontrak Toko initiator routes."""
+    """Return a clean HTTP 403 response (without traceback) when an approver-only role accesses restricted initiator routes."""
     is_ajax = (
         request.headers.get("x-requested-with") == "XMLHttpRequest"
         or request.content_type == "application/json"
     )
+    form_name = getattr(form_def, "name", None) or "modul ini"
     if is_ajax:
         return JsonResponse(
             {
                 "success": False,
-                "error": "Akses ditolak: Role Anda hanya memiliki kewenangan sebagai Approver untuk Kontrak Toko.",
+                "error": f"Akses ditolak: Role Anda hanya memiliki kewenangan sebagai Approver / Reviewer untuk {form_name}.",
             },
             status=403,
         )
@@ -371,9 +375,10 @@ def form_list(request):
                 models.Q(category__isnull=True)
                 | models.Q(category_id__in=accessible_cat_pks)
             )
-            pk_fd = FormDefinition.objects.filter(slug="permohonan-kontrak").first()
-            if pk_fd and not user_can_initiate_kontrak_toko(request.user, pk_fd):
-                forms = forms.exclude(slug="permohonan-kontrak")
+            for restricted_slug in RESTRICTED_INITIATOR_SLUGS:
+                r_fd = FormDefinition.objects.filter(slug=restricted_slug).first()
+                if r_fd and not user_can_initiate_form(request.user, r_fd):
+                    forms = forms.exclude(slug=restricted_slug)
     else:
         user_groups = request.user.groups.all()
         accessible_cat_pks = _get_accessible_category_pks(request.user)
@@ -402,6 +407,10 @@ def form_list(request):
             .distinct()
             .select_related("category")
         )
+        for restricted_slug in RESTRICTED_INITIATOR_SLUGS:
+            r_fd = FormDefinition.objects.filter(slug=restricted_slug).first()
+            if r_fd and not user_can_initiate_form(request.user, r_fd):
+                forms = forms.exclude(slug=restricted_slug)
 
     # --- Optional name search ---
     search_query = request.GET.get("q", "").strip()
@@ -436,6 +445,12 @@ def form_qr_code(request, slug):
     # so that an inactive/missing slug always returns 404 regardless of whether
     # segno is installed.
     form_def = get_object_or_404(FormDefinition, slug=slug, is_active=True)
+    if (
+        request.user.is_authenticated
+        and form_def.slug in RESTRICTED_INITIATOR_SLUGS
+        and not user_can_initiate_form(request.user, form_def)
+    ):
+        return _render_kontrak_approver_only_forbidden(request, form_def)
 
     try:
         import segno  # type: ignore
@@ -827,9 +842,46 @@ def _validate_pengajuan_biaya_limit(submission):
     return True, ""
 
 
+def _user_can_access_pengajuan_biaya_config(user) -> bool:
+    """Allow superusers, Pengajuan Biaya initiators, or active Pengajuan Biaya approvers."""
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False):
+        return True
+    pb_fd = FormDefinition.objects.filter(slug="pengajuan-biaya").first()
+    if pb_fd and user_can_initiate_pengajuan_biaya(user, pb_fd):
+        return True
+    user_groups = user.groups.all()
+    if ApprovalTask.objects.filter(
+        submission__form_definition__slug="pengajuan-biaya"
+    ).filter(models.Q(assigned_to=user) | models.Q(assigned_group__in=user_groups)).exists():
+        return True
+    from .models import StageApprovalGroup
+    if StageApprovalGroup.objects.filter(
+        stage__workflow__form_definition__slug="pengajuan-biaya",
+        group__in=user_groups,
+    ).exists():
+        return True
+    return user.groups.filter(
+        name__in=[
+            "Atasan Cabang (Manager Cabang)",
+            "PIC Pusat (Operasional & Umum)",
+            "Atasan PIC Pusat (Head of Division)",
+            "Finance (Transfer & Pencairan)",
+            "Finance (Verifikasi Realisasi Closing)",
+            "Finance Team",
+        ]
+    ).exists()
+
+
 @login_required
 def pengajuan_biaya_config(request):
     """Return dynamic Kategori-PIC, Satuan, and real-time Branch Budget config as JSON."""
+    if not _user_can_access_pengajuan_biaya_config(request.user):
+        return JsonResponse(
+            {"success": False, "error": "Akses ditolak untuk konfigurasi Pengajuan Biaya."},
+            status=403,
+        )
     cabang = request.GET.get("cabang", "").strip()
     exclude_id = request.GET.get("exclude_id", "").strip()
     try:
@@ -1178,7 +1230,7 @@ def form_submit(request, slug):
         # Authenticated permission checks for new submissions
         if form_def.category_id and not request.user.is_superuser and not user_can_access_category(request.user, form_def.category):
             return _render_kontrak_approver_only_forbidden(request, form_def)
-        if form_def.slug == "permohonan-kontrak" and not user_can_initiate_kontrak_toko(request.user, form_def):
+        if form_def.slug in RESTRICTED_INITIATOR_SLUGS and not user_can_initiate_form(request.user, form_def):
             return _render_kontrak_approver_only_forbidden(request, form_def)
         if not user_can_view_form(request.user, form_def):
             messages.error(request, "Anda tidak memiliki izin untuk mengakses formulir ini.")
@@ -2470,7 +2522,7 @@ def form_submission_hub(request, slug):
     user = request.user
     if form_def.category_id and not user.is_superuser and not user_can_access_category(user, form_def.category):
         return _render_kontrak_approver_only_forbidden(request, form_def)
-    if form_def.slug == "permohonan-kontrak" and not user_can_initiate_kontrak_toko(user, form_def):
+    if form_def.slug in RESTRICTED_INITIATOR_SLUGS and not user_can_initiate_form(user, form_def):
         return _render_kontrak_approver_only_forbidden(request, form_def)
     user_groups = user.groups.all()
 
@@ -6848,6 +6900,8 @@ def resubmit_submission(request, submission_id):
     # Only the original submitter may resubmit
     if submission.submitter != request.user:
         return HttpResponseForbidden("You can only resubmit your own submissions.")
+    if form_def.slug in RESTRICTED_INITIATOR_SLUGS and not user_can_initiate_form(request.user, form_def):
+        return _render_kontrak_approver_only_forbidden(request, form_def)
 
     # Check the form is configured to allow resubmission
     if not form_def.allow_resubmit:
@@ -7287,6 +7341,9 @@ def form_preview_pdf(request, slug):
     from .models import FormDefinition, FormSubmission
 
     form_def = get_object_or_404(FormDefinition, slug=slug)
+    if form_def.slug in RESTRICTED_INITIATOR_SLUGS:
+        if not request.user.is_authenticated or not user_can_initiate_form(request.user, form_def):
+            return _render_kontrak_approver_only_forbidden(request, form_def)
 
     if request.method != "POST":
         return HttpResponseBadRequest("Only POST method is allowed for PDF preview.")
@@ -7367,6 +7424,11 @@ def form_next_spk_number(request, slug):
     )
 
     form_def = get_object_or_404(FormDefinition, slug=slug)
+    if form_def.slug in RESTRICTED_INITIATOR_SLUGS and not user_can_initiate_form(request.user, form_def):
+        return JsonResponse(
+            {"success": False, "error": "Akses ditolak: Role Anda tidak memiliki izin inisiasi modul ini."},
+            status=403,
+        )
     ep = getattr(request.user, "employee_profile", None)
     user_branch = ep.branch if ep and ep.branch else "PUSAT"
     user_company = ep.company if ep and ep.company else None
@@ -10592,6 +10654,9 @@ def batch_template_download(request, slug):
         messages.error(request, "Batch import is not enabled for this form.")
         return redirect("forms_workflows:form_submit", slug=slug)
 
+    if form_def.slug in RESTRICTED_INITIATOR_SLUGS and not user_can_initiate_form(request.user, form_def):
+        return _render_kontrak_approver_only_forbidden(request, form_def)
+
     if not user_can_view_form(request.user, form_def) or not user_can_submit_form(
         request.user, form_def
     ):
@@ -10769,6 +10834,9 @@ def batch_import_upload(request, slug):
     if not form_def.allow_batch_import:
         messages.error(request, "Batch import is not enabled for this form.")
         return redirect("forms_workflows:form_submit", slug=slug)
+
+    if form_def.slug in RESTRICTED_INITIATOR_SLUGS and not user_can_initiate_form(request.user, form_def):
+        return _render_kontrak_approver_only_forbidden(request, form_def)
 
     if not user_can_view_form(request.user, form_def) or not user_can_submit_form(
         request.user, form_def

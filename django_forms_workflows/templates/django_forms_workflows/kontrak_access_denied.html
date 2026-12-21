@@ -3,8 +3,13 @@
 {% block title %}Akses Dibatasi — {{ form_def.name|default:"Kontrak Toko" }} - {{ site_name }}{% endblock %}
 
 {% block topbar_title %}
+    {% if user.is_superuser %}
     <a href="/dashboard/" class="crumb-link">Dashboard</a>
     <span class="crumb-sep">/</span>
+    {% elif user_is_approver %}
+    <a href="{% url 'forms_workflows:approval_inbox' %}" class="crumb-link">Approvals</a>
+    <span class="crumb-sep">/</span>
+    {% endif %}
     <span>Akses Dibatasi</span>
 {% endblock %}
 
@@ -16,21 +21,33 @@
                 <i class="bi bi-shield-lock-fill fs-5"></i>
                 <h1 class="h5 fw-bold mb-0 text-dark">Akses Menu Pemohon Dibatasi</h1>
             </div>
+            {% if user_is_approver %}
             <p class="text-secondary small mb-3">
-                Role akun Anda pada modul <strong>{{ form_def.name|default:"Kontrak Toko" }}</strong> hanya memiliki kewenangan sebagai <strong>Approver / Reviewer</strong>, sehingga tidak dapat mengakses daftar pengajuan pemohon maupun membuat pengajuan baru.
+                Role akun Anda pada modul <strong>{{ form_def.name|default:"Kontrak Toko" }}</strong> hanya memiliki kewenangan sebagai <strong>Approver / Reviewer</strong> (atau tidak memiliki hak inisiasi), sehingga tidak dapat mengakses daftar pengajuan pemohon maupun membuat pengajuan baru.
             </p>
             <p class="text-secondary small mb-4">
                 Untuk meninjau dan menindaklanjuti dokumen yang membutuhkan persetujuan Anda, silakan buka menu <strong>Approvals</strong>.
             </p>
+            {% else %}
+            <p class="text-secondary small mb-4">
+                Role akun Anda tidak memiliki kewenangan untuk mengakses atau membuat pengajuan baru pada modul <strong>{{ form_def.name|default:"ini" }}</strong>.
+            </p>
+            {% endif %}
             <div class="d-flex flex-wrap gap-2">
                 {% if user_is_approver %}
                 <a href="{% url 'forms_workflows:approval_inbox' %}" class="btn btn-primary btn-sm">
                     <i class="bi bi-check2-square me-1"></i> Buka Menu Approvals
                 </a>
                 {% endif %}
+                {% if user.is_superuser %}
                 <a href="/dashboard/" class="btn btn-outline-secondary btn-sm">
                     <i class="bi bi-speedometer2 me-1"></i> Kembali ke Dashboard
                 </a>
+                {% elif not user_is_approver %}
+                <a href="{% url 'forms_workflows:form_list' %}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-arrow-left me-1"></i> Kembali ke Daftar Form
+                </a>
+                {% endif %}
             </div>
         </div>
     </div>

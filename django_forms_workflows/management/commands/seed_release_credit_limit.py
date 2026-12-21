@@ -74,15 +74,12 @@ class Command(BaseCommand):
             },
         )
 
-        # Assign submit & view groups (all Sales & Marketing + Accounting/GM workflow roles)
+        # Assign submit & view groups (only authorized Sales initiators may submit;
+        # approvers/reviewers access RCL exclusively via Approvals / Detail)
         submit_group_names = [
             "Sales Staff",
             "Promotor",
             "Sales Support",
-            "Area Sales Manager (L1)",
-            "Sales Area Manager",
-            "Regional Sales Operation Manager (L2)",
-            "Direksi",
         ]
         view_group_names = submit_group_names + [
             "Accounting",

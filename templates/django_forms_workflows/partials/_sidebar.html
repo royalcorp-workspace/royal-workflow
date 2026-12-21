@@ -2,7 +2,7 @@
 {% if user.is_authenticated %}
 <aside class="sidebar-wrapper">
     <div class="sidebar-header">
-        <a href="{% if user.is_superuser %}/dashboard/{% else %}/forms/{% endif %}" class="d-flex align-items-center text-decoration-none">
+        <a href="{% if user.is_superuser %}/dashboard/{% elif user_is_approver and not sidebar_categories %}/forms/approvals/{% else %}/forms/{% endif %}" class="d-flex align-items-center text-decoration-none">
             <div class="sidebar-brand-icon">
                 <i class="bi bi-diagram-3-fill"></i>
             </div>

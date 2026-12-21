@@ -36,7 +36,38 @@ def user_can_access_category(user, category) -> bool:
     return True
 
 
-def user_can_initiate_kontrak_toko(user, form_def: FormDefinition) -> bool:
+_RCL_BLOCKED_APPROVER_GROUPS = frozenset({
+    "Accounting",
+    "Accounting Cabang",
+    "Finance Accounting Tax",
+    "Finance And Accounting",
+    "Finance",
+    "Finance Team",
+    "Finance (Transfer & Pencairan)",
+    "Finance (Verifikasi Realisasi Closing)",
+    "Sales Area Manager",
+    "Branch Manager",
+    "Area Sales Manager (L1)",
+    "Sales National Manager",
+    "Regional Sales Operation Manager (L2)",
+    "General Manager Sales",
+    "Commercial Director",
+    "Direksi",
+    "Legal Team",
+    "PIC Pusat (Operasional & Umum)",
+    "PIC Operasional & Umum Pusat",
+    "Atasan PIC Pusat (Head of Division)",
+    "Atasan Cabang (Manager Cabang)",
+})
+
+_RCL_INITIATOR_GROUPS = frozenset({
+    "Sales Staff",
+    "Promotor",
+    "Sales Support",
+})
+
+
+def user_can_initiate_kontrak_toko(user, form_def: FormDefinition = None) -> bool:
     """Return True strictly if user is an authorized submitter/initiator for Kontrak Toko.
 
     Note: ``user.is_staff`` does NOT bypass ``submit_groups`` here because manager/approver
@@ -49,29 +80,181 @@ def user_can_initiate_kontrak_toko(user, form_def: FormDefinition) -> bool:
         return True
 
     user_group_ids = list(user.groups.values_list("id", flat=True))
-    try:
-        if form_def.admin_groups.filter(id__in=user_group_ids).exists():
-            return True
-    except Exception:
-        pass
-
-    try:
-        has_submit_groups = form_def.submit_groups.exists()
-    except Exception:
-        has_submit_groups = False
-
-    if has_submit_groups:
-        if not form_def.submit_groups.filter(id__in=user_group_ids).exists():
-            return False
-
-    if getattr(form_def, "category_id", None):
+    if form_def is not None:
         try:
-            if not user_can_access_category(user, form_def.category):
-                return False
+            if form_def.admin_groups.filter(id__in=user_group_ids).exists():
+                return True
         except Exception:
             pass
 
+        try:
+            has_submit_groups = form_def.submit_groups.exists()
+        except Exception:
+            has_submit_groups = False
+
+        if has_submit_groups:
+            if not form_def.submit_groups.filter(id__in=user_group_ids).exists():
+                return False
+
+        if getattr(form_def, "category_id", None):
+            try:
+                if not user_can_access_category(user, form_def.category):
+                    return False
+            except Exception:
+                pass
+    else:
+        user_group_names = set(user.groups.values_list("name", flat=True))
+        if not (user_group_names & {"Sales Staff", "Sales Support"}):
+            return False
+
     return True
+
+
+def user_can_initiate_rcl(user, form_def: FormDefinition = None) -> bool:
+    """Return True strictly if user is an authorized submitter/initiator for Release Credit Limit.
+
+    Rules:
+    - ``is_superuser`` and explicit ``admin_groups`` are always allowed.
+    - ``is_staff`` does NOT bypass ``submit_groups``.
+    - Accounts belonging to any Accounting/Finance/Approver group (including hybrid
+      ``Accounting`` + ``Sales Support`` accounts) are blocked from initiating RCL.
+    - Pure ``Sales Staff``, ``Promotor``, and ``Sales Support`` accounts are allowed
+      (subject to ``submit_groups`` and category ``allowed_groups``).
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False):
+        return True
+
+    user_group_ids = list(user.groups.values_list("id", flat=True))
+    user_group_names = set(user.groups.values_list("name", flat=True))
+
+    if form_def is not None:
+        try:
+            if form_def.admin_groups.filter(id__in=user_group_ids).exists():
+                return True
+        except Exception:
+            pass
+
+    if user_group_names & _RCL_BLOCKED_APPROVER_GROUPS:
+        return False
+
+    if not (user_group_names & _RCL_INITIATOR_GROUPS):
+        return False
+
+    if form_def is not None:
+        try:
+            if form_def.submit_groups.exists():
+                if not form_def.submit_groups.filter(id__in=user_group_ids).exists():
+                    return False
+        except Exception:
+            pass
+
+        if getattr(form_def, "category_id", None):
+            try:
+                if not user_can_access_category(user, form_def.category):
+                    return False
+            except Exception:
+                pass
+
+    return True
+
+
+RESTRICTED_INITIATOR_SLUGS = (
+    "permohonan-kontrak",
+    "release-credit-limit",
+    "pengajuan-biaya",
+)
+
+_BIAYA_BLOCKED_APPROVER_GROUPS = frozenset({
+    "Atasan Cabang (Manager Cabang)",
+    "PIC Pusat (Operasional & Umum)",
+    "PIC Operasional & Umum Pusat",
+    "Atasan PIC Pusat (Head of Division)",
+    "Finance",
+    "Finance Team",
+    "Finance (Transfer & Pencairan)",
+    "Finance (Verifikasi Realisasi Closing)",
+    "Finance Accounting Tax",
+    "Finance And Accounting",
+    "Accounting",
+    "Accounting Cabang",
+    "Sales Area Manager",
+    "Branch Manager",
+    "Area Sales Manager (L1)",
+    "Sales National Manager",
+    "Regional Sales Operation Manager (L2)",
+    "General Manager Sales",
+    "Commercial Director",
+    "Direksi",
+    "Legal Team",
+})
+
+_BIAYA_INITIATOR_GROUPS = frozenset({
+    "Kasir Cabang (Pemohon)",
+})
+
+
+def user_can_initiate_pengajuan_biaya(user, form_def: FormDefinition = None) -> bool:
+    """Return True strictly if user is an authorized submitter/initiator for Pengajuan Biaya.
+
+    Rules (Option A):
+    - ``is_superuser`` and explicit ``admin_groups`` are always allowed.
+    - ``is_staff`` does NOT bypass ``submit_groups`` or category restrictions.
+    - All internal & cross-module approvers (ASM, PIC Pusat, Head of Division,
+      Finance, GM, Sales, Legal, etc.) are blocked from initiating new requests.
+    - Only ``Kasir Cabang (Pemohon)`` (plus ``submit_groups`` & category
+      ``allowed_groups``) may initiate Pengajuan Biaya.
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False):
+        return True
+
+    user_group_ids = list(user.groups.values_list("id", flat=True))
+    user_group_names = set(user.groups.values_list("name", flat=True))
+
+    if form_def is not None:
+        try:
+            if form_def.admin_groups.filter(id__in=user_group_ids).exists():
+                return True
+        except Exception:
+            pass
+
+    if user_group_names & _BIAYA_BLOCKED_APPROVER_GROUPS:
+        return False
+
+    if not (user_group_names & _BIAYA_INITIATOR_GROUPS):
+        return False
+
+    if form_def is not None:
+        try:
+            if form_def.submit_groups.exists():
+                if not form_def.submit_groups.filter(id__in=user_group_ids).exists():
+                    return False
+        except Exception:
+            pass
+
+        if getattr(form_def, "category_id", None):
+            try:
+                if not user_can_access_category(user, form_def.category):
+                    return False
+            except Exception:
+                pass
+
+    return True
+
+
+def user_can_initiate_form(user, form_def: FormDefinition) -> bool:
+    """Single source of truth for whether a user may initiate/view-hub for a form."""
+    slug = getattr(form_def, "slug", "")
+    if slug == "permohonan-kontrak":
+        return user_can_initiate_kontrak_toko(user, form_def)
+    if slug == "release-credit-limit":
+        return user_can_initiate_rcl(user, form_def)
+    if slug == "pengajuan-biaya":
+        return user_can_initiate_pengajuan_biaya(user, form_def)
+    return user_can_submit_form(user, form_def)
 
 
 def user_can_submit_form(user, form_def: FormDefinition) -> bool:
@@ -79,9 +262,11 @@ def user_can_submit_form(user, form_def: FormDefinition) -> bool:
 
     Rules (applied in order):
     0. Anonymous users may submit public forms (requires_login=False).
-    1. Superusers and staff bypass all restrictions (except permohonan-kontrak, where only superuser/submit_groups may initiate).
-    2. The user must satisfy the form-level ``submit_groups`` restriction (if any).
-    3. The user must satisfy the category-level ``allowed_groups`` restriction for
+    1. For ``permohonan-kontrak``, ``release-credit-limit``, and ``pengajuan-biaya``,
+       delegate strictly to their dedicated initiator helpers.
+    2. Superusers and staff bypass restrictions for other forms.
+    3. The user must satisfy the form-level ``submit_groups`` restriction (if any).
+    4. The user must satisfy the category-level ``allowed_groups`` restriction for
        every ancestor of the form's category (same hierarchy logic as the form
        list view).  This prevents bypassing category gates by knowing the URL.
     """
@@ -89,8 +274,13 @@ def user_can_submit_form(user, form_def: FormDefinition) -> bool:
     if user is None or not getattr(user, "is_authenticated", False):
         return not form_def.requires_login
 
-    if getattr(form_def, "slug", "") == "permohonan-kontrak":
+    slug = getattr(form_def, "slug", "")
+    if slug == "permohonan-kontrak":
         return user_can_initiate_kontrak_toko(user, form_def)
+    if slug == "release-credit-limit":
+        return user_can_initiate_rcl(user, form_def)
+    if slug == "pengajuan-biaya":
+        return user_can_initiate_pengajuan_biaya(user, form_def)
 
     if getattr(user, "is_superuser", False) or getattr(user, "is_staff", False):
         return True
