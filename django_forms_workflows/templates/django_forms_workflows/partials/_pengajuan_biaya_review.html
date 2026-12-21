@@ -406,47 +406,108 @@
       <div id="collapseBiayaItems" class="accordion-collapse collapse show" aria-labelledby="headingBiayaItems">
         <div class="accordion-body biaya-card-body bg-white border-top">
           {% if form_data.items_data and form_data.items_data != '[]' %}
-            <div class="table-responsive">
-              <table class="table table-bordered table-sm align-middle mb-2 font-monospace" style="font-size: 12.5px;">
-                <thead class="table-light font-sans-serif" style="font-family: inherit;">
-                  <tr>
-                    <th style="width: 40px;" class="text-center">No</th>
-                    <th style="width: 95px;">Tipe</th>
-                    <th style="width: 155px;">Kategori</th>
-                    <th style="width: 120px;">PIC Pusat</th>
-                    <th>Deskripsi</th>
-                    <th style="width: 65px;" class="text-center">Qty</th>
-                    <th style="width: 85px;" class="text-center">Satuan</th>
-                    <th style="width: 130px;" class="text-end">Harga Satuan</th>
-                    <th style="width: 140px;" class="text-end">Subtotal</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for it in form_data.items_list %}
-                    <tr>
-                      <td class="text-center">{{ forloop.counter }}</td>
-                      <td class="font-sans-serif" style="font-family: inherit;"><span class="badge bg-light text-dark border">{{ it.tipe|default:"Barang" }}</span></td>
-                      <td class="font-sans-serif text-dark" style="font-family: inherit;">{{ it.kategori|default:form_data.kategori_barang|default:"-" }}</td>
-                      <td class="font-sans-serif text-secondary" style="font-family: inherit;">{{ it.pic|default:form_data.pic|default:"-" }}</td>
-                      <td class="font-sans-serif fw-semibold text-dark" style="font-family: inherit;">{{ it.deskripsi|default:"Item" }}</td>
-                      <td class="text-center">{{ it.qty|default:"1" }}</td>
-                      <td class="text-center">{{ it.satuan|default:"Pcs" }}</td>
-                      <td class="text-end">{{ it.harga_satuan|default:0|rupiah_format }}</td>
-                      <td class="text-end fw-bold text-dark">{{ it.subtotal|default:0|rupiah_format }}</td>
-                    </tr>
-                  {% empty %}
-                    <tr>
-                      <td colspan="9" class="text-center py-2 text-muted font-sans-serif">Tidak ada rincian item.</td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-                <tfoot class="table-light fw-bold font-sans-serif" style="font-family: inherit;">
-                  <tr>
-                    <td colspan="8" class="text-end">Total Pengajuan:</td>
-                    <td class="text-end text-primary font-monospace fs-6">{{ form_data.total_nominal|default:0|rupiah_format }}</td>
-                  </tr>
-                </tfoot>
-              </table>
+            {# ── Daftar Barang ── #}
+            {% if form_data.items_barang %}
+              <div class="mb-3 border rounded-3 overflow-hidden" style="border-color: #e7e4de !important;">
+                <div class="px-3 py-2 d-flex align-items-center justify-content-between" style="background:#f8f7f4;border-bottom:1px solid #e7e4de;">
+                  <span class="fw-bold text-dark" style="font-size: 12.5px;">Daftar Barang</span>
+                  <span class="badge bg-light text-secondary border font-monospace" style="font-size: 11px;">{{ form_data.items_barang|length }} Item</span>
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-0" style="font-size: 12.5px;">
+                    <thead style="background:#f8f7f4;">
+                      <tr>
+                        <th style="width: 40px;" class="text-center">No</th>
+                        <th style="min-width: 150px;">Nama Barang</th>
+                        <th style="min-width: 140px;">Kategori</th>
+                        <th style="min-width: 115px;">PIC Pusat</th>
+                        <th>Deskripsi</th>
+                        <th style="width: 60px;" class="text-center">Qty</th>
+                        <th style="width: 125px;" class="text-end">Harga Satuan</th>
+                        <th style="width: 130px;" class="text-end">Subtotal</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for it in form_data.items_barang %}
+                        <tr>
+                          <td class="text-center">{{ forloop.counter }}</td>
+                          <td class="fw-semibold text-dark">{{ it.nama_item|default:it.deskripsi|default:"Item" }}</td>
+                          <td class="text-secondary">{{ it.kategori|default:form_data.kategori_barang|default:"-" }}</td>
+                          <td class="text-secondary">{{ it.pic|default:form_data.pic|default:"-" }}</td>
+                          <td class="text-dark">{{ it.deskripsi|default:"-" }}</td>
+                          <td class="text-center font-monospace">{{ it.qty|default:"1" }}</td>
+                          <td class="text-end font-monospace text-nowrap">{{ it.harga_satuan|default:0|rupiah_format }}</td>
+                          <td class="text-end fw-bold text-dark font-monospace text-nowrap">{{ it.subtotal|default:0|rupiah_format }}</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                    <tfoot style="background:#f8f7f4;">
+                      <tr class="fw-bold">
+                        <td colspan="7" class="text-end text-secondary">Subtotal Barang</td>
+                        <td class="text-end text-dark font-monospace text-nowrap">{{ form_data.subtotal_barang|default:0|rupiah_format }}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            {% endif %}
+
+            {# ── Daftar Jasa ── #}
+            {% if form_data.items_jasa %}
+              <div class="mb-3 border rounded-3 overflow-hidden" style="border-color: #e7e4de !important;">
+                <div class="px-3 py-2 d-flex align-items-center justify-content-between" style="background:#f8f7f4;border-bottom:1px solid #e7e4de;">
+                  <span class="fw-bold text-dark" style="font-size: 12.5px;">Daftar Jasa</span>
+                  <span class="badge bg-light text-secondary border font-monospace" style="font-size: 11px;">{{ form_data.items_jasa|length }} Item</span>
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-0" style="font-size: 12.5px;">
+                    <thead style="background:#f8f7f4;">
+                      <tr>
+                        <th style="width: 40px;" class="text-center">No</th>
+                        <th style="min-width: 170px;">Nama Jasa</th>
+                        <th style="min-width: 150px;">Kategori</th>
+                        <th style="min-width: 120px;">PIC Pusat</th>
+                        <th>Deskripsi</th>
+                        <th style="width: 140px;" class="text-end">Harga Jasa</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for it in form_data.items_jasa %}
+                        <tr>
+                          <td class="text-center">{{ forloop.counter }}</td>
+                          <td class="fw-semibold text-dark">{{ it.nama_item|default:it.deskripsi|default:"Jasa" }}</td>
+                          <td class="text-secondary">{{ it.kategori|default:form_data.kategori_barang|default:"-" }}</td>
+                          <td class="text-secondary">{{ it.pic|default:form_data.pic|default:"-" }}</td>
+                          <td class="text-dark">{{ it.deskripsi|default:"-" }}</td>
+                          <td class="text-end fw-bold text-dark font-monospace text-nowrap">{{ it.subtotal|default:it.harga_satuan|default:0|rupiah_format }}</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                    <tfoot style="background:#f8f7f4;">
+                      <tr class="fw-bold">
+                        <td colspan="5" class="text-end text-secondary">Subtotal Jasa</td>
+                        <td class="text-end text-dark font-monospace text-nowrap">{{ form_data.subtotal_jasa|default:0|rupiah_format }}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            {% endif %}
+
+            {# ── Total Keseluruhan Pengajuan ── #}
+            <div class="p-3 rounded-3 border d-flex flex-column gap-1" style="background:#faf9f7;border-color:#e7e4de !important;">
+              <div class="d-flex justify-content-between small">
+                <span class="text-secondary">Subtotal Barang</span>
+                <span class="font-monospace fw-semibold text-dark">{{ form_data.subtotal_barang|default:0|rupiah_format }}</span>
+              </div>
+              <div class="d-flex justify-content-between small">
+                <span class="text-secondary">Subtotal Jasa</span>
+                <span class="font-monospace fw-semibold text-dark">{{ form_data.subtotal_jasa|default:0|rupiah_format }}</span>
+              </div>
+              <div class="d-flex justify-content-between align-items-center pt-2 mt-1 border-top" style="border-color:#e7e4de !important;">
+                <span class="fw-bold text-dark">Total Keseluruhan Pengajuan</span>
+                <span class="fs-6 fw-bold font-monospace text-success text-nowrap">{{ form_data.total_nominal|default:0|rupiah_format }}</span>
+              </div>
             </div>
           {% else %}
             <div class="biaya-item-list">{{ form_data.rincian_item|default:"(Belum ada rincian item kebutuhan)" }}</div>

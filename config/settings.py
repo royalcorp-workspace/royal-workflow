@@ -72,6 +72,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'config.error_views.BumperErrorPageMiddleware',
 ]
 
 X_FRAME_OPTIONS = 'SAMEORIGIN'

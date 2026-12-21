@@ -1,0 +1,21 @@
+{% extends "_error_base.html" %}
+
+{% block title %}500 — Gangguan Sistem{% endblock %}
+{% block accent_color %}#f43f5e{% endblock %}
+{% block accent_color_2 %}#f43f5e{% endblock %}
+{% block badge_color %}#b91c1c{% endblock %}
+{% block badge_color_2 %}#b91c1c{% endblock %}
+{% block status_code %}500{% endblock %}
+{% block status_label %}Gangguan Server{% endblock %}
+{% block heading %}Terjadi gangguan pada sistem{% endblock %}
+{% block description %}Permintaan Anda belum dapat diproses karena kendala teknis internal. Data pengajuan yang sudah tersimpan tetap aman.{% endblock %}
+{% block hint %}
+  <div class="rw-err-hint">
+    Silakan coba muat ulang halaman beberapa saat lagi. Jika kendala terus berlanjut, laporkan ke tim IT dengan menyertakan halaman yang sedang dibuka.
+  </div>
+{% endblock %}
+{% block actions %}
+  <button type="button" class="rw-btn rw-btn-primary" onclick="location.reload()">Muat Ulang Halaman</button>
+  <a href="/" class="rw-btn rw-btn-secondary">Kembali ke Beranda</a>
+{% endblock %}
+{% block footer_code %}500 Internal Server Error{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "_error_base.html" %}
+
+{% block title %}404 — Halaman Tidak Ditemukan{% endblock %}
+{% block accent_color %}#3fa2f6{% endblock %}
+{% block accent_color_2 %}#3fa2f6{% endblock %}
+{% block badge_color %}#0369a1{% endblock %}
+{% block badge_color_2 %}#0369a1{% endblock %}
+{% block status_code %}404{% endblock %}
+{% block status_label %}Tidak Ditemukan{% endblock %}
+{% block heading %}Halaman tidak ditemukan{% endblock %}
+{% block description %}Tautan yang Anda tuju tidak tersedia, telah dipindahkan, atau alamat URL yang dimasukkan kurang tepat.{% endblock %}
+{% block hint %}
+  <div class="rw-err-hint">
+    Pastikan alamat URL sudah benar, atau gunakan menu utama untuk membuka halaman formulir dan persetujuan yang aktif.
+  </div>
+{% endblock %}
+{% block actions %}
+  <a href="/forms/" class="rw-btn rw-btn-primary">Buka Daftar Formulir</a>
+  <button type="button" class="rw-btn rw-btn-secondary" onclick="history.back()">Kembali</button>
+{% endblock %}
+{% block footer_code %}404 Not Found{% endblock %}

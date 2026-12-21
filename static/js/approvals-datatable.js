@@ -238,8 +238,8 @@
         var currentPage = info.page;
         var $ul = $('<ul class="pagination pagination-sm mb-0"></ul>');
 
-        // Tombol Sebelumnya
-        var $prevLi = $('<li class="page-item ' + (currentPage === 0 ? 'disabled' : '') + '"><a class="page-link" href="#">&lsaquo; Sebelumnya</a></li>');
+        // Tombol Sebelumnya (icon only)
+        var $prevLi = $('<li class="page-item ' + (currentPage === 0 ? 'disabled' : '') + '"><a class="page-link" href="#" aria-label="Sebelumnya" title="Sebelumnya"><i class="bi bi-chevron-left"></i></a></li>');
         $prevLi.find('a').on('click', function(e) {
             e.preventDefault();
             if (currentPage > 0) table.page('previous').draw('page');
@@ -265,8 +265,8 @@
             $ul.append($pLi);
         }
 
-        // Tombol Berikutnya
-        var $nextLi = $('<li class="page-item ' + (currentPage >= totalPages - 1 || totalPages === 0 ? 'disabled' : '') + '"><a class="page-link" href="#">Berikutnya &rsaquo;</a></li>');
+        // Tombol Berikutnya (icon only)
+        var $nextLi = $('<li class="page-item ' + (currentPage >= totalPages - 1 || totalPages === 0 ? 'disabled' : '') + '"><a class="page-link" href="#" aria-label="Berikutnya" title="Berikutnya"><i class="bi bi-chevron-right"></i></a></li>');
         $nextLi.find('a').on('click', function(e) {
             e.preventDefault();
             if (currentPage < totalPages - 1) table.page('next').draw('page');

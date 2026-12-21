@@ -296,3 +296,141 @@ def sync_sso_on_login(sender, user, request, **kwargs):
 
     except Exception as e:
         logger.error(f"Error in SSO login signal for {user.username}: {e}")
+
+
+# ── Master Item Barang & Jasa <-> SharedOptionList Synchronization ──
+import threading
+
+_master_sync_state = threading.local()
+
+
+def _is_syncing_master_items():
+    return getattr(_master_sync_state, "active", False)
+
+
+def set_master_item_sync_suppressed(flag: bool):
+    _master_sync_state.suppressed = bool(flag)
+
+
+def _is_sync_suppressed():
+    return getattr(_master_sync_state, "suppressed", False)
+
+
+def sync_master_items_to_shared_option_list():
+    """Mirror all active MasterItemBiaya rows into SharedOptionList(slug='master-item-biaya')."""
+    if _is_syncing_master_items():
+        return 0
+    _master_sync_state.active = True
+    try:
+        from .models import MasterItemBiaya, SharedOptionList
+
+        rows = list(
+            MasterItemBiaya.objects.filter(is_active=True)
+            .order_by("tipe", "kategori", "nama_item")
+            .values(
+                "id",
+                "nama_item",
+                "tipe",
+                "kategori",
+                "sub_kategori",
+                "pic_pusat",
+                "default_satuan",
+                "kode_coa",
+                "kode_jde",
+                "nama_coa",
+            )
+        )
+        payload = [
+            {
+                "id": r["id"],
+                "value": r["nama_item"],
+                "label": r["nama_item"],
+                "nama_item": r["nama_item"],
+                "tipe": r["tipe"],
+                "kategori": r["kategori"],
+                "sub_kategori": r["sub_kategori"],
+                "pic_pusat": r["pic_pusat"],
+                "default_satuan": r["default_satuan"],
+                "kode_coa": r["kode_coa"],
+                "kode_jde": r["kode_jde"],
+                "nama_coa": r["nama_coa"],
+                "is_active": True,
+            }
+            for r in rows
+        ]
+        sol, created = SharedOptionList.objects.get_or_create(
+            slug="master-item-biaya",
+            defaults={
+                "name": "Master Item Barang & Jasa",
+                "is_active": True,
+                "items": payload,
+            },
+        )
+        if not created:
+            sol.items = payload
+            sol.save(update_fields=["items", "updated_at"])
+        return len(payload)
+    except Exception as exc:
+        logger.warning(f"Failed to sync MasterItemBiaya -> SharedOptionList: {exc}")
+        return 0
+    finally:
+        _master_sync_state.active = False
+
+
+def sync_kategori_pic_to_master_items(sol_instance):
+    """Propagate PIC Pusat changes from SharedOptionList('kategori-barang-pic') to MasterItemBiaya."""
+    if _is_syncing_master_items() or not sol_instance or not isinstance(sol_instance.items, list):
+        return 0
+    _master_sync_state.active = True
+    total_updated = 0
+    try:
+        from .models import MasterItemBiaya
+
+        for it in sol_instance.items:
+            if not isinstance(it, dict):
+                continue
+            kat = str(it.get("value") or it.get("label") or "").strip()
+            pic = str(it.get("pic") or "").strip()
+            if kat and pic:
+                updated = (
+                    MasterItemBiaya.objects.filter(kategori=kat)
+                    .exclude(pic_pusat=pic)
+                    .update(pic_pusat=pic)
+                )
+                total_updated += updated
+    except Exception as exc:
+        logger.warning(f"Failed to sync kategori-barang-pic -> MasterItemBiaya: {exc}")
+    finally:
+        _master_sync_state.active = False
+
+    if total_updated > 0:
+        sync_master_items_to_shared_option_list()
+    return total_updated
+
+
+def _register_master_item_sync_signals():
+    from django.db.models.signals import post_delete, post_save
+    from .models import MasterItemBiaya, SharedOptionList
+
+    @receiver(post_save, sender=MasterItemBiaya, weak=False)
+    def _on_master_item_save(sender, instance, **kwargs):
+        if not _is_sync_suppressed() and not _is_syncing_master_items():
+            sync_master_items_to_shared_option_list()
+
+    @receiver(post_delete, sender=MasterItemBiaya, weak=False)
+    def _on_master_item_delete(sender, instance, **kwargs):
+        if not _is_sync_suppressed() and not _is_syncing_master_items():
+            sync_master_items_to_shared_option_list()
+
+    @receiver(post_save, sender=SharedOptionList, weak=False)
+    def _on_shared_option_list_save(sender, instance, **kwargs):
+        if (
+            instance.slug == "kategori-barang-pic"
+            and not _is_sync_suppressed()
+            and not _is_syncing_master_items()
+        ):
+            sync_kategori_pic_to_master_items(instance)
+
+
+_register_master_item_sync_signals()
+
