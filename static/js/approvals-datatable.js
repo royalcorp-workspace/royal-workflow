@@ -662,10 +662,95 @@
         var $confirmBtn = $('#btnConfirmPushNotif');
         var pendingRequest = null;
 
+        // Per-submission cooldown tracker (server-authoritative remaining seconds)
+        var pushCooldownEndsBySubId = {};
+        var pushCooldownTickerId = null;
+
+        function renderPushButtonState($btn, remaining) {
+            if (remaining > 0) {
+                $btn.prop('disabled', true)
+                    .attr('data-cooldown-remaining', String(remaining))
+                    .html('<i class="bi bi-bell-fill"></i> Push (' + remaining + 's)');
+            } else {
+                $btn.prop('disabled', false)
+                    .attr('data-cooldown-remaining', '0')
+                    .html('<i class="bi bi-bell-fill"></i> Push');
+            }
+        }
+
+        function ensureCooldownTicker() {
+            if (pushCooldownTickerId !== null) return;
+            pushCooldownTickerId = setInterval(function() {
+                var now = Date.now();
+                var hasActive = false;
+                Object.keys(pushCooldownEndsBySubId).forEach(function(subId) {
+                    var endMs = pushCooldownEndsBySubId[subId];
+                    var rem = Math.max(0, Math.ceil((endMs - now) / 1000));
+                    var $btns = $('.js-btn-push-notif[data-submission-id="' + subId + '"]');
+                    if (rem > 0) {
+                        hasActive = true;
+                        $btns.each(function() {
+                            var $b = $(this);
+                            if (String($b.attr('data-cooldown-remaining')) !== String(rem) || !$b.prop('disabled')) {
+                                renderPushButtonState($b, rem);
+                            }
+                        });
+                    } else {
+                        delete pushCooldownEndsBySubId[subId];
+                        $btns.each(function() {
+                            renderPushButtonState($(this), 0);
+                        });
+                    }
+                });
+                if (!hasActive && pushCooldownTickerId !== null) {
+                    clearInterval(pushCooldownTickerId);
+                    pushCooldownTickerId = null;
+                }
+            }, 250);
+        }
+
+        function setSubmissionPushCooldown(subId, remainingSeconds) {
+            var key = String(subId || '');
+            var secs = Math.max(0, parseInt(remainingSeconds, 10) || 0);
+            if (!key || secs <= 0) return;
+            var newEndMs = Date.now() + secs * 1000;
+            if (!pushCooldownEndsBySubId[key] || newEndMs > pushCooldownEndsBySubId[key]) {
+                pushCooldownEndsBySubId[key] = newEndMs;
+            }
+            var curRem = Math.max(0, Math.ceil((pushCooldownEndsBySubId[key] - Date.now()) / 1000));
+            $('.js-btn-push-notif[data-submission-id="' + key + '"]').each(function() {
+                renderPushButtonState($(this), curRem);
+            });
+            ensureCooldownTicker();
+        }
+
+        function hydrateCooldownsFromDom() {
+            $('.js-btn-push-notif').each(function() {
+                var $btn = $(this);
+                var subId = String($btn.data('submission-id') || '');
+                if (!subId) return;
+                var serverRem = parseInt($btn.attr('data-cooldown-remaining') || '0', 10) || 0;
+                if (serverRem > 0) {
+                    setSubmissionPushCooldown(subId, serverRem);
+                } else if (pushCooldownEndsBySubId[subId]) {
+                    var rem = Math.max(0, Math.ceil((pushCooldownEndsBySubId[subId] - Date.now()) / 1000));
+                    renderPushButtonState($btn, rem);
+                    if (rem > 0) ensureCooldownTicker();
+                }
+            });
+        }
+
+        $table.on('draw.dt', hydrateCooldownsFromDom);
+        hydrateCooldownsFromDom();
+
         // Single Row Push Click
         $(document).on('click', '.js-btn-push-notif', function(e) {
             e.preventDefault();
             var $btn = $(this);
+            var subId = String($btn.data('submission-id') || '');
+            if ($btn.prop('disabled') || (pushCooldownEndsBySubId[subId] && pushCooldownEndsBySubId[subId] > Date.now())) {
+                return;
+            }
             var spk = $btn.data('spk') || 'SPK';
             var toko = $btn.data('toko') || 'Mitra Toko';
             pendingRequest = {
@@ -716,16 +801,20 @@
         // Confirm Push Submit
         $confirmBtn.on('click', async function() {
             if (!pendingRequest || !pendingRequest.url) return;
+            var activeReq = pendingRequest;
             var origHtml = $confirmBtn.html();
             $confirmBtn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Mengirim...');
+            if (activeReq.mode === 'single' && activeReq.submissionIds.length) {
+                $('.js-btn-push-notif[data-submission-id="' + activeReq.submissionIds[0] + '"]').prop('disabled', true);
+            }
 
             var payload = {
                 note: $.trim($noteInput.val() || ''),
-                submission_ids: pendingRequest.submissionIds
+                submission_ids: activeReq.submissionIds
             };
 
             try {
-                var resp = await fetch(pendingRequest.url, {
+                var resp = await fetch(activeReq.url, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -738,13 +827,32 @@
                 var data = await resp.json().catch(function() { return {}; });
                 modal.hide();
 
+                if (activeReq.mode === 'single' && activeReq.submissionIds.length) {
+                    var sid = activeReq.submissionIds[0];
+                    if ((resp.ok && data.success) || resp.status === 429 || data.cooldown) {
+                        var remSecs = data.remaining_seconds || data.cooldown_remaining || 60;
+                        setSubmissionPushCooldown(sid, remSecs);
+                    } else {
+                        $('.js-btn-push-notif[data-submission-id="' + sid + '"]').each(function() {
+                            renderPushButtonState($(this), 0);
+                        });
+                    }
+                } else if (activeReq.mode === 'bulk' && Array.isArray(data.details)) {
+                    data.details.forEach(function(item) {
+                        if (item && (item.success || item.cooldown)) {
+                            var itemRem = item.remaining_seconds || item.cooldown_remaining || 0;
+                            if (itemRem > 0) setSubmissionPushCooldown(item.submission_id, itemRem);
+                        }
+                    });
+                }
+
                 if (resp.ok && data.success) {
                     var msg = data.message || 'Push notifikasi berhasil dikirim.';
-                    if (pendingRequest.mode === 'single' && data.recipient_summary) {
+                    if (activeReq.mode === 'single' && data.recipient_summary) {
                         msg += ' Penerima: ' + data.recipient_summary;
                     }
                     showInboxToast(msg, 'success');
-                    if (pendingRequest.mode === 'bulk') {
+                    if (activeReq.mode === 'bulk') {
                         $('#selectAll').prop('checked', false);
                         $('.export-check:checked').prop('checked', false).trigger('change');
                     }
@@ -754,6 +862,14 @@
                 }
             } catch (err) {
                 modal.hide();
+                if (activeReq.mode === 'single' && activeReq.submissionIds.length) {
+                    var errSid = activeReq.submissionIds[0];
+                    if (!pushCooldownEndsBySubId[String(errSid)]) {
+                        $('.js-btn-push-notif[data-submission-id="' + errSid + '"]').each(function() {
+                            renderPushButtonState($(this), 0);
+                        });
+                    }
+                }
                 showInboxToast('Terjadi kesalahan jaringan saat menghubungi server.', 'danger');
             } finally {
                 $confirmBtn.prop('disabled', false).html(origHtml);

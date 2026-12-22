@@ -1668,6 +1668,80 @@ class DynamicForm(forms.Form):
                     "target_incentive",
                     "Target & Incentive Scheme (Pasal 3) wajib diisi minimal 1 baris.",
                 )
+
+            # Validasi Wajib Minimal 1 Baris Valid pada Data Market Share (Opsi A)
+            # Minimal 1 baris memiliki 'bulan' tidak kosong DAN minimal salah satu nominal omzet > 0.
+            raw_market = cleaned_data.get("market_share") or self.data.get("market_share") or ""
+            market_list = []
+            if isinstance(raw_market, str):
+                try:
+                    market_list = json.loads(raw_market)
+                except Exception:
+                    market_list = []
+            elif isinstance(raw_market, list):
+                market_list = raw_market
+
+            def _parse_ms_amount(val):
+                if isinstance(val, bool) or val is None:
+                    return 0
+                if isinstance(val, (int, float)):
+                    return int(val)
+                digits = re.sub(r"[^\d]", "", str(val))
+                return int(digits) if digits else 0
+
+            has_valid_market_share = False
+            if isinstance(market_list, list) and len(market_list) > 0:
+                for row in market_list:
+                    if not isinstance(row, dict):
+                        continue
+                    bulan_val = str(row.get("bulan") or "").strip()
+                    amounts = [
+                        _parse_ms_amount(row.get("serenity")),
+                        _parse_ms_amount(row.get("kompetitor_1")),
+                        _parse_ms_amount(row.get("kompetitor_2")),
+                        _parse_ms_amount(row.get("kompetitor_3")),
+                        _parse_ms_amount(row.get("kompetitor_4")),
+                    ]
+                    if bulan_val and any(a > 0 for a in amounts):
+                        has_valid_market_share = True
+                        break
+
+            if not has_valid_market_share:
+                self.add_error(
+                    "market_share",
+                    "Data Market Share wajib diisi minimal 1 periode bulan beserta data omzet (minimal salah satu nominal > 0).",
+                )
+
+            # Validasi Periode Kontrak (end >= start) & hitung ulang Durasi Kontrak
+            start_val = cleaned_data.get("tanggal_mulai") or self.data.get("tanggal_mulai")
+            end_val = cleaned_data.get("tanggal_berakhir") or self.data.get("tanggal_berakhir")
+            if start_val and end_val:
+                import datetime as _dt_mod
+                from .company_profiles import calculate_contract_duration
+
+                def _parse_contract_date(v):
+                    if isinstance(v, _dt_mod.datetime):
+                        return v.date()
+                    if isinstance(v, _dt_mod.date):
+                        return v
+                    s = str(v).strip()
+                    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
+                        try:
+                            return _dt_mod.datetime.strptime(s, fmt).date()
+                        except ValueError:
+                            pass
+                    return None
+
+                d1 = _parse_contract_date(start_val)
+                d2 = _parse_contract_date(end_val)
+                if d1 and d2:
+                    if d2 < d1:
+                        self.add_error(
+                            "tanggal_berakhir",
+                            "Tanggal Berakhir tidak boleh lebih awal dari Tanggal Mulai.",
+                        )
+                    else:
+                        cleaned_data["durasi"] = calculate_contract_duration(d1, d2)
             # 1. Clear any ChoiceField invalid choice errors on support toggle fields
             if "is_sales_support" in self._errors:
                 del self._errors["is_sales_support"]

@@ -1659,7 +1659,7 @@
         
         const description = document.createElement('p');
         description.className = 'toggle-switch-description';
-        description.textContent = 'Jalur Normal (Persetujuan digital sampai Direksi)';
+        description.textContent = 'Aktifkan jika akan membuat Surat Kontrak tanpa e-Materai & tanda tangan digital (approval digital sampai RSOM dilanjutkan dengan proses manual).';
         
         infoDiv.appendChild(title);
         infoDiv.appendChild(description);
@@ -1707,7 +1707,7 @@
                 // OFF = normal
                 hiddenInput.value = 'normal';
                 toggleCard.classList.remove('toggle-active');
-                description.textContent = 'Jalur Normal (Persetujuan digital sampai Direksi)';
+                description.textContent = 'Aktifkan jika akan membuat Surat Kontrak tanpa e-Materai & tanda tangan digital (approval digital sampai RSOM dilanjutkan dengan proses manual).';
             }
             
             console.log('[KontrakGridWidget] Toggle state updated:', {
@@ -1779,45 +1779,108 @@
         durasiInput.readOnly = true;
         durasiInput.classList.add('field-readonly', 'bg-light');
 
+        function parseLocalDate(val) {
+            const s = String(val || '').trim();
+            if (!s) return null;
+            let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (m) return new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+            m = s.match(/^(\d{2})[\/\-](\d{2})[\/\-](\d{4})$/);
+            if (m) return new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+            const fallback = new Date(s);
+            return isNaN(fallback) ? null : new Date(fallback.getFullYear(), fallback.getMonth(), fallback.getDate());
+        }
+
+        function setContractDateError(show, msg) {
+            const wrapper = endInput.closest('.field-wrapper') || endInput.closest('.mb-3') || endInput.parentElement;
+            let errEl = wrapper ? wrapper.querySelector('.contract-date-error') : null;
+            if (show) {
+                endInput.classList.add('is-invalid');
+                endInput.classList.remove('is-valid');
+                if (wrapper && !errEl) {
+                    errEl = document.createElement('div');
+                    errEl.className = 'contract-date-error invalid-feedback d-block';
+                    wrapper.appendChild(errEl);
+                }
+                if (errEl) errEl.textContent = msg || 'Tanggal Berakhir tidak boleh lebih awal dari Tanggal Mulai.';
+            } else {
+                endInput.classList.remove('is-invalid');
+                if (errEl) errEl.remove();
+            }
+        }
+
+        function validateContractDates(showWarning = true) {
+            const startVal = startInput.value;
+            const endVal = endInput.value;
+            if (!startVal || !endVal) {
+                setContractDateError(false);
+                return true;
+            }
+            const d1 = parseLocalDate(startVal);
+            const d2 = parseLocalDate(endVal);
+            if (!d1 || !d2) {
+                setContractDateError(false);
+                return true;
+            }
+            if (d2 < d1) {
+                if (showWarning) {
+                    setContractDateError(true, 'Tanggal Berakhir tidak boleh lebih awal dari Tanggal Mulai.');
+                }
+                return false;
+            }
+            setContractDateError(false);
+            return true;
+        }
+        form._validateContractDates = validateContractDates;
+
         function calc() {
             const startVal = startInput.value;
             const endVal = endInput.value;
-            if (!startVal || !endVal) return;
+            if (!startVal || !endVal) {
+                setContractDateError(false);
+                return;
+            }
 
-            const start = new Date(startVal);
-            const end = new Date(endVal);
-            if (isNaN(start) || isNaN(end) || end < start) {
-                durasiInput.value = '0 Bulan';
+            const d1 = parseLocalDate(startVal);
+            const d2 = parseLocalDate(endVal);
+            if (!d1 || !d2) return;
+
+            if (d2 < d1) {
+                durasiInput.value = '';
+                setContractDateError(true, 'Tanggal Berakhir tidak boleh lebih awal dari Tanggal Mulai.');
                 durasiInput.dispatchEvent(new Event('change', { bubbles: true }));
                 durasiInput.dispatchEvent(new Event('input', { bubbles: true }));
                 return;
             }
 
-            // Formula Selisih Bulan Kalender:
-            let months = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth());
+            setContractDateError(false);
 
-            // Penyesuaian Hari (Inklusif Periode Kontrak):
-            // - Jika tanggal awal = hari ke-1 dan tanggal akhir = akhir bulan (misal 01/01 s/d 31/12) -> +1 bulan
-            // - Jika tanggal akhir >= tanggal awal (misal 01/01 s/d 31/01) -> +1 bulan
-            const isStartFirstDay = (start.getDate() === 1);
-            const isEndLastDay = (new Date(end.getFullYear(), end.getMonth() + 1, 0).getDate() === end.getDate());
+            // Identik dengan company_profiles.calculate_contract_duration() (inklusif +1 hari, tanpa Grace Period):
+            // - 18/12/2026 s/d 18/12/2027 -> d2Next=19/12/2027 -> 1 Tahun 0 Bulan (days=+1) -> '1 Tahun'
+            // - 01/01/2026 s/d 31/12/2026 -> d2Next=01/01/2027 -> 1 Tahun 0 Bulan (days=0)  -> '1 Tahun'
+            // - 18/12/2026 s/d 18/06/2027 -> d2Next=19/06/2027 -> 0 Tahun 6 Bulan (days=+1) -> '6 Bulan'
+            // - 01/01/2026 s/d 31/01/2027 -> d2Next=01/02/2027 -> 1 Tahun 1 Bulan (days=0)  -> '1 Tahun 1 Bulan'
+            const d2Next = new Date(d2.getFullYear(), d2.getMonth(), d2.getDate() + 1);
+            let years = d2Next.getFullYear() - d1.getFullYear();
+            let months = d2Next.getMonth() - d1.getMonth();
+            const days = d2Next.getDate() - d1.getDate();
 
-            if (isStartFirstDay && isEndLastDay) {
-                months += 1;
-            } else if (end.getDate() >= start.getDate()) {
-                months += 1;
+            if (days < 0) {
+                months -= 1;
             }
-            const totalMonths = Math.max(1, months);
-            const years = Math.floor(totalMonths / 12);
-            const remMonths = totalMonths % 12;
+            if (months < 0) {
+                years -= 1;
+                months += 12;
+            }
 
             let result = '';
-            if (years > 0 && remMonths > 0) {
-                result = `${years} Tahun ${remMonths} Bulan`;
+            if (years > 0 && months > 0) {
+                result = `${years} Tahun ${months} Bulan`;
             } else if (years > 0) {
                 result = `${years} Tahun`;
+            } else if (months > 0) {
+                result = `${months} Bulan`;
             } else {
-                result = `${remMonths} Bulan`;
+                result = '1 Bulan';
             }
 
             durasiInput.value = result;
@@ -2434,7 +2497,8 @@
         if (!field) return;
 
         field.style.display = 'none';
-        const container = createGridContainer(field, 'Data Market Share', 'Estimasi omset bulanan toko vs kompetitor.', 'market_share');
+        field.removeAttribute('required');
+        const container = createGridContainer(field, 'Data Market Share <span class="text-danger">*</span>', 'Estimasi omset bulanan toko vs kompetitor.', 'market_share');
 
         const STANDAR_BULAN = [
             'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -2570,12 +2634,18 @@
                         const idx = parseInt(input.closest('tr').dataset.index);
                         rows[idx].bulan = input.value;
                         saveRows(rows);
+                        if (container.querySelector('#marketShareError')) {
+                            validateMarketShare(true);
+                        }
                     });
                 } else {
                     attachCurrencyInputBehavior(input, (newVal) => {
                         const idx = parseInt(input.closest('tr').dataset.index);
                         rows[idx][key] = newVal;
                         saveRows(rows);
+                        if (container.querySelector('#marketShareError')) {
+                            validateMarketShare(true);
+                        }
                     });
                 }
             });
@@ -2583,18 +2653,94 @@
             container.querySelectorAll('.btn-delete-row').forEach(btn => {
                 btn.addEventListener('click', () => {
                     const idx = parseInt(btn.closest('tr').dataset.index);
+                    const hadError = Boolean(container.querySelector('#marketShareError'));
                     rows.splice(idx, 1);
                     saveRows(rows);
                     render();
+                    if (hadError) {
+                        validateMarketShare(true);
+                    }
                 });
             });
 
             container.querySelector('.btn-add-row').addEventListener('click', () => {
+                const hadError = Boolean(container.querySelector('#marketShareError'));
                 rows.push({ bulan: '', serenity: 0, kompetitor_1: 0, kompetitor_2: 0, kompetitor_3: 0, kompetitor_4: 0 });
                 saveRows(rows);
                 render();
+                if (hadError) {
+                    validateMarketShare(true);
+                }
             });
         }
+
+        function parseMarketShareAmount(val) {
+            if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+            const cleaned = String(val || '').replace(/[^\d]/g, '');
+            const num = parseInt(cleaned, 10);
+            return Number.isFinite(num) ? num : 0;
+        }
+
+        function validateMarketShare(showWarning = true) {
+            const curRows = getRows();
+            let hasValidRow = false;
+            let hasMonth = false;
+            let hasAmount = false;
+
+            if (Array.isArray(curRows) && curRows.length > 0) {
+                for (let i = 0; i < curRows.length; i++) {
+                    const r = curRows[i];
+                    if (!r || typeof r !== 'object') continue;
+                    const bulanStr = String(r.bulan || '').trim();
+                    const rowAmounts = [
+                        r.serenity,
+                        r.kompetitor_1,
+                        r.kompetitor_2,
+                        r.kompetitor_3,
+                        r.kompetitor_4,
+                    ].map(parseMarketShareAmount);
+                    const rowHasAmount = rowAmounts.some(v => v > 0);
+                    if (bulanStr !== '') hasMonth = true;
+                    if (rowHasAmount) hasAmount = true;
+                    if (bulanStr !== '' && rowHasAmount) {
+                        hasValidRow = true;
+                        break;
+                    }
+                }
+            }
+
+            let errBox = container.querySelector('#marketShareError');
+            container.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+
+            if (!hasValidRow) {
+                if (showWarning) {
+                    if (!errBox) {
+                        errBox = document.createElement('div');
+                        errBox.id = 'marketShareError';
+                        errBox.className = 'alert alert-danger py-2 px-3 small mt-2 d-flex align-items-center mb-0';
+                        errBox.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2 fs-6"></i> <span><strong>Wajib Diisi:</strong> Data Market Share wajib diisi minimal 1 periode bulan beserta data omzet (minimal salah satu nominal &gt; 0).</span>';
+                        container.appendChild(errBox);
+                    }
+                    const firstTr = container.querySelector('tbody tr');
+                    if (firstTr) {
+                        const bulanSel = firstTr.querySelector('[data-key="bulan"]');
+                        const serenityInp = firstTr.querySelector('[data-key="serenity"]');
+                        if (!hasMonth && bulanSel) bulanSel.classList.add('is-invalid');
+                        if (!hasAmount && serenityInp) serenityInp.classList.add('is-invalid');
+                        if (hasMonth && hasAmount) {
+                            // Rows exist with month & amount on separate rows
+                            if (bulanSel) bulanSel.classList.add('is-invalid');
+                            if (serenityInp) serenityInp.classList.add('is-invalid');
+                        }
+                    }
+                }
+                return false;
+            }
+
+            if (errBox) errBox.remove();
+            return true;
+        }
+        form._validateMarketShare = validateMarketShare;
 
         function updateBrandHeader() {
             const th = container.querySelector('#thMarketShareBrand');
@@ -2863,6 +3009,8 @@
         const container = createGridContainer(field, 'Discount Scheme (Pasal 5 / 6)', 'Rincian komponen potongan harga reguler dan program diskon khusus.', 'discount_scheme');
 
         const FIXED_KOMPONEN = ['MD1', 'MD2', 'MTOP'];
+        const DEFAULT_EDITABLE_KOMPONEN = ['MD4', 'MTHMT'];
+        const TOGGLEABLE_KOMPONEN = ['MPRTO', 'MLCD'];
         const DISC_ORDER = { 'md1': 1, 'md2': 2, 'mtop': 3, 'md3': 3, 'md4': 4, 'mthmt': 5, 'thematic': 5, 'mtht': 5, 'mprto': 6, 'mlcd': 7 };
 
         const BRAND_DISCOUNT_RULES = {
@@ -2933,6 +3081,26 @@
             }
         };
 
+        function ensureDefaultEditableRows(rList) {
+            const list = Array.isArray(rList) ? [...rList] : [];
+            let added = false;
+            DEFAULT_EDITABLE_KOMPONEN.forEach(k => {
+                const def = DYNAMIC_DISCOUNTS[k.toLowerCase()];
+                if (!def) return;
+                const exists = list.some(r => def.matches(r.komponen));
+                if (!exists) {
+                    list.push({
+                        komponen: def.komponen,
+                        nilai: def.nilai,
+                        tipe: def.tipe,
+                        keterangan: def.keterangan
+                    });
+                    added = true;
+                }
+            });
+            return { rows: sortDiscountRows(list), added };
+        }
+
         function getRows() {
             const brandVal = form.querySelector('[name="brand"]')?.value || '';
             const defaultFixed = getFixedRowsForBrand(brandVal);
@@ -2965,11 +3133,12 @@
                         }
                         return r;
                     });
-                    return sortDiscountRows(parsed);
+                    const ensured = ensureDefaultEditableRows(parsed);
+                    return ensured.rows;
                 }
             } catch (e) {}
 
-            return defaultFixed;
+            return ensureDefaultEditableRows(defaultFixed).rows;
         }
 
         function saveRows(rows) {
@@ -2997,21 +3166,24 @@
         form._syncDiscountSchemeWithBrand = syncDiscountSchemeWithBrand;
 
         function render() {
+            const rawBefore = field.value || '';
             let rows = getRows();
             if (!rows.length) {
                 const brandVal = form.querySelector('[name="brand"]')?.value || '';
-                rows = getFixedRowsForBrand(brandVal);
+                rows = ensureDefaultEditableRows(getFixedRowsForBrand(brandVal)).rows;
+            }
+            // Persist initialized default editable rows (MD4, MTHMT) back into hidden textarea
+            const serialized = JSON.stringify(sortDiscountRows(rows));
+            if (rawBefore !== serialized) {
                 saveRows(rows);
             }
 
-            const hasMd4 = rows.some(r => DYNAMIC_DISCOUNTS.md4.matches(r.komponen));
-            const hasMthmt = rows.some(r => DYNAMIC_DISCOUNTS.mthmt.matches(r.komponen));
             const hasMprto = rows.some(r => DYNAMIC_DISCOUNTS.mprto.matches(r.komponen));
             const hasMlcd = rows.some(r => DYNAMIC_DISCOUNTS.mlcd.matches(r.komponen));
 
-            const hasDynamicRows = rows.some(r => {
-                const k = String(r.komponen || '').trim().toLowerCase();
-                return !FIXED_KOMPONEN.some(fk => fk.toLowerCase() === k);
+            const hasToggleableRows = rows.some(r => {
+                const k = String(r.komponen || '').trim().toUpperCase();
+                return !FIXED_KOMPONEN.includes(k) && !DEFAULT_EDITABLE_KOMPONEN.includes(k);
             });
 
             let html = `
@@ -3021,18 +3193,6 @@
                         <span>Program Diskon Tambahan / Khusus (Centang untuk menambahkan baris ke tabel):</span>
                     </div>
                     <div class="kontrak-discount-grid">
-                        <div class="kontrak-discount-card ${hasMd4 ? 'is-checked' : ''}">
-                            <input class="form-check-input chk-diskon-toggle" type="checkbox" id="chk_toggle_md4" data-type="md4" ${hasMd4 ? 'checked' : ''}>
-                            <label class="kontrak-discount-label" for="chk_toggle_md4">
-                                <strong>MD4</strong> <span class="kontrak-discount-desc">(5% - Special Price)</span>
-                            </label>
-                        </div>
-                        <div class="kontrak-discount-card ${hasMthmt ? 'is-checked' : ''}">
-                            <input class="form-check-input chk-diskon-toggle" type="checkbox" id="chk_toggle_mthmt" data-type="mthmt" ${hasMthmt ? 'checked' : ''}>
-                            <label class="kontrak-discount-label" for="chk_toggle_mthmt">
-                                <strong>MTHMT</strong> <span class="kontrak-discount-desc">(Sesuai Program Thematic yang berlaku)</span>
-                            </label>
-                        </div>
                         <div class="kontrak-discount-card ${hasMprto ? 'is-checked' : ''}">
                             <input class="form-check-input chk-diskon-toggle" type="checkbox" id="chk_toggle_mprto" data-type="mprto" ${hasMprto ? 'checked' : ''}>
                             <label class="kontrak-discount-label" for="chk_toggle_mprto">
@@ -3050,7 +3210,7 @@
 
                 <div class="table-responsive">
                     <table class="table table-bordered kontrak-grid-table align-middle" data-grid="discount_scheme" style="table-layout: fixed !important; width: 100% !important;">
-                        ${hasDynamicRows ? `
+                        ${hasToggleableRows ? `
                             <colgroup>
                                 <col style="width: 26%;">
                                 <col style="width: 18%;">
@@ -3163,12 +3323,12 @@
                                 <input type="text" class="cell-input" data-key="keterangan" value="${escapeHtml(r.keterangan || (isMthmt ? 'Program Thematic Yang Berlaku' : ''))}" placeholder="Catatan syarat">
                             `}
                         </td>
-                        ${hasDynamicRows ? `
+                        ${hasToggleableRows ? `
                             <td class="text-center">
-                                ${isFixed ? `
-                                    <span class="text-muted fw-bold">—</span>
-                                ` : `
+                                ${TOGGLEABLE_KOMPONEN.includes(kompUpper) ? `
                                     <button type="button" class="btn-delete-row" title="Hapus"><i class="bi bi-trash"></i></button>
+                                ` : `
+                                    <span class="text-muted fw-bold">—</span>
                                 `}
                             </td>
                         ` : ''}
@@ -5360,8 +5520,18 @@
                         console.log(`[Wizard Navigation] Validation: Nomor NIK OK ('${nikDigits}')`);
                     }
 
-                    // CATATAN: Repeatable grid Asset Toko & Market Share sepenuhnya opsional dan diabaikan dari validasi blocking!
-                    console.log("[Wizard Navigation] Tabel grid Asset Toko & Market Share dilewati (opsional).");
+                    // Validasi Wajib Minimal 1 Baris Valid pada Data Market Share (Asset Toko tetap opsional)
+                    if (typeof form._validateMarketShare === 'function') {
+                        const isMarketValid = form._validateMarketShare(true);
+                        if (!isMarketValid) {
+                            hasError = true;
+                            errorDetails.push('<strong>Data Market Share</strong> wajib diisi minimal 1 periode bulan beserta data omzet (&gt; 0).');
+                            const marketContainer = form.querySelector('.table-market-share') || form.querySelector('[data-grid="market_share"]');
+                            if (marketContainer && !firstInvalid) {
+                                firstInvalid = marketContainer.querySelector('[data-key="bulan"]') || marketContainer;
+                            }
+                        }
+                    }
                 } else if (currentStep === 1) {
                     // Validasi Step 2 jika diperlukan saat maju ke Step 3
                     const pane2 = panes[1] || document.getElementById('wizardStepPane2');
@@ -5379,6 +5549,17 @@
                                 errorDetails.push(`<strong>${lbl ? lbl.textContent.replace('*', '').trim() : input.name}</strong> wajib diisi.`);
                             }
                         });
+                    }
+
+                    // Validasi Tanggal Berakhir >= Tanggal Mulai (Pasal 4)
+                    if (typeof form._validateContractDates === 'function') {
+                        const areDatesValid = form._validateContractDates(true);
+                        if (!areDatesValid) {
+                            hasError = true;
+                            errorDetails.push('<strong>Tanggal Berakhir</strong> tidak boleh lebih awal dari <strong>Tanggal Mulai</strong>.');
+                            const endInp = form.querySelector('[name="tanggal_berakhir"]');
+                            if (endInp && !firstInvalid) firstInvalid = endInp;
+                        }
                     }
 
                     // Validasi Wajib Minimal 1 Tier Valid pada Target & Incentive Scheme (Pasal 3)
@@ -6243,6 +6424,41 @@
                     if (npwpInput) {
                         npwpInput.focus();
                         npwpInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                    return false;
+                }
+            }
+            if (typeof form._validateContractDates === 'function') {
+                const areDatesValid = form._validateContractDates(true);
+                if (!areDatesValid) {
+                    e.preventDefault();
+                    const overlay = document.getElementById('loadingOverlay');
+                    if (overlay) overlay.classList.remove('active');
+                    if (window.switchWizardStep) {
+                        window.switchWizardStep(1, false);
+                    }
+                    const endInp = form.querySelector('[name="tanggal_berakhir"]');
+                    if (endInp) {
+                        endInp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        endInp.focus();
+                    }
+                    return false;
+                }
+            }
+            if (typeof form._validateMarketShare === 'function') {
+                const isMarketValid = form._validateMarketShare(true);
+                if (!isMarketValid) {
+                    e.preventDefault();
+                    const overlay = document.getElementById('loadingOverlay');
+                    if (overlay) overlay.classList.remove('active');
+                    if (window.switchWizardStep) {
+                        window.switchWizardStep(0, false);
+                    }
+                    const marketContainer = form.querySelector('.table-market-share') || form.querySelector('[data-grid="market_share"]');
+                    if (marketContainer) {
+                        const firstBulan = marketContainer.querySelector('[data-key="bulan"]') || marketContainer;
+                        firstBulan.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        if (typeof firstBulan.focus === 'function') firstBulan.focus();
                     }
                     return false;
                 }
