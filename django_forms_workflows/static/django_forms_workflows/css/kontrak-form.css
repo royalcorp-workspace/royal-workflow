@@ -635,9 +635,10 @@ input[name="kota"][readonly]:focus {
     box-shadow: none !important;
     padding: 0 !important;
     margin: 0 auto !important;
-    font-family: 'Times New Roman', Times, serif;
+    font-family: Arial, 'Liberation Sans', sans-serif;
+    font-size: 11pt;
     color: #111827;
-    line-height: 1.6;
+    line-height: 1.5;
 }
 
 .spk-page-sheet {
@@ -677,7 +678,7 @@ input[name="kota"][readonly]:focus {
 .spk-paper-preview h2,
 .spk-paper-preview h3,
 .spk-paper-preview h4 {
-    font-family: 'Times New Roman', Times, serif;
+    font-family: Arial, 'Liberation Sans', sans-serif;
     font-weight: bold;
 }
 
@@ -689,7 +690,7 @@ input[name="kota"][readonly]:focus {
 .spk-paper-preview th,
 .spk-paper-preview td {
     padding: 6px 8px;
-    font-size: 13px;
+    font-size: 11pt;
 }
 
 /* Corporate Clean Clause Tables (Pasal 3, 6, 7 & PDF) */
@@ -1343,9 +1344,9 @@ table.clause-table td.cell-currency {
     border-radius: 4px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
     padding: clamp(16px, 4vw, 40px);
-    font-family: 'Times New Roman', Times, Georgia, serif;
-    font-size: 14px;
-    line-height: 1.6;
+    font-family: Arial, 'Liberation Sans', sans-serif;
+    font-size: 11pt;
+    line-height: 1.5;
     color: #111827;
     word-break: break-word;
     overflow-wrap: break-word;

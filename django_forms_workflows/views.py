@@ -1548,6 +1548,14 @@ def form_submit(request, slug):
                         from .company_profiles import resolve_company_profile
                         comp_prof = resolve_company_profile(form_data=updated_data, user=request.user)
                         updated_data["perusahaan"] = comp_prof.get("display_name", "PT Anugrah Cemerlang Abadi")
+                    if updated_data.get("tanggal_mulai") and updated_data.get("tanggal_berakhir"):
+                        from .company_profiles import calculate_contract_duration
+                        calc_durasi = calculate_contract_duration(
+                            updated_data.get("tanggal_mulai"),
+                            updated_data.get("tanggal_berakhir"),
+                        )
+                        if calc_durasi:
+                            updated_data["durasi"] = calc_durasi
 
                 if form_def.slug == "pengajuan-biaya":
                     updated_data = _process_pengajuan_biaya_data(updated_data, revision_submission.pk, request)
@@ -1601,10 +1609,18 @@ def form_submit(request, slug):
                     submission.form_data["alur_proses_kontrak"] = "normal"
                 
                 from .company_profiles import (
+                    calculate_contract_duration,
                     format_official_spk_number,
                     get_next_spk_sequence,
                     resolve_company_profile,
                 )
+                if submission.form_data.get("tanggal_mulai") and submission.form_data.get("tanggal_berakhir"):
+                    calc_durasi = calculate_contract_duration(
+                        submission.form_data.get("tanggal_mulai"),
+                        submission.form_data.get("tanggal_berakhir"),
+                    )
+                    if calc_durasi:
+                        submission.form_data["durasi"] = calc_durasi
                 import re
                 cabang = submission.form_data.get("cabang") or "PUSAT"
                 brand = submission.form_data.get("brand") or "LADY"
@@ -3810,6 +3826,7 @@ def submission_detail(request, submission_id):
     can_push_notification = False
     push_target_info = None
     push_cooldown_remaining = 0
+    push_cooldown_until = ""
 
     if (
         getattr(form_def_early, "slug", "") in ("permohonan-kontrak", "pengajuan-biaya", "release-credit-limit")
@@ -3819,7 +3836,9 @@ def submission_detail(request, submission_id):
         push_target_info = resolve_active_stage_push_target(submission)
         if not push_target_info.get("disabled_by_stage"):
             can_push_notification = True
-            push_cooldown_remaining = _get_push_cooldown_remaining(submission.id)
+            _cd_info = _get_push_cooldown_info(submission.id)
+            push_cooldown_remaining = _cd_info["remaining_seconds"]
+            push_cooldown_until = _cd_info["cooldown_until"] or ""
 
     return render(
         request,
@@ -3861,6 +3880,7 @@ def submission_detail(request, submission_id):
             "can_push_notification": can_push_notification,
             "push_target_info": push_target_info,
             "push_cooldown_remaining": push_cooldown_remaining,
+            "push_cooldown_until": push_cooldown_until,
             "can_view_pwvm_section": can_view_pwvm_section,
             "rcl_ctx": rcl_ctx,
         },
@@ -4680,24 +4700,68 @@ def _is_ajax_request(request) -> bool:
     )
 
 
+PUSH_COOLDOWN_SECONDS = 60
+
+
+def _get_push_cooldown_map(submission_ids) -> dict[int, dict]:
+    """Batch-fetch active push notification cooldown info from PostgreSQL AuditLog."""
+    ids = [int(sid) for sid in submission_ids if sid]
+    if not ids:
+        return {}
+
+    now = timezone.now()
+    cutoff = now - timedelta(seconds=PUSH_COOLDOWN_SECONDS)
+    logs = (
+        AuditLog.objects.filter(
+            object_type="FormSubmission",
+            object_id__in=ids,
+            changes__notification_pushed=True,
+            created_at__gte=cutoff,
+        )
+        .order_by("object_id", "-created_at")
+        .values("object_id", "created_at")
+    )
+
+    result = {}
+    server_now_iso = now.isoformat()
+    for row in logs:
+        sid = row["object_id"]
+        if sid in result:
+            continue
+        last_sent = row["created_at"]
+        if not last_sent:
+            continue
+        cooldown_until = last_sent + timedelta(seconds=PUSH_COOLDOWN_SECONDS)
+        remaining = max(0, int(math.ceil(max(0.0, (cooldown_until - now).total_seconds()))))
+        if remaining > 0:
+            result[sid] = {
+                "remaining_seconds": remaining,
+                "cooldown_until": cooldown_until.isoformat(),
+                "server_now": server_now_iso,
+            }
+    return result
+
+
+def _get_push_cooldown_info(submission_id: int) -> dict:
+    """Return cooldown metadata for a single submission from PostgreSQL AuditLog."""
+    cd_map = _get_push_cooldown_map([submission_id])
+    if submission_id in cd_map:
+        return cd_map[submission_id]
+    return {
+        "remaining_seconds": 0,
+        "cooldown_until": None,
+        "server_now": timezone.now().isoformat(),
+    }
+
+
 def _get_push_cooldown_remaining(submission_id: int) -> int:
     """Return remaining seconds (ceiling) for manual push notification cooldown."""
-    from django.core.cache import cache
-
-    cooldown_val = cache.get(f"push_notif_cooldown_{submission_id}")
-    if not cooldown_val:
-        return 0
-    try:
-        sent_at = datetime.fromisoformat(cooldown_val)
-        elapsed = (timezone.now() - sent_at).total_seconds()
-        return max(0, int(math.ceil(max(0.0, 60.0 - elapsed))))
-    except Exception:
-        return 60
+    return _get_push_cooldown_info(submission_id)["remaining_seconds"]
 
 
 def _execute_single_push_notification(submission, user, client_ip: str, custom_note: str = "") -> dict:
-    """Shared helper to validate, enforce 60s cooldown, send reminder, and record AuditLog."""
-    from django.core.cache import cache
+    """Shared helper to validate, lock per-submission, enforce 60s DB cooldown, send reminder, and record AuditLog."""
+    from django.db import transaction
     from .services.contract_notification_service import send_manual_stage_reminder
 
     form_def = submission.form_definition
@@ -4707,52 +4771,77 @@ def _execute_single_push_notification(submission, user, client_ip: str, custom_n
     if submission.status not in ["pending_approval", "submitted"]:
         return {"success": False, "status_code": 400, "message": "Push notifikasi hanya dapat dikirimkan untuk pengajuan yang sedang aktif berjalan."}
 
-    cooldown_key = f"push_notif_cooldown_{submission.id}"
-    remaining = _get_push_cooldown_remaining(submission.id)
-    if remaining > 0:
+    with transaction.atomic():
+        locked_sub = FormSubmission.objects.select_for_update().get(pk=submission.pk)
+        if locked_sub.status not in ["pending_approval", "submitted"]:
+            return {
+                "success": False,
+                "status_code": 400,
+                "message": "Push notifikasi hanya dapat dikirimkan untuk pengajuan yang sedang aktif berjalan.",
+            }
+
+        cd_info = _get_push_cooldown_info(locked_sub.id)
+        remaining = cd_info["remaining_seconds"]
+        if remaining > 0:
+            return {
+                "success": False,
+                "cooldown": True,
+                "cooldown_remaining": remaining,
+                "remaining_seconds": remaining,
+                "cooldown_until": cd_info["cooldown_until"],
+                "server_now": cd_info["server_now"],
+                "status_code": 429,
+                "message": f"Pengingat baru saja dikirimkan. Mohon tunggu {remaining} detik sebelum mengirimkan push notifikasi berikutnya.",
+            }
+
+        try:
+            result = send_manual_stage_reminder(locked_sub, user, custom_note=custom_note)
+        except Exception as exc:
+            logger.exception("Error sending manual push notification for submission #%s: %s", locked_sub.id, exc)
+            return {
+                "success": False,
+                "status_code": 500,
+                "message": "Gagal mengirimkan push notifikasi pengingat. Silakan coba lagi.",
+            }
+
+        if result.get("success"):
+            audit_log = AuditLog.objects.create(
+                action="comment",
+                object_type="FormSubmission",
+                object_id=locked_sub.id,
+                user=user,
+                user_ip=client_ip,
+                comments=(
+                    f"Sales Support ({user.get_full_name() or user.username}) "
+                    f"mengirimkan pengingat manual ke {result.get('stage_label', 'Stage Aktif')} "
+                    f"({result.get('recipient_summary', '-')})."
+                ),
+                changes={
+                    "notification_pushed": True,
+                    "target": result.get("stage_label"),
+                    "custom_note": custom_note or "",
+                },
+            )
+            sent_at = audit_log.created_at or timezone.now()
+            cooldown_until = sent_at + timedelta(seconds=PUSH_COOLDOWN_SECONDS)
+            return {
+                "success": True,
+                "status_code": 200,
+                "cooldown_remaining": PUSH_COOLDOWN_SECONDS,
+                "remaining_seconds": PUSH_COOLDOWN_SECONDS,
+                "cooldown_until": cooldown_until.isoformat(),
+                "server_now": sent_at.isoformat(),
+                "message": result["message"],
+                "stage_label": result.get("stage_label", ""),
+                "recipient_summary": result.get("recipient_summary", ""),
+                "recipient_emails": result.get("recipient_emails", []),
+            }
+
         return {
             "success": False,
-            "cooldown": True,
-            "cooldown_remaining": remaining,
-            "status_code": 429,
-            "message": f"Pengingat baru saja dikirimkan. Mohon tunggu {remaining} detik sebelum mengirimkan push notifikasi berikutnya.",
+            "status_code": 400,
+            "message": result.get("message", "Gagal mengirimkan push notifikasi pengingat."),
         }
-
-    result = send_manual_stage_reminder(submission, user, custom_note=custom_note)
-    if result.get("success"):
-        cache.set(cooldown_key, timezone.now().isoformat(), timeout=60)
-        AuditLog.objects.create(
-            action="comment",
-            object_type="FormSubmission",
-            object_id=submission.id,
-            user=user,
-            user_ip=client_ip,
-            comments=(
-                f"Sales Support ({user.get_full_name() or user.username}) "
-                f"mengirimkan pengingat manual ke {result.get('stage_label', 'Stage Aktif')} "
-                f"({result.get('recipient_summary', '-')})."
-            ),
-            changes={
-                "notification_pushed": True,
-                "target": result.get("stage_label"),
-                "custom_note": custom_note or "",
-            },
-        )
-        return {
-            "success": True,
-            "status_code": 200,
-            "cooldown_remaining": 60,
-            "message": result["message"],
-            "stage_label": result.get("stage_label", ""),
-            "recipient_summary": result.get("recipient_summary", ""),
-            "recipient_emails": result.get("recipient_emails", []),
-        }
-
-    return {
-        "success": False,
-        "status_code": 400,
-        "message": result.get("message", "Gagal mengirimkan push notifikasi pengingat."),
-    }
 
 
 @login_required
@@ -4865,6 +4954,9 @@ def bulk_push_stage_notifications(request):
             details.append({
                 "submission_id": sid,
                 "success": True,
+                "remaining_seconds": res.get("remaining_seconds", PUSH_COOLDOWN_SECONDS),
+                "cooldown_remaining": res.get("cooldown_remaining", PUSH_COOLDOWN_SECONDS),
+                "cooldown_until": res.get("cooldown_until"),
                 "stage_label": res.get("stage_label", ""),
                 "recipient_summary": res.get("recipient_summary", ""),
             })
@@ -4873,6 +4965,10 @@ def bulk_push_stage_notifications(request):
             details.append({
                 "submission_id": sid,
                 "success": False,
+                "cooldown": bool(res.get("cooldown")),
+                "remaining_seconds": res.get("remaining_seconds", 0),
+                "cooldown_remaining": res.get("cooldown_remaining", 0),
+                "cooldown_until": res.get("cooldown_until"),
                 "reason": res.get("message", "Dilewati."),
             })
 
@@ -7440,7 +7536,9 @@ def form_preview_pdf(request, slug):
     # 1. Generate PDF bytes via EMeteraiService (canonical ReportLab engine)
     try:
         from .services.ematerai import EMeteraiService
-        pdf_bytes, page_count = EMeteraiService.generate_spk_pdf_bytes(temp_submission)
+        pdf_bytes, page_count = EMeteraiService.generate_spk_pdf_bytes(
+            temp_submission, show_emeterai_placeholder=True
+        )
         if pdf_bytes and pdf_bytes.startswith(b"%PDF"):
             response = HttpResponse(pdf_bytes, content_type="application/pdf")
             response["Content-Disposition"] = f'inline; filename="{filename}"'
@@ -7852,7 +7950,9 @@ def submission_pdf(request, submission_id, filename=None):
     if form_def.slug == "permohonan-kontrak":
         try:
             from .services.ematerai import EMeteraiService
-            pdf_bytes, page_count = EMeteraiService.generate_spk_pdf_bytes(submission)
+            pdf_bytes, page_count = EMeteraiService.generate_spk_pdf_bytes(
+                submission, show_emeterai_placeholder=False
+            )
             if pdf_bytes and pdf_bytes.startswith(b"%PDF"):
                 response = FileResponse(
                     io.BytesIO(pdf_bytes),
@@ -7983,7 +8083,9 @@ def submission_pdf(request, submission_id, filename=None):
         )
         try:
             from .services.ematerai import EMeteraiService
-            pdf_bytes, _ = EMeteraiService.generate_spk_pdf_bytes(submission)
+            pdf_bytes, _ = EMeteraiService.generate_spk_pdf_bytes(
+                submission, show_emeterai_placeholder=False
+            )
             if pdf_bytes and pdf_bytes.startswith(b"%PDF"):
                 response = FileResponse(
                     io.BytesIO(pdf_bytes),
@@ -10253,12 +10355,17 @@ def approval_inbox_ajax(request):
     # Defer heavy jsonb TOAST column when neither custom columns nor Kontrak Toko row renderer access form_data
     if not extra_fields and form_slug and form_slug != "permohonan-kontrak":
         page_qs = page_qs.defer("submission__form_data")
-    page_qs = page_qs[start : start + length]
+    page_tasks = list(page_qs[start : start + length])
 
     # --- Serialise ---
     can_push_user = _user_can_push_notifications(request.user)
+    push_cooldown_map = (
+        _get_push_cooldown_map([t.submission_id for t in page_tasks])
+        if can_push_user and page_tasks
+        else {}
+    )
     data = []
-    for task in page_qs:
+    for task in page_tasks:
         sub = task.submission
         wf = getattr(sub.form_definition, "workflow", None)
         can_exp = wf and (wf.allow_bulk_export or wf.allow_bulk_pdf_export)
@@ -10421,12 +10528,19 @@ def approval_inbox_ajax(request):
             push_url = reverse("forms_workflows:push_stage_notification", args=[sub.id])
             spk_label = escape((sub.form_data or {}).get("nomor_spk") or f"SPK #{sub.id}")
             toko_label = escape((sub.form_data or {}).get("nama_toko") or "Mitra Toko")
+            cd_info = push_cooldown_map.get(sub.id) or {}
+            cd_rem = int(cd_info.get("remaining_seconds") or 0)
+            cd_until = escape(cd_info.get("cooldown_until") or "")
+            cd_disabled = " disabled" if cd_rem > 0 else ""
+            cd_label = f"Push ({cd_rem}s)" if cd_rem > 0 else "Push"
             push_btn = (
                 f'<button type="button" class="btn btn-sm btn-outline-warning text-dark fw-semibold ms-1 js-btn-push-notif" '
                 f'data-submission-id="{sub.id}" data-push-url="{push_url}" '
                 f'data-spk="{spk_label}" data-toko="{toko_label}" '
+                f'data-cooldown-remaining="{cd_rem}" data-cooldown-until="{cd_until}"'
+                f'{cd_disabled} '
                 f'title="Push Notifikasi pengingat ke PIC stage aktif">'
-                f'<i class="bi bi-bell-fill"></i> Push</button>'
+                f'<i class="bi bi-bell-fill"></i> {cd_label}</button>'
             )
             action_btn = f"{action_btn}{push_btn}"
 

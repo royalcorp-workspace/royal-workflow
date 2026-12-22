@@ -716,8 +716,8 @@ class Command(BaseCommand):
     margin: 10mm 15mm 14mm 15mm;
     @bottom-center {
         content: "- " counter(page) " -";
-        font-family: 'Times New Roman', serif;
-        font-size: 9pt;
+        font-family: Arial, 'Liberation Sans', sans-serif;
+        font-size: 11pt;
         color: #334155;
     }
 }
@@ -725,15 +725,15 @@ class Command(BaseCommand):
     box-sizing: border-box;
 }
 </style>
-<div class="spk-paper-preview contract-paper-pages" style="font-family: 'Times New Roman', Times, serif; font-size: 13.5px; line-height: 1.5; color: #111827; max-width: 820px; margin: 0 auto;">
+<div class="spk-paper-preview contract-paper-pages" style="font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; line-height: 1.5; color: #111827; max-width: 820px; margin: 0 auto;">
     <!-- ==================== HALAMAN 1 (STANDARD) ==================== -->
     <div class="spk-page-sheet">
         <div class="spk-page-content">
             <!-- KOP SURAT RESMI -->
             <div style="text-align: center; margin-bottom: 20px;">
                 <div style="margin-bottom: 8px;">{company_header_logo}</div>
-                <h2 style="font-size: 16px; font-weight: bold; margin: 0; text-transform: uppercase; letter-spacing: 0.5px;">SURAT PERJANJIAN KERJASAMA</h2>
-                <div style="font-size: 13.5px; font-weight: bold; margin-top: 4px;">{nomor_spk}</div>
+                <h2 style="font-size: 13pt; font-weight: bold; margin: 0; text-transform: uppercase; letter-spacing: 0.5px;">SURAT PERJANJIAN KERJASAMA</h2>
+                <div style="font-size: 11pt; font-weight: bold; margin-top: 4px;">{nomor_spk}</div>
             </div>
 
             <!-- IDENTITAS PARA PIHAK -->
@@ -848,7 +848,7 @@ class Command(BaseCommand):
                 Pembayaran dianggap sah apabila dana telah masuk ke rekening <strong>{perusahaan}</strong>, dengan nomer rekening sbb :
             </p>
             <div style="text-align: center; margin: 6px 0;">
-                <table style="margin: 0 auto; border-collapse: collapse; border: none; font-size: 13px; font-weight: bold;">
+                <table style="margin: 0 auto; border-collapse: collapse; border: none; font-size: 11pt; font-weight: bold;">
                     <tr>
                         <td style="padding: 1px 4px; text-align: left; width: 75px; border: none;">AN</td>
                         <td style="padding: 1px 4px; text-align: center; width: 15px; border: none;">:</td>
@@ -946,8 +946,8 @@ class Command(BaseCommand):
     margin: 10mm 15mm 14mm 15mm;
     @bottom-center {
         content: "- " counter(page) " -";
-        font-family: 'Times New Roman', serif;
-        font-size: 9pt;
+        font-family: Arial, 'Liberation Sans', sans-serif;
+        font-size: 11pt;
         color: #334155;
     }
 }
@@ -955,15 +955,15 @@ class Command(BaseCommand):
     box-sizing: border-box;
 }
 </style>
-<div class="spk-paper-preview contract-paper-pages" style="font-family: 'Times New Roman', Times, serif; font-size: 13.5px; line-height: 1.5; color: #111827; max-width: 820px; margin: 0 auto;">
+<div class="spk-paper-preview contract-paper-pages" style="font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; line-height: 1.5; color: #111827; max-width: 820px; margin: 0 auto;">
     <!-- ==================== HALAMAN 1 (SUPPORT PROMOSI) ==================== -->
     <div class="spk-page-sheet">
         <div class="spk-page-content">
             <!-- KOP SURAT RESMI -->
             <div style="text-align: center; margin-bottom: 20px;">
                 <div style="margin-bottom: 8px;">{company_header_logo}</div>
-                <h2 style="font-size: 16px; font-weight: bold; margin: 0; text-transform: uppercase; letter-spacing: 0.5px;">SURAT PERJANJIAN KERJASAMA</h2>
-                <div style="font-size: 13.5px; font-weight: bold; margin-top: 4px;">{nomor_spk}</div>
+                <h2 style="font-size: 13pt; font-weight: bold; margin: 0; text-transform: uppercase; letter-spacing: 0.5px;">SURAT PERJANJIAN KERJASAMA</h2>
+                <div style="font-size: 11pt; font-weight: bold; margin-top: 4px;">{nomor_spk}</div>
             </div>
 
             <!-- IDENTITAS PARA PIHAK -->
@@ -1052,12 +1052,12 @@ class Command(BaseCommand):
                 <strong>Pihak Pertama</strong> memberikan kompensasi Insentive Reward kepada <strong>Pihak Kedua</strong> saat perjanjian ini berakhir dan seluruh kewajiban <strong>Pihak Kedua</strong> kepada <strong>Pihak Pertama</strong> telah selesai atau <strong>LUNAS</strong>.<br>
                 Adapun rincian perhitungan insentif adalah sebagai berikut :
             </p>
-            <div style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 8px 12px; margin-bottom: 10px; text-align: justify; font-size: 13px; line-height: 1.5;">
+            <div style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 8px 12px; margin-bottom: 10px; text-align: justify; font-size: 11pt; line-height: 1.5;">
                 {narasi_perhitungan_pasal7}
             </div>
             <div style="margin-left: 15px; margin-bottom: 14px;">
                 <p style="margin: 3px 0;">• Target Rp. {target_per_periode} per {frekuensi_bulan} Bulan mendapatkan reward (support promosi) {reward_rate}</p>
-                <table style="width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 13px;">
+                <table style="width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 11pt;">
                     <tr>
                         <td style="width: 220px; padding: 2px 0;">Insentive Reward</td>
                         <td style="width: 18px; text-align: center; padding: 2px 0;">=</td>
@@ -1101,7 +1101,7 @@ class Command(BaseCommand):
                 Pembayaran dianggap sah apabila dana telah masuk ke rekening <strong>{perusahaan}</strong>, dengan nomer rekening sbb :
             </p>
             <div style="text-align: center; margin: 8px 0;">
-                <table style="margin: 0 auto; border-collapse: collapse; border: none; font-size: 13.5px; font-weight: bold;">
+                <table style="margin: 0 auto; border-collapse: collapse; border: none; font-size: 11pt; font-weight: bold;">
                     <tr>
                         <td style="padding: 1px 4px; text-align: left; width: 75px; border: none;">AN</td>
                         <td style="padding: 1px 4px; text-align: center; width: 15px; border: none;">:</td>
@@ -1663,6 +1663,8 @@ class Command(BaseCommand):
                     {"komponen": "MD1", "nilai": "40%", "tipe": "Persentase", "keterangan": "—"},
                     {"komponen": "MD2", "nilai": "10%", "tipe": "Persentase", "keterangan": "—"},
                     {"komponen": "MTOP", "nilai": "5%",  "tipe": "Persentase", "keterangan": "(TOP)"},
+                    {"komponen": "MD4", "nilai": "5%", "tipe": "Persentase", "keterangan": "(Special Price)"},
+                    {"komponen": "MTHMT", "nilai": "0%", "tipe": "Persentase", "keterangan": "Program Thematic Yang Berlaku"},
                 ]),
                 "help_text": "Tabel dinamis rincian komponen potongan harga reguler.",
             },

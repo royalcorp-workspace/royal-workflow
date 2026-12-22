@@ -182,7 +182,7 @@
             <span class="review-section-title">3. Ketentuan Kontrak &amp; Komersial</span>
           </div>
           <span class="review-section-meta text-muted small font-monospace">
-            {% if 'Bulan' in form_data.durasi %}{{ form_data.durasi }}{% elif form_data.durasi %}{{ form_data.durasi }} Bulan{% else %}12 Bulan{% endif %} &middot; TOP {{ form_data.top|default:"30" }} Hari
+            {% if 'Tahun' in form_data.durasi or 'Bulan' in form_data.durasi %}{{ form_data.durasi }}{% elif form_data.durasi %}{{ form_data.durasi }} Bulan{% else %}12 Bulan{% endif %} &middot; TOP {{ form_data.top|default:"30" }} Hari
           </span>
         </div>
       </button>

@@ -1042,7 +1042,11 @@ class DocumentTemplate(models.Model):
             get_brand_default_discount_rows,
         )
         context["brand"] = format_canonical_brand_name(form_data.get("brand") or context.get("brand", ""))
-        context["durasi"] = normalize_contract_duration(form_data.get("durasi") or context.get("durasi", ""))
+        context["durasi"] = normalize_contract_duration(
+            form_data.get("durasi") or context.get("durasi", ""),
+            start_val=form_data.get("tanggal_mulai"),
+            end_val=form_data.get("tanggal_berakhir"),
+        )
         # Standardisasi seluruh format tanggal kontrak legal ("DD MMMM YYYY")
         context["tanggal_mulai"] = format_date_indonesia(form_data.get("tanggal_mulai"))
         context["tanggal_berakhir"] = format_date_indonesia(form_data.get("tanggal_berakhir"))
@@ -1203,15 +1207,15 @@ class DocumentTemplate(models.Model):
                 t_ket = r.get("keterangan") or "—"
                 t_rows_html += f"""
                     <tr>
-                        <td style="padding: 6px 10px; font-size: 13px; border: 1px solid #cbd5e1; text-align: center; font-variant-numeric: tabular-nums; font-weight: 500;">{t_bln}</td>
-                        <td style="padding: 6px 10px; font-size: 13px; border: 1px solid #cbd5e1; text-align: center;">{t_pajak}</td>
-                        <td style="padding: 6px 10px; font-size: 13px; border: 1px solid #cbd5e1; text-align: center;">{t_inc}</td>
-                        <td style="padding: 6px 10px; font-size: 13px; border: 1px solid #cbd5e1; text-align: center;">{t_ket}</td>
+                        <td style="padding: 6px 10px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; text-align: center; font-variant-numeric: tabular-nums; font-weight: 500;">{t_bln}</td>
+                        <td style="padding: 6px 10px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; text-align: center;">{t_pajak}</td>
+                        <td style="padding: 6px 10px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; text-align: center;">{t_inc}</td>
+                        <td style="padding: 6px 10px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; text-align: center;">{t_ket}</td>
                     </tr>
                 """
             context["target_incentive_table"] = f"""
                 <div style="margin: 8px 0 14px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; font-size: 13px; margin: 0 auto;">
+                    <table style="width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; margin: 0 auto;">
                         <thead>
                             <tr style="background-color: #f1f5f9; color: #1e293b; font-weight: 600;">
                                 <th style="padding: 7px 10px; border: 1px solid #cbd5e1; text-align: center;">Target Bulanan</th>
@@ -1233,17 +1237,17 @@ class DocumentTemplate(models.Model):
         for mr in matrix_rows:
             m_rows_html += f"""
                 <tr>
-                    <td style="padding: 5px 8px; font-size: 12.5px; border: 1px solid #cbd5e1; text-align: left; font-weight: 500; font-variant-numeric: tabular-nums;">{mr['target_tahunan_fmt']}</td>
-                    <td style="padding: 5px 6px; font-size: 12.5px; border: 1px solid #cbd5e1; text-align: center; font-variant-numeric: tabular-nums;">{mr['incentive_pct_str']}</td>
-                    <td style="padding: 5px 8px; font-size: 12.5px; border: 1px solid #cbd5e1; text-align: right; font-variant-numeric: tabular-nums;">{mr['incentive_val_fmt']}</td>
-                    <td style="padding: 5px 6px; font-size: 12.5px; border: 1px solid #cbd5e1; text-align: center; font-variant-numeric: tabular-nums;">{mr['pph_pct_str']}</td>
-                    <td style="padding: 5px 8px; font-size: 12.5px; border: 1px solid #cbd5e1; text-align: right; font-variant-numeric: tabular-nums;">{mr['pph_val_fmt']}</td>
-                    <td style="padding: 5px 8px; font-size: 12.5px; border: 1px solid #cbd5e1; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums;">{mr['netto_val_fmt']}</td>
+                    <td style="padding: 5px 8px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; text-align: left; font-weight: 500; font-variant-numeric: tabular-nums;">{mr['target_tahunan_fmt']}</td>
+                    <td style="padding: 5px 6px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; text-align: center; font-variant-numeric: tabular-nums;">{mr['incentive_pct_str']}</td>
+                    <td style="padding: 5px 8px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; text-align: right; font-variant-numeric: tabular-nums;">{mr['incentive_val_fmt']}</td>
+                    <td style="padding: 5px 6px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; text-align: center; font-variant-numeric: tabular-nums;">{mr['pph_pct_str']}</td>
+                    <td style="padding: 5px 8px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; text-align: right; font-variant-numeric: tabular-nums;">{mr['pph_val_fmt']}</td>
+                    <td style="padding: 5px 8px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums;">{mr['netto_val_fmt']}</td>
                 </tr>
             """
         context["incentive_matrix_table"] = f"""
             <div style="margin: 8px auto; width: 100%; text-align: center; overflow-x: auto;">
-                <table style="width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; font-size: 12.5px; margin: 0 auto;">
+                <table style="width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; margin: 0 auto;">
                     <thead>
                         <tr style="background-color: #f1f5f9; color: #1e293b; font-weight: 600;">
                             <th rowspan="2" style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: center; width: 140px;">Target Tahunan</th>
@@ -1316,15 +1320,15 @@ class DocumentTemplate(models.Model):
                 d_align_ket = "text-align: center;"
                 d_rows_html += f"""
                     <tr>
-                        <td style="padding: 6px 10px; font-size: 13px; border: 1px solid #cbd5e1; text-align: left;">{d_komp}</td>
-                        <td style="padding: 6px 10px; font-size: 13px; border: 1px solid #cbd5e1; text-align: center; font-variant-numeric: tabular-nums;">{d_val}</td>
-                        <td style="padding: 6px 10px; font-size: 13px; border: 1px solid #cbd5e1; text-align: center;">{d_tipe}</td>
-                        <td style="padding: 6px 10px; font-size: 13px; border: 1px solid #cbd5e1; {d_align_ket}">{d_ket}</td>
+                        <td style="padding: 6px 10px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; text-align: left;">{d_komp}</td>
+                        <td style="padding: 6px 10px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; text-align: center; font-variant-numeric: tabular-nums;">{d_val}</td>
+                        <td style="padding: 6px 10px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; text-align: center;">{d_tipe}</td>
+                        <td style="padding: 6px 10px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; {d_align_ket}">{d_ket}</td>
                     </tr>
                 """
             context["discount_scheme_table"] = f"""
                 <div style="margin: 8px 0 14px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; font-size: 13px; margin: 0 auto;">
+                    <table style="width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; margin: 0 auto;">
                         <thead>
                             <tr style="background-color: #f1f5f9; color: #1e293b; font-weight: 600;">
                                 <th style="padding: 7px 10px; border: 1px solid #cbd5e1; text-align: center;">Komponen</th>
@@ -1396,7 +1400,11 @@ class DocumentTemplate(models.Model):
 
         # Incentive calculation variables and official narrative text (Revisi Poin 11)
         is_support_tpl = "Support" in self.name or form_data.get("is_support_provided") in (True, "True", "true", "1", 1, "on")
-        durasi_val = context.get("durasi") or normalize_contract_duration(form_data.get("durasi") or "12 Bulan")
+        durasi_val = context.get("durasi") or normalize_contract_duration(
+            form_data.get("durasi") or "12 Bulan",
+            start_val=form_data.get("tanggal_mulai"),
+            end_val=form_data.get("tanggal_berakhir"),
+        )
 
         incentive_calc = calculate_spk_incentive_breakdown(form_data, is_support=is_support_tpl)
         context["frekuensi_bulan"] = incentive_calc["frekuensi_bulan"]

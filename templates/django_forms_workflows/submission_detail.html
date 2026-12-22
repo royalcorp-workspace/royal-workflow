@@ -411,11 +411,12 @@
                     data-bs-toggle="modal" 
                     data-bs-target="#pushNotificationModal"
                     data-cooldown-remaining="{{ push_cooldown_remaining|default:0 }}"
+                    data-cooldown-until="{{ push_cooldown_until|default:'' }}"
                     title="Kirim pengingat manual ke PIC stage aktif saat ini"
                     {% if push_cooldown_remaining > 0 %}disabled{% endif %}>
               <i class="bi bi-bell-fill text-warning"></i>
-              <span>Push Notifikasi</span>
-              <span id="pushNotifCooldownBadge" class="badge bg-secondary ms-1{% if not push_cooldown_remaining or push_cooldown_remaining <= 0 %} d-none{% endif %}">{% if push_cooldown_remaining > 0 %}{{ push_cooldown_remaining }}s{% endif %}</span>
+              <span id="btnPushNotifTriggerLabel">{% if push_cooldown_remaining > 0 %}Kirim Ulang ({{ push_cooldown_remaining }}s){% else %}Push Notifikasi{% endif %}</span>
+              <span id="pushNotifCooldownBadge" class="badge bg-secondary ms-1 d-none"></span>
             </button>
           {% endif %}
           {% if is_approver_user %}
@@ -1488,6 +1489,7 @@
 
     // Realtime cooldown countdown & smooth AJAX submit for Push Notifikasi
     const pushTriggerBtn = document.getElementById('btnPushNotifTrigger');
+    const pushTriggerLabel = document.getElementById('btnPushNotifTriggerLabel');
     const pushCooldownBadge = document.getElementById('pushNotifCooldownBadge');
     const pushForm = document.getElementById('pushNotificationForm');
     const pushModalEl = document.getElementById('pushNotificationModal');
@@ -1527,14 +1529,12 @@
         pushTriggerBtn.dataset.cooldownRemaining = String(remaining);
         pushTriggerBtn.disabled = remaining > 0;
       }
+      if (pushTriggerLabel) {
+        pushTriggerLabel.textContent = remaining > 0 ? ('Kirim Ulang (' + remaining + 's)') : 'Push Notifikasi';
+      }
       if (pushCooldownBadge) {
-        if (remaining > 0) {
-          pushCooldownBadge.textContent = remaining + 's';
-          pushCooldownBadge.classList.remove('d-none');
-        } else {
-          pushCooldownBadge.textContent = '';
-          pushCooldownBadge.classList.add('d-none');
-        }
+        pushCooldownBadge.textContent = '';
+        pushCooldownBadge.classList.add('d-none');
       }
       if (pushBtn) {
         pushBtn.disabled = remaining > 0;
@@ -1597,6 +1597,7 @@
           pushModalAlert.textContent = '';
         }
         pushBtn.disabled = true;
+        if (pushTriggerBtn) pushTriggerBtn.disabled = true;
         pushBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> Mengirim Pengingat...';
 
         try {
@@ -1619,13 +1620,13 @@
               bootstrap.Modal.getOrCreateInstance(pushModalEl).hide();
             }
             showPushNotifFeedbackBanner(data.message || 'Push notifikasi pengingat berhasil dikirimkan.', 'success');
-            startPushCooldownCountdown(data.cooldown_remaining || 60);
+            startPushCooldownCountdown(data.remaining_seconds || data.cooldown_remaining || 60);
           } else if (resp.status === 429 || data.cooldown) {
             if (pushModalEl && window.bootstrap && bootstrap.Modal) {
               bootstrap.Modal.getOrCreateInstance(pushModalEl).hide();
             }
             showPushNotifFeedbackBanner(data.message || 'Mohon tunggu sebelum mengirim pengingat berikutnya.', 'warning');
-            startPushCooldownCountdown(data.cooldown_remaining || 60);
+            startPushCooldownCountdown(data.remaining_seconds || data.cooldown_remaining || 60);
           } else {
             if (pushModalAlert) {
               pushModalAlert.textContent = data.message || 'Gagal mengirimkan push notifikasi pengingat.';

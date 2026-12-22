@@ -29,6 +29,52 @@ from reportlab.lib import colors
 logger = logging.getLogger(__name__)
 
 
+_SPK_FONT_REGISTERED = False
+_SPK_FONT_REGULAR = "LiberationSans"
+_SPK_FONT_BOLD = "LiberationSans-Bold"
+
+
+def _ensure_spk_fonts():
+    """Register Liberation Sans TTF (metric-compatible with Arial) once for ReportLab."""
+    global _SPK_FONT_REGISTERED, _SPK_FONT_REGULAR, _SPK_FONT_BOLD
+    if _SPK_FONT_REGISTERED:
+        return _SPK_FONT_REGULAR, _SPK_FONT_BOLD
+    try:
+        import os
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.ttfonts import TTFont
+
+        font_dir = "/usr/share/fonts/truetype/liberation"
+        reg_path = os.path.join(font_dir, "LiberationSans-Regular.ttf")
+        bold_path = os.path.join(font_dir, "LiberationSans-Bold.ttf")
+        ital_path = os.path.join(font_dir, "LiberationSans-Italic.ttf")
+        bi_path = os.path.join(font_dir, "LiberationSans-BoldItalic.ttf")
+
+        if all(os.path.exists(p) for p in (reg_path, bold_path, ital_path, bi_path)):
+            if "LiberationSans" not in pdfmetrics.getRegisteredFontNames():
+                pdfmetrics.registerFont(TTFont("LiberationSans", reg_path))
+                pdfmetrics.registerFont(TTFont("LiberationSans-Bold", bold_path))
+                pdfmetrics.registerFont(TTFont("LiberationSans-Italic", ital_path))
+                pdfmetrics.registerFont(TTFont("LiberationSans-BoldItalic", bi_path))
+                pdfmetrics.registerFontFamily(
+                    "LiberationSans",
+                    normal="LiberationSans",
+                    bold="LiberationSans-Bold",
+                    italic="LiberationSans-Italic",
+                    boldItalic="LiberationSans-BoldItalic",
+                )
+            _SPK_FONT_REGULAR = "LiberationSans"
+            _SPK_FONT_BOLD = "LiberationSans-Bold"
+        else:
+            _SPK_FONT_REGULAR = "Helvetica"
+            _SPK_FONT_BOLD = "Helvetica-Bold"
+    except Exception:
+        _SPK_FONT_REGULAR = "Helvetica"
+        _SPK_FONT_BOLD = "Helvetica-Bold"
+    _SPK_FONT_REGISTERED = True
+    return _SPK_FONT_REGULAR, _SPK_FONT_BOLD
+
+
 class NumberedCanvas(canvas.Canvas):
     """
     Two-pass dynamic canvas:
@@ -55,7 +101,8 @@ class NumberedCanvas(canvas.Canvas):
     def draw_page_decorations(self, page_count):
         self.saveState()
         # Footer: - %d - on bottom center
-        self.setFont("Times-Roman", 9)
+        font_reg, _ = _ensure_spk_fonts()
+        self.setFont(font_reg, 9)
         self.setFillColor(colors.HexColor("#334155"))
         page_text = f"- {self._pageNumber} -"
         self.drawCentredString(595.28 / 2.0, 16, page_text)
@@ -180,17 +227,29 @@ class EMeteraiService:
         return (llx, lly, urx, ury)
 
     @classmethod
-    def generate_spk_pdf_bytes(cls, submission, for_stamping: bool = False) -> Tuple[bytes, int]:
+    def generate_spk_pdf_bytes(
+        cls,
+        submission,
+        for_stamping: bool = False,
+        show_emeterai_placeholder: Optional[bool] = None,
+    ) -> Tuple[bytes, int]:
         """
         Generate in-memory PDF bytes of the SPK contract and return (pdf_bytes, page_count).
         For permohonan-kontrak, directly uses high-fidelity ReportLab generator to guarantee
         exact NumberedCanvas pagination (- %d -) and pixel-perfect e-meterai placement.
+        The blue e-Meterai placeholder box is ONLY rendered when ``show_emeterai_placeholder=True``
+        (and never when ``for_stamping=True``); download/final PDFs default to clean blank space.
         For other forms, uses DocumentTemplate + WeasyPrint with ReportLab fallback.
         """
+        effective_show_placeholder = bool(show_emeterai_placeholder) and not for_stamping
         form_def = getattr(submission, "form_definition", None)
         if form_def and getattr(form_def, "slug", "") == "permohonan-kontrak":
             # Permohonan Kontrak: Prioritaskan ReportLab engine murni
-            pdf_bytes = cls._generate_reportlab_spk_pdf(submission, for_stamping=for_stamping)
+            pdf_bytes = cls._generate_reportlab_spk_pdf(
+                submission,
+                for_stamping=for_stamping,
+                show_emeterai_placeholder=effective_show_placeholder,
+            )
             page_count = cls._get_pdf_page_count(pdf_bytes)
             return pdf_bytes, page_count
 
@@ -219,7 +278,11 @@ class EMeteraiService:
             )
 
         # 2. Fallback to ReportLab pure python generator
-        pdf_bytes = cls._generate_reportlab_spk_pdf(submission, for_stamping=for_stamping)
+        pdf_bytes = cls._generate_reportlab_spk_pdf(
+            submission,
+            for_stamping=for_stamping,
+            show_emeterai_placeholder=effective_show_placeholder,
+        )
         page_count = cls._get_pdf_page_count(pdf_bytes)
         return pdf_bytes, page_count
 
@@ -235,7 +298,12 @@ class EMeteraiService:
             return 1
 
     @classmethod
-    def _generate_reportlab_spk_pdf(cls, submission, for_stamping: bool = False) -> bytes:
+    def _generate_reportlab_spk_pdf(
+        cls,
+        submission,
+        for_stamping: bool = False,
+        show_emeterai_placeholder: bool = False,
+    ) -> bytes:
         """
         High-fidelity corporate ReportLab generator for SPK document.
         Produces an official multi-page A4 PDF matching DocumentTemplate ID 1:
@@ -272,6 +340,7 @@ class EMeteraiService:
             get_company_logo_abs_path,
             format_official_spk_number,
             format_date_indonesia,
+            normalize_contract_duration,
             build_spk_incentive_matrix_data,
             get_brand_default_discount_rows,
         )
@@ -287,20 +356,21 @@ class EMeteraiService:
             pagesize=A4,
             leftMargin=45,
             rightMargin=45,
-            topMargin=26,
-            bottomMargin=26,
+            topMargin=60,
+            bottomMargin=28,
             title=str(spk_title),
             author=perusahaan or "PT Royal Abadi Sejahtera",
         )
 
         styles = getSampleStyleSheet()
+        font_reg, font_bold = _ensure_spk_fonts()
 
         title_style = ParagraphStyle(
             "SPKTitle",
             parent=styles["Heading1"],
-            fontName="Times-Bold",
-            fontSize=12.5,
-            leading=15,
+            fontName=font_bold,
+            fontSize=13,
+            leading=16,
             alignment=1,  # Center
             textColor=colors.HexColor("#111827"),
             spaceAfter=2,
@@ -309,9 +379,9 @@ class EMeteraiService:
         subtitle_style = ParagraphStyle(
             "SPKSubtitle",
             parent=styles["Normal"],
-            fontName="Times-Bold",
-            fontSize=10,
-            leading=12.5,
+            fontName=font_bold,
+            fontSize=11,
+            leading=14,
             alignment=1,  # Center
             textColor=colors.HexColor("#111827"),
             spaceAfter=8,
@@ -320,96 +390,96 @@ class EMeteraiService:
         bab_heading_style = ParagraphStyle(
             "SPKBabHeading",
             parent=styles["Normal"],
-            fontName="Times-Bold",
-            fontSize=9.5,
-            leading=12,
+            fontName=font_bold,
+            fontSize=11,
+            leading=14,
             alignment=1,  # Center
             textColor=colors.HexColor("#111827"),
-            spaceBefore=6.5,
-            spaceAfter=1.5,
+            spaceBefore=7,
+            spaceAfter=2,
             keepWithNext=True,
         )
         pasal_heading_style = ParagraphStyle(
             "SPKPasalHeading",
             parent=styles["Normal"],
-            fontName="Times-Bold",
-            fontSize=9.5,
-            leading=12,
+            fontName=font_bold,
+            fontSize=11,
+            leading=14,
             alignment=1,  # Center
             textColor=colors.HexColor("#111827"),
-            spaceBefore=3.5,
-            spaceAfter=1.5,
+            spaceBefore=4,
+            spaceAfter=2,
             keepWithNext=True,
         )
         body_style = ParagraphStyle(
             "SPKBody",
             parent=styles["Normal"],
-            fontName="Times-Roman",
-            fontSize=9,
-            leading=12,
+            fontName=font_reg,
+            fontSize=11,
+            leading=14.5,
             alignment=4,  # Justified
             textColor=colors.HexColor("#111827"),
-            spaceAfter=2,
+            spaceAfter=3,
         )
         body_center_style = ParagraphStyle(
             "SPKBodyCenter",
             parent=styles["Normal"],
-            fontName="Times-Roman",
-            fontSize=9,
-            leading=12,
+            fontName=font_reg,
+            fontSize=11,
+            leading=14.5,
             alignment=1,  # Center
             textColor=colors.HexColor("#111827"),
-            spaceAfter=2,
+            spaceAfter=3,
         )
         th_style = ParagraphStyle(
             "SPKTableHeader",
             parent=styles["Normal"],
-            fontName="Times-Bold",
-            fontSize=8,
-            leading=10,
+            fontName=font_bold,
+            fontSize=11,
+            leading=13.5,
             alignment=1,  # Center
             textColor=colors.HexColor("#111827"),
         )
         cell_style = ParagraphStyle(
             "SPKCell",
             parent=styles["Normal"],
-            fontName="Times-Roman",
-            fontSize=8,
-            leading=10,
+            fontName=font_reg,
+            fontSize=11,
+            leading=13.5,
             textColor=colors.HexColor("#111827"),
         )
         cell_bold_style = ParagraphStyle(
             "SPKCellBold",
             parent=styles["Normal"],
-            fontName="Times-Bold",
-            fontSize=8,
-            leading=10,
+            fontName=font_bold,
+            fontSize=11,
+            leading=13.5,
             textColor=colors.HexColor("#111827"),
         )
         cell_center_style = ParagraphStyle(
             "SPKCellCenter",
             parent=styles["Normal"],
-            fontName="Times-Roman",
-            fontSize=8,
-            leading=10,
+            fontName=font_reg,
+            fontSize=11,
+            leading=13.5,
             alignment=1,  # Center
             textColor=colors.HexColor("#111827"),
         )
         inc_cell_left = ParagraphStyle(
             "SPKIncCellLeft",
             parent=styles["Normal"],
-            fontName="Times-Roman",
-            fontSize=8.5,
-            leading=10.5,
+            fontName=font_reg,
+            fontSize=11,
+            leading=13.5,
             alignment=0,  # Left
             textColor=colors.HexColor("#111827"),
         )
         inc_cell_center = ParagraphStyle(
             "SPKIncCellCenter",
             parent=styles["Normal"],
-            fontName="Times-Roman",
-            fontSize=8.5,
-            leading=10.5,
+            fontName=font_reg,
+            fontSize=11,
+            leading=13.5,
             alignment=1,  # Center
             textColor=colors.HexColor("#111827"),
         )
@@ -442,49 +512,49 @@ class EMeteraiService:
                 ("LEFTPADDING", (0, 0), (-1, -1), 0),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 2),
             ])
-            return Table(t_data, colWidths=[185, 15, 110, 213], style=t_style, hAlign="CENTER")
+            return Table(t_data, colWidths=[175, 15, 115, 200], style=t_style, hAlign="CENTER")
         cell_right_style = ParagraphStyle(
             "SPKCellRight",
             parent=styles["Normal"],
-            fontName="Times-Roman",
-            fontSize=7.5,
-            leading=9.5,
+            fontName=font_reg,
+            fontSize=11,
+            leading=13.5,
             alignment=2,  # Right
             textColor=colors.HexColor("#111827"),
         )
         cell_right_bold_style = ParagraphStyle(
             "SPKCellRightBold",
             parent=styles["Normal"],
-            fontName="Times-Bold",
-            fontSize=7.5,
-            leading=9.5,
+            fontName=font_bold,
+            fontSize=11,
+            leading=13.5,
             alignment=2,  # Right
             textColor=colors.HexColor("#111827"),
         )
         matrix_th_style = ParagraphStyle(
             "SPKMatrixTH",
             parent=styles["Normal"],
-            fontName="Times-Bold",
-            fontSize=7.5,
-            leading=9.5,
+            fontName=font_bold,
+            fontSize=11,
+            leading=13.5,
             alignment=1,  # Center
             textColor=colors.HexColor("#111827"),
         )
         matrix_cell_left = ParagraphStyle(
             "SPKMatrixCellLeft",
             parent=styles["Normal"],
-            fontName="Times-Roman",
-            fontSize=7.5,
-            leading=9.5,
+            fontName=font_reg,
+            fontSize=11,
+            leading=13.5,
             alignment=0,  # Left
             textColor=colors.HexColor("#111827"),
         )
         matrix_cell_center = ParagraphStyle(
             "SPKMatrixCellCenter",
             parent=styles["Normal"],
-            fontName="Times-Roman",
-            fontSize=7.5,
-            leading=9.5,
+            fontName=font_reg,
+            fontSize=11,
+            leading=13.5,
             alignment=1,  # Center
             textColor=colors.HexColor("#111827"),
         )
@@ -527,12 +597,12 @@ class EMeteraiService:
                 ("BACKGROUND", (0, 0), (-1, 1), colors.HexColor("#f1f5f9")),
                 ("ALIGN", (0, 0), (-1, 1), "CENTER"),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("TOPPADDING", (0, 0), (-1, -1), 2.5),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
-                ("LEFTPADDING", (0, 0), (-1, -1), 3),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                ("LEFTPADDING", (0, 0), (-1, -1), 2),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 2),
             ])
-            return Table(t_data, colWidths=[120, 45, 90, 45, 90, 115], repeatRows=2, style=t_matrix_style, hAlign="CENTER")
+            return Table(t_data, colWidths=[105, 42, 95, 42, 95, 126], repeatRows=2, style=t_matrix_style, hAlign="CENTER")
 
         def format_rupiah(val):
             if val is None or val == "":
@@ -605,7 +675,11 @@ class EMeteraiService:
         cabang = form_data.get("cabang") or "TANGERANG"
         tgl_mulai = format_date_indonesia(form_data.get("tanggal_mulai") or "01/10/2026")
         tgl_akhir = format_date_indonesia(form_data.get("tanggal_berakhir") or "30/09/2027")
-        durasi = form_data.get("durasi") or "12 Bulan"
+        durasi = normalize_contract_duration(
+            form_data.get("durasi") or "12 Bulan",
+            start_val=form_data.get("tanggal_mulai"),
+            end_val=form_data.get("tanggal_berakhir"),
+        )
         grace_period = form_data.get("grace_period") or "1 Bulan"
 
         spk_raw = form_data.get("nomor_spk") or ""
@@ -640,10 +714,10 @@ class EMeteraiService:
 
         elements = []
 
-        # Header Logo Flowable Helper (Centered with clean vertical spacing)
-        def get_page_header_logo():
-            if not logo_path or not os.path.exists(logo_path):
-                return []
+        # Precompute centered header logo image & dimensions once (drawn on every page via onPage)
+        logo_bytes = None
+        fit_w, fit_h = 0.0, 0.0
+        if logo_path and os.path.exists(logo_path):
             try:
                 from PIL import Image as PILImage
                 with PILImage.open(logo_path) as pil_im:
@@ -656,26 +730,34 @@ class EMeteraiService:
                 else:
                     fit_h = max_h
                     fit_w = max_h * aspect
-
                 with open(logo_path, "rb") as lf:
-                    raw_stream = io.BytesIO(lf.read())
-                rl_logo = RLImage(raw_stream, width=fit_w, height=fit_h)
-                t_logo = Table([[rl_logo]], colWidths=[505], style=[
-                    ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-                    ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-                    ('LEFTPADDING', (0, 0), (-1, -1), 0),
-                    ('RIGHTPADDING', (0, 0), (-1, -1), 0),
-                    ('TOPPADDING', (0, 0), (-1, -1), 0),
-                    ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
-                ])
-                return [t_logo, Spacer(1, 5)]
+                    logo_bytes = lf.read()
             except Exception as e:
-                logger.warning("Failed to construct logo flowable: %s", e)
-                return []
+                logger.warning("Failed to preload header logo image: %s", e)
+
+        def draw_page_header_logo(canv, _doc):
+            if not logo_bytes or fit_w <= 0 or fit_h <= 0:
+                return
+            try:
+                from reportlab.lib.utils import ImageReader
+                canv.saveState()
+                page_w, page_h = A4
+                x = (page_w - fit_w) / 2.0
+                y = page_h - 16.0 - fit_h
+                canv.drawImage(
+                    ImageReader(io.BytesIO(logo_bytes)),
+                    x,
+                    y,
+                    width=fit_w,
+                    height=fit_h,
+                    mask="auto",
+                    preserveAspectRatio=True,
+                )
+                canv.restoreState()
+            except Exception as e:
+                logger.warning("Failed to draw page header logo: %s", e)
 
         # ==================== HALAMAN 1 ====================
-        elements.extend(get_page_header_logo())
-
         elements.append(Paragraph("SURAT PERJANJIAN KERJASAMA", title_style))
         elements.append(Paragraph(f"<b>{no_spk}</b>", subtitle_style))
 
@@ -893,7 +975,7 @@ class EMeteraiService:
                 [Paragraph("<b>BANK</b>", cell_bold_style), Paragraph("<b>:</b>", cell_center_style), Paragraph(f"<b>{rek_bank}</b>", cell_bold_style)],
                 [Paragraph("<b>NO REK</b>", cell_bold_style), Paragraph("<b>:</b>", cell_center_style), Paragraph(f"<b>{rek_no}</b>", cell_bold_style)],
             ]
-            t_rek = Table(rek_table_data, colWidths=[65, 12, 240], hAlign='CENTER')
+            t_rek = Table(rek_table_data, colWidths=[85, 12, 260], hAlign='CENTER')
             t_rek.setStyle(
                 TableStyle(
                     [
@@ -944,15 +1026,8 @@ class EMeteraiService:
         elements.append(Paragraph("Skema discount untuk penjualan Produk yang berlaku untuk Pihak Kedua dalam Perjanjian ini adalah sebagai berikut :", body_style))
         elements.append(t_disc)
 
-        # BATAS RESMI ALIRAN HALAMAN ADAPTIF:
-        # Menggunakan CondPageBreak(250) agar jika sisa ruang di halaman saat ini tidak cukup
-        # memuat Pasal Insentif & Tabel Matriks secara utuh, ReportLab secara cerdas mengalirkannya ke halaman berikutnya.
-        elements.append(CondPageBreak(250))
-
-        # ==================== HALAMAN 2 ====================
-        elements.extend(get_page_header_logo())
-
-        elements.append(Paragraph(f"<u><b>Pasal {6 + p_offset}</b></u>", pasal_heading_style))
+        # ==================== PASAL INSENTIF (adaptif, tanpa logo di tengah isi) ====================
+        pasal_insentif_heading = Paragraph(f"<u><b>Pasal {6 + p_offset}</b></u>", pasal_heading_style)
         p_insentif_intro = Paragraph(
             "(1) <b>Pihak Pertama</b> memberikan Insentif kepada <b>Pihak Kedua</b> saat perjanjian ini berakhir, "
             "atau ketika target penjualan sudah terpenuhi (mana yang lebih dulu tercapai) dan seluruh kewajiban "
@@ -968,6 +1043,7 @@ class EMeteraiService:
         )
         elements.append(
             KeepTogether([
+                pasal_insentif_heading,
                 p_insentif_intro,
                 Spacer(1, 4),
                 t_matrix,
@@ -1033,14 +1109,9 @@ class EMeteraiService:
         direksi_approved_time = timezone.now().strftime("%d/%m/%Y")
 
         # Slot e-meterai di kolom tengah baris tanda tangan:
-        if for_stamping:
-            # Mode Final Stamping (sedang dikirim ke API resmi EzMeterai):
-            # Selalu gunakan ruang kosong transparan bersih tanpa border atau teks apapun
-            # agar QR e-Meterai resmi Peruri mendarat bersih pada koordinat tengah
-            meterai_slot_p = Spacer(54, 52)
-        else:
-            # Mode Draft / Preview / Mock:
-            # Selalu tampilkan kotak panduan visual e-Meterai berbingkai biru lembut
+        if show_emeterai_placeholder and not for_stamping:
+            # Mode Preview Sistem:
+            # Tampilkan kotak panduan visual e-Meterai berbingkai biru lembut
             guide_data = [
                 [Paragraph("<font size='7' color='#0369a1'><b>e-Meterai</b></font>", cell_center_style)],
                 [Paragraph("<font size='6' color='#0284c7'><b>Rp 10.000</b></font>", cell_center_style)],
@@ -1058,6 +1129,11 @@ class EMeteraiService:
                 ("RIGHTPADDING", (0, 0), (-1, -1), 0),
             ]))
             meterai_slot_p = t_guide
+        else:
+            # Mode Download PDF / Final / Signing / Stamping EzMeterai:
+            # Gunakan ruang kosong transparan berukuran identik (54x48pt) tanpa border,
+            # background biru, maupun teks placeholder agar posisi tanda tangan tetap sama.
+            meterai_slot_p = Spacer(54, 48)
 
         direksi_ttd_flowable = None
         ttd_direksi_b64 = form_data.get("ttd_direksi_image") or form_data.get("signature_direksi")
@@ -1266,11 +1342,12 @@ class EMeteraiService:
         ]
         elements.append(KeepTogether(closing_block))
 
-        NumberedCanvas._later_logo_path = logo_path
-        NumberedCanvas._later_logo_w = fit_w if 'fit_w' in locals() else 65.0
-        NumberedCanvas._later_logo_h = fit_h if 'fit_h' in locals() else 24.0
-
-        doc.build(elements, canvasmaker=NumberedCanvas)
+        doc.build(
+            elements,
+            onFirstPage=draw_page_header_logo,
+            onLaterPages=draw_page_header_logo,
+            canvasmaker=NumberedCanvas,
+        )
         buffer.seek(0)
         return buffer.getvalue()
 
