@@ -1060,11 +1060,11 @@ class DocumentTemplate(models.Model):
         context["pihak_pertama_jabatan"] = f"{comp_prof['director_title']} {comp_prof['display_name']}"
         context["pihak_pertama_alamat"] = comp_prof["factory_address"]
         context["perusahaan"] = comp_prof["display_name"]
-        context["bank_name"] = form_data.get("bank_perusahaan") or comp_prof["bank_name"]
-        context["bank_account_no"] = form_data.get("nomor_rekening_perusahaan") or comp_prof["bank_account_no"]
-        context["bank_account_name"] = form_data.get("atas_nama_rekening") or comp_prof["bank_account_name"]
+        context["bank_name"] = str(form_data.get("bank_perusahaan") or "").strip() or comp_prof["bank_name"]
+        context["bank_account_no"] = str(form_data.get("nomor_rekening_perusahaan") or "").strip() or comp_prof["bank_account_no"]
+        context["bank_account_name"] = str(form_data.get("atas_nama_rekening") or "").strip() or comp_prof["bank_account_name"]
         context["pengadilan_negeri"] = comp_prof.get("court_jurisdiction") or DEFAULT_COURT_JURISDICTION
-        if not context.get("rekening_perusahaan"):
+        if not str(context.get("rekening_perusahaan") or "").strip():
             context["rekening_perusahaan"] = f"{context['bank_name']} {context['bank_account_no']} a/n {context['bank_account_name']}"
         # Standardisasi metode pembayaran baku (Non-Tunai Perbankan Resmi)
         context["metode_pembayaran"] = form_data.get("metode_pembayaran") or "Transfer / Cek / Giro"
@@ -5071,6 +5071,66 @@ class MasterItemBiaya(models.Model):
     def __str__(self):
         status = "Aktif" if self.is_active else "Nonaktif"
         return f"[{self.tipe}] {self.nama_item} — {self.kategori} ({self.pic_pusat}) [{status}]"
+
+
+class CompanyBankAccount(models.Model):
+    """
+    Master rekening bank perusahaan untuk dokumen SPK (Pasal 10) dan
+    auto-fill form Permohonan Kontrak.
+
+    Perubahan master data ini TIDAK memengaruhi histori FormSubmission yang
+    sudah menyimpan snapshot rekening di form_data.
+    """
+
+    code = models.CharField(
+        max_length=16,
+        unique=True,
+        verbose_name="Kode Perusahaan",
+        help_text="Kode singkat unik (contoh: RAS, BM, ACA, CAM, BCP).",
+    )
+    company_name = models.CharField(
+        max_length=150,
+        unique=True,
+        verbose_name="Nama Perusahaan",
+        help_text="Nama kanonik perusahaan (contoh: PT ROYAL ABADI SEJAHTERA).",
+    )
+    bank_name = models.CharField(
+        max_length=150,
+        verbose_name="Bank & Cabang",
+        help_text="Contoh: BCA Cimahi – Bandung.",
+    )
+    bank_account_no = models.CharField(
+        max_length=100,
+        verbose_name="Nomor Rekening",
+        help_text="Contoh: 139 8826 999 (IDR).",
+    )
+    bank_account_name = models.CharField(
+        max_length=150,
+        verbose_name="Atas Nama Rekening",
+        help_text="Contoh: PT. ROYAL ABADI SEJAHTERA.",
+    )
+    is_default = models.BooleanField(
+        default=False,
+        db_index=True,
+        verbose_name="Default Fallback",
+        help_text="Digunakan sebagai fallback utama bila perusahaan tidak cocok.",
+    )
+    is_active = models.BooleanField(
+        default=True,
+        db_index=True,
+        verbose_name="Status Aktif",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-is_default", "company_name"]
+        verbose_name = "Master Rekening Bank Perusahaan"
+        verbose_name_plural = "Master Rekening Bank Perusahaan"
+
+    def __str__(self):
+        status = "Aktif" if self.is_active else "Nonaktif"
+        return f"[{self.code}] {self.company_name} — {self.bank_name} {self.bank_account_no} [{status}]"
 
 
 

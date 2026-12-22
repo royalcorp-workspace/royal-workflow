@@ -26,6 +26,7 @@ from .models import (
     ApprovalTask,
     AuditLog,
     ChangeHistory,
+    CompanyBankAccount,
     DocumentTemplate,
     FileUploadConfig,
     FileWorkflowHook,
@@ -3975,6 +3976,24 @@ class MasterItemBiayaAdmin(admin.ModelAdmin):
         self.message_user(request, f"{updated} item berhasil dinonaktifkan.", level=messages.SUCCESS)
 
     deactivate_items.short_description = "Nonaktifkan item terpilih"
+
+
+@admin.register(CompanyBankAccount)
+class CompanyBankAccountAdmin(admin.ModelAdmin):
+    list_display = (
+        "code",
+        "company_name",
+        "bank_name",
+        "bank_account_no",
+        "bank_account_name",
+        "is_default",
+        "is_active",
+        "updated_at",
+    )
+    list_editable = ("is_active",)
+    list_filter = ("bank_name", "is_default", "is_active")
+    search_fields = ("code", "company_name", "bank_name", "bank_account_no", "bank_account_name")
+    ordering = ("-is_default", "company_name")
 
 
 

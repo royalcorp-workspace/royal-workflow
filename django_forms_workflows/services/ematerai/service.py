@@ -633,10 +633,10 @@ class EMeteraiService:
         pihak_1_nama = comp_prof["director_name"]
         pihak_1_jabatan = f"{comp_prof['director_title']} {perusahaan}"
         pihak_1_alamat = comp_prof["factory_address"]
-        rekening_bank = form_data.get("bank_perusahaan") or comp_prof["bank_name"]
-        rekening_no = form_data.get("nomor_rekening_perusahaan") or comp_prof["bank_account_no"]
-        rekening_an = form_data.get("atas_nama_rekening") or comp_prof["bank_account_name"]
-        rekening_display = form_data.get("rekening_perusahaan") or f"{rekening_bank} {rekening_no} a/n {rekening_an}"
+        rekening_bank = str(form_data.get("bank_perusahaan") or "").strip() or comp_prof["bank_name"]
+        rekening_no = str(form_data.get("nomor_rekening_perusahaan") or "").strip() or comp_prof["bank_account_no"]
+        rekening_an = str(form_data.get("atas_nama_rekening") or "").strip() or comp_prof["bank_account_name"]
+        rekening_display = str(form_data.get("rekening_perusahaan") or "").strip() or f"{rekening_bank} {rekening_no} a/n {rekening_an}"
         domisili_pn = comp_prof.get("court_jurisdiction") or DEFAULT_COURT_JURISDICTION
         logo_path = get_company_logo_abs_path(company_name=perusahaan, submission=submission, user=submission.submitter)
 

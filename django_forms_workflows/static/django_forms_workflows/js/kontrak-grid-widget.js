@@ -2228,49 +2228,84 @@
             }
         }
 
-        // --- Rekening Perusahaan: Readonly & Autofill Master Profil Perusahaan ---
-        function resolveCompanyBankDetails(compName, brandName) {
+        // --- Rekening Perusahaan: Readonly & Autofill Master Data Rekening Bank (DB) ---
+        let _cachedCompanyBankPayload = null;
+        function getCompanyBankPayload() {
+            if (_cachedCompanyBankPayload) return _cachedCompanyBankPayload;
+            const el = document.getElementById('rw_company_bank_data');
+            if (el && el.textContent) {
+                try {
+                    const parsed = JSON.parse(el.textContent);
+                    if (parsed && Array.isArray(parsed.accounts)) {
+                        _cachedCompanyBankPayload = parsed;
+                        return _cachedCompanyBankPayload;
+                    }
+                } catch (err) {
+                    console.warn('[kontrak-grid-widget] Gagal parse rw_company_bank_data:', err);
+                }
+            }
+            _cachedCompanyBankPayload = { accounts: [], default_code: 'RAS' };
+            return _cachedCompanyBankPayload;
+        }
+
+        function resolveCompanyBankCode(compName, brandName) {
             const c = (compName || '').toUpperCase();
             const b = (brandName || '').toUpperCase();
 
             if (c.includes('PRIMATARA') || c.includes('BANGUN CIPTA') || c === 'BCP') {
-                return {
-                    bank_name: 'BCA Cimahi – Bandung',
-                    bank_account_no: '139.9888.777 (IDR)',
-                    bank_account_name: 'PT. BANGUN CIPTA PRIMATARA',
-                    full_text: 'BCA Cimahi – Bandung 139.9888.777 (IDR) a/n PT. BANGUN CIPTA PRIMATARA'
-                };
+                return 'BCP';
             }
             if (c.includes('BESTARI') || c === 'BM') {
-                return {
-                    bank_name: 'BCA Cimahi – Bandung',
-                    bank_account_no: '139 8075 888 (IDR)',
-                    bank_account_name: 'PT. BESTARI MULIA',
-                    full_text: 'BCA Cimahi – Bandung 139 8075 888 (IDR) a/n PT. BESTARI MULIA'
-                };
+                return 'BM';
             }
             if (c.includes('CEMERLANG ABADI MULIA') || c.includes('ABADI MULIA') || c === 'CAM') {
+                return 'CAM';
+            }
+            if (c.includes('ANUGRAH') || c.includes('ANUGERAH') || c === 'ACA' || (!c && (b.includes('LADY') || b.includes('ELITE') || b.includes('SERENITY')))) {
+                return 'ACA';
+            }
+            if (c.includes('SEJAHTERA') || c.includes('ROYAL') || c === 'RAS') {
+                return 'RAS';
+            }
+            return '';
+        }
+
+        function resolveCompanyBankDetails(compName, brandName) {
+            const payload = getCompanyBankPayload();
+            const accounts = payload.accounts || [];
+            const targetCode = resolveCompanyBankCode(compName, brandName);
+            const normComp = (compName || '').trim().toUpperCase();
+
+            let match = null;
+            if (targetCode) {
+                match = accounts.find(a => (a.code || '').toUpperCase() === targetCode);
+            }
+            if (!match && normComp) {
+                match = accounts.find(a => (a.company_name || '').toUpperCase() === normComp || normComp.includes((a.company_name || '').toUpperCase()));
+            }
+            if (!match) {
+                const defaultCode = (payload.default_code || 'RAS').toUpperCase();
+                match = accounts.find(a => a.is_default) ||
+                        accounts.find(a => (a.code || '').toUpperCase() === defaultCode) ||
+                        accounts[0] ||
+                        null;
+            }
+            if (match) {
+                const bankName = match.bank_name || '';
+                const bankAccNo = match.bank_account_no || '';
+                const bankAccName = match.bank_account_name || '';
                 return {
-                    bank_name: 'BCA Cimahi – Bandung',
-                    bank_account_no: '139 9183 888 (IDR)',
-                    bank_account_name: 'PT. CEMERLANG ABADI MULIA',
-                    full_text: 'BCA Cimahi – Bandung 139 9183 888 (IDR) a/n PT. CEMERLANG ABADI MULIA'
+                    bank_name: bankName,
+                    bank_account_no: bankAccNo,
+                    bank_account_name: bankAccName,
+                    full_text: match.full_text || `${bankName} ${bankAccNo} a/n ${bankAccName}`.trim()
                 };
             }
-            if (c.includes('ANUGRAH') || c === 'ACA' || (!c && (b.includes('LADY') || b.includes('ELITE') || b.includes('SERENITY')))) {
-                return {
-                    bank_name: 'BCA Cimahi – Bandung',
-                    bank_account_no: '139 9183 888 (IDR)',
-                    bank_account_name: 'PT. ANUGRAH CEMERLANG ABADI',
-                    full_text: 'BCA Cimahi – Bandung 139 9183 888 (IDR) a/n PT. ANUGRAH CEMERLANG ABADI'
-                };
-            }
-            // Default RAS
             return {
-                bank_name: 'BCA Cimahi – Bandung',
-                bank_account_no: '139 8826 999 (IDR)',
-                bank_account_name: 'PT. ROYAL ABADI SEJAHTERA',
-                full_text: 'BCA Cimahi – Bandung 139 8826 999 (IDR) a/n PT. ROYAL ABADI SEJAHTERA'
+                bank_name: '',
+                bank_account_no: '',
+                bank_account_name: '',
+                full_text: ''
             };
         }
 
@@ -3019,8 +3054,8 @@
             'elite':          { md1: '40%', md2: '10%',  mtop: '5%', mtop_ket: 'TOP' },
             'serenity':       { md1: '40%', md2: '5.5%', mtop: '5%', mtop_ket: 'TOP' },
             'classic':        { md1: '40%', md2: '5.5%', mtop: '5%', mtop_ket: 'TOP' },
-            'royal foam':     { md1: '30%', md2: '40%',  mtop: '—',  mtop_ket: '—' },
-            'royal':          { md1: '30%', md2: '40%',  mtop: '—',  mtop_ket: '—' },
+            'royal foam':     { md1: '30%', md2: '4%',   mtop: '—',  mtop_ket: '—' },
+            'royal':          { md1: '30%', md2: '4%',   mtop: '—',  mtop_ket: '—' },
         };
 
         function getBrandRule(brandVal) {
@@ -3035,10 +3070,11 @@
 
         function getFixedRowsForBrand(brandVal) {
             const rule = getBrandRule(brandVal);
+            const mtopTipe = (!rule.mtop || rule.mtop === '—' || rule.mtop === '-') ? '—' : 'Persentase';
             return [
                 { komponen: 'MD1', nilai: rule.md1, tipe: 'Persentase', keterangan: '—' },
                 { komponen: 'MD2', nilai: rule.md2, tipe: 'Persentase', keterangan: '—' },
-                { komponen: 'MTOP', nilai: rule.mtop, tipe: 'Persentase', keterangan: rule.mtop_ket }
+                { komponen: 'MTOP', nilai: rule.mtop, tipe: mtopTipe, keterangan: rule.mtop_ket }
             ];
         }
 
@@ -3297,7 +3333,7 @@
                                 <input type="text"
                                        class="cell-input text-center bg-light text-dark border-0"
                                        data-key="tipe"
-                                       value="Persentase"
+                                       value="${escapeHtml((String(displayVal).trim() === '' || String(displayVal).trim() === '—' || String(displayVal).trim() === '-') ? '—' : (r.tipe || 'Persentase'))}"
                                        readonly
                                        tabindex="-1"
                                        style="cursor: not-allowed; background-color: #f1f5f9 !important;"

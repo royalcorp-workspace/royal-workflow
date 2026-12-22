@@ -569,7 +569,7 @@ BRAND_DISCOUNT_RULES = {
     "ELITE": {"md1": "40%", "md2": "10%", "mtop": "5%", "mtop_ket": "TOP"},
     "SERENITY": {"md1": "40%", "md2": "5.5%", "mtop": "5%", "mtop_ket": "TOP"},
     "CLASSIC": {"md1": "40%", "md2": "5.5%", "mtop": "5%", "mtop_ket": "TOP"},
-    "ROYAL": {"md1": "30%", "md2": "40%", "mtop": "—", "mtop_ket": "—"},
+    "ROYAL": {"md1": "30%", "md2": "4%", "mtop": "—", "mtop_ket": "—"},
 }
 
 
@@ -588,10 +588,11 @@ def get_brand_default_discount_rows(brand_name: str) -> list:
     elif "LADY" in b:
         rule = BRAND_DISCOUNT_RULES["LADY"]
 
+    mtop_tipe = "—" if str(rule["mtop"] or "").strip() in ("", "—", "-") else "Persentase"
     return [
         {"komponen": "MD1", "nilai": rule["md1"], "tipe": "Persentase", "keterangan": "—"},
         {"komponen": "MD2", "nilai": rule["md2"], "tipe": "Persentase", "keterangan": "—"},
-        {"komponen": "MTOP", "nilai": rule["mtop"], "tipe": "Persentase", "keterangan": rule["mtop_ket"]},
+        {"komponen": "MTOP", "nilai": rule["mtop"], "tipe": mtop_tipe, "keterangan": rule["mtop_ket"]},
     ]
 
 
@@ -654,6 +655,117 @@ def normalize_company_key(company_name: str, brand: str = "", user=None) -> str:
     return "PT ROYAL ABADI SEJAHTERA"
 
 
+COMPANY_BANK_CACHE_KEY = "rw:company_bank_accounts:v1"
+COMPANY_BANK_CACHE_TTL = 3600
+
+
+def invalidate_company_bank_cache() -> None:
+    """Clear cached company bank account master data."""
+    try:
+        from django.core.cache import cache
+        cache.delete(COMPANY_BANK_CACHE_KEY)
+    except Exception:
+        pass
+
+
+def _fallback_company_bank_accounts_map() -> dict:
+    """Build bank account map from hardcoded COMPANY_PROFILES fallback constant."""
+    result = {}
+    for comp_name, prof in COMPANY_PROFILES.items():
+        canon_name = str(comp_name).strip().upper()
+        code = str(prof.get("short_code") or "").strip().upper()
+        bank_name = prof.get("bank_name", "")
+        bank_account_no = prof.get("bank_account_no", "")
+        bank_account_name = prof.get("bank_account_name", "")
+        result[canon_name] = {
+            "code": code,
+            "company_name": canon_name,
+            "bank_name": bank_name,
+            "bank_account_no": bank_account_no,
+            "bank_account_name": bank_account_name,
+            "full_text": f"{bank_name} {bank_account_no} a/n {bank_account_name}",
+            "is_default": code == "RAS",
+        }
+    return result
+
+
+def get_company_bank_accounts_map() -> dict:
+    """
+    Return active CompanyBankAccount rows keyed by canonical uppercase company_name.
+    Cached via Django cache and invalidated by signals on save/delete.
+    Safely falls back to COMPANY_PROFILES if table is empty or unavailable.
+    """
+    try:
+        from django.core.cache import cache
+        cached = cache.get(COMPANY_BANK_CACHE_KEY)
+        if isinstance(cached, dict) and cached:
+            return cached
+    except Exception:
+        cache = None
+
+    bank_map = {}
+    try:
+        from .models import CompanyBankAccount
+        rows = list(
+            CompanyBankAccount.objects.filter(is_active=True).order_by(
+                "-is_default", "company_name"
+            )
+        )
+        for row in rows:
+            canon_name = str(row.company_name).strip().upper()
+            bank_map[canon_name] = {
+                "code": str(row.code).strip().upper(),
+                "company_name": canon_name,
+                "bank_name": row.bank_name,
+                "bank_account_no": row.bank_account_no,
+                "bank_account_name": row.bank_account_name,
+                "full_text": f"{row.bank_name} {row.bank_account_no} a/n {row.bank_account_name}",
+                "is_default": bool(row.is_default),
+            }
+    except Exception:
+        bank_map = {}
+
+    if not bank_map:
+        return _fallback_company_bank_accounts_map()
+
+    try:
+        from django.core.cache import cache
+        cache.set(COMPANY_BANK_CACHE_KEY, bank_map, COMPANY_BANK_CACHE_TTL)
+    except Exception:
+        pass
+    return bank_map
+
+
+def _apply_bank_master_overlay(key: str, base_prof: dict) -> dict:
+    """Overlay bank account fields from master DB (or fallback) onto company profile dict."""
+    prof = dict(base_prof)
+    bank_map = get_company_bank_accounts_map()
+    bank_row = bank_map.get(str(key).strip().upper())
+    if bank_row:
+        prof["bank_name"] = bank_row["bank_name"]
+        prof["bank_account_no"] = bank_row["bank_account_no"]
+        prof["bank_account_name"] = bank_row["bank_account_name"]
+    return prof
+
+
+def get_company_bank_accounts_frontend_payload() -> dict:
+    """Return JSON-serializable payload of active company bank accounts for form_submit."""
+    bank_map = get_company_bank_accounts_map()
+    accounts = sorted(
+        bank_map.values(),
+        key=lambda item: (not item.get("is_default", False), item.get("company_name", "")),
+    )
+    default_code = "RAS"
+    for item in accounts:
+        if item.get("is_default"):
+            default_code = item.get("code") or "RAS"
+            break
+    return {
+        "accounts": accounts,
+        "default_code": default_code,
+    }
+
+
 def resolve_company_profile(form_data=None, submission=None, user=None) -> dict:
     """
     Resolve corporate profile comprehensively:
@@ -668,7 +780,7 @@ def resolve_company_profile(form_data=None, submission=None, user=None) -> dict:
 
     key = normalize_company_key(company_val, brand=brand_val, user=active_user)
     base_prof = COMPANY_PROFILES.get(key, COMPANY_PROFILES["PT ANUGRAH CEMERLANG ABADI"])
-    prof = dict(base_prof)
+    prof = _apply_bank_master_overlay(key, base_prof)
     cabang_val = fd.get("cabang")
     kota_val = fd.get("kota") or fd.get("kota_penandatanganan")
     prof["court_jurisdiction"] = resolve_court_jurisdiction(
@@ -685,7 +797,8 @@ def get_company_profile(company_name: str = "", submission=None, user=None) -> d
         fd = {"perusahaan": company_name} if company_name else None
         return resolve_company_profile(form_data=fd, submission=submission, user=user)
     key = normalize_company_key(company_name)
-    return COMPANY_PROFILES.get(key, COMPANY_PROFILES["PT ANUGRAH CEMERLANG ABADI"])
+    base_prof = COMPANY_PROFILES.get(key, COMPANY_PROFILES["PT ANUGRAH CEMERLANG ABADI"])
+    return _apply_bank_master_overlay(key, base_prof)
 
 
 def get_company_logo_abs_path(company_name: str = "", submission=None, user=None) -> str:

@@ -237,7 +237,7 @@ class Command(BaseCommand):
             ("Elite Springbed", "40%", "10%", "5%", "TOP"),
             ("Serenity", "40%", "5.5%", "5%", "TOP"),
             ("Classic", "40%", "5.5%", "5%", "TOP"),
-            ("Royal Foam", "30%", "40%", "—", "—"),
+            ("Royal Foam", "30%", "4%", "—", "—"),
         ]
         for b_name, exp_md1, exp_md2, exp_mtop, exp_mtop_ket in brand_discount_expectations:
             d_rows = get_brand_default_discount_rows(b_name)
