@@ -255,7 +255,7 @@
         <!-- Dynamic Grid 3: Target & Insentif -->
         {% if form_data.target_incentive and form_data.target_incentive != '[]' and form_data.target_incentive != '""' and form_data.target_incentive != 'null' and form_data.target_incentive != '—' %}
         <div class="review-table-section">
-          <div class="review-table-title"><i class="bi bi-graph-up-arrow text-secondary"></i>Tabel Target Penjualan &amp; Skema Insentif (Pasal 3 - Exclude Ppn)</div>
+          <div class="review-table-title"><i class="bi bi-graph-up-arrow text-secondary"></i>Tabel Target Penjualan &amp; Skema Insentif (Pasal 3)</div>
           <div class="table-responsive w-100">
             {{ form_data.target_incentive|render_grid_table }}
           </div>

@@ -2817,11 +2817,22 @@
             }
         }
 
+        function normalizeExcludePpnFlag(val, fallback = true) {
+            if (val === undefined || val === null || val === '') return fallback;
+            if (typeof val === 'boolean') return val;
+            const s = String(val).trim().toLowerCase();
+            if (['false', '0', 'off', 'no', 'include', 'include ppn'].includes(s)) return false;
+            if (['true', '1', 'on', 'yes', 'exclude', 'exclude ppn'].includes(s)) return true;
+            return fallback;
+        }
+
         function saveRows(rows) {
-            // Strictly enforce exclude_ppn: true on every row before JSON serialization
+            // Explicitly serialize boolean exclude_ppn on every row (false is preserved when unchecked)
             if (Array.isArray(rows)) {
                 rows.forEach(r => {
-                    r.exclude_ppn = true;
+                    if (r && typeof r === 'object') {
+                        r.exclude_ppn = normalizeExcludePpnFlag(r.exclude_ppn, true);
+                    }
                 });
             }
             field.value = JSON.stringify(rows);
@@ -2837,16 +2848,22 @@
                 ];
                 saveRows(rows);
             } else {
+                let normalizedAny = false;
                 rows.forEach(r => {
-                    r.exclude_ppn = true;
+                    if (r && typeof r === 'object' && (r.exclude_ppn === undefined || r.exclude_ppn === null || typeof r.exclude_ppn !== 'boolean')) {
+                        r.exclude_ppn = normalizeExcludePpnFlag(r.exclude_ppn, true);
+                        normalizedAny = true;
+                    }
                 });
-                saveRows(rows);
+                if (normalizedAny) {
+                    saveRows(rows);
+                }
             }
 
             let html = `
                 <div class="alert alert-light border border-info-subtle py-2 px-3 small mb-2 d-flex align-items-center text-muted">
                     <i class="bi bi-info-circle-fill text-info me-2 fs-6"></i>
-                    <span><strong>Ketentuan Pajak Standar SPK:</strong> Seluruh tier target penjualan bulanan mengacu pada ketentuan <strong>Exclude PPN</strong>.</span>
+                    <span><strong>Ketentuan Pajak Target Penjualan:</strong> Default setiap tier adalah <strong>Exclude PPN</strong>. Centang atau hilangkan centang sesuai kesepakatan per tier (<em>tidak dicentang = Include PPN</em>).</span>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-bordered kontrak-grid-table" data-grid="target_incentive">
@@ -2863,11 +2880,12 @@
             `;
 
             rows.forEach((r, idx) => {
+                const isExcludePpn = normalizeExcludePpnFlag(r.exclude_ppn, true);
                 html += `
                     <tr data-index="${idx}">
                         <td><input type="text" inputmode="numeric" class="cell-input cell-num" data-key="target_bulanan" value="${formatRupiah(r.target_bulanan)}"></td>
                         <td class="text-center">
-                            <input type="checkbox" class="form-check-input" data-key="exclude_ppn" checked disabled style="cursor: not-allowed;" title="Standar baku kontrak SPK: Exclude PPN">
+                            <input type="checkbox" class="form-check-input" data-key="exclude_ppn" ${isExcludePpn ? 'checked' : ''} style="cursor: pointer;" title="Centang jika Exclude PPN; hilangkan centang jika Include PPN">
                         </td>
                         <td><input type="text" inputmode="decimal" class="cell-input cell-num" data-key="incentive_pct" value="${r.incentive_pct !== undefined ? r.incentive_pct : 0}" placeholder="0"></td>
                         <td><input type="text" class="cell-input" data-key="keterangan" value="${escapeHtml(r.keterangan || '')}" placeholder="Catatan reward"></td>
@@ -2944,6 +2962,12 @@
                         input.value = num;
                         const idx = parseInt(input.closest('tr').dataset.index);
                         rows[idx][key] = num;
+                        saveRows(rows);
+                    });
+                } else if (key === 'exclude_ppn') {
+                    input.addEventListener('change', () => {
+                        const idx = parseInt(input.closest('tr').dataset.index);
+                        rows[idx][key] = Boolean(input.checked);
                         saveRows(rows);
                     });
                 } else if (key === 'keterangan') {
@@ -3735,6 +3759,12 @@
 
                         saveRows(rows);
                     });
+                } else if (key === 'exclude_ppn') {
+                    input.addEventListener('change', () => {
+                        const idx = parseInt(input.closest('tr').dataset.index);
+                        rows[idx][key] = Boolean(input.checked);
+                        saveRows(rows);
+                    });
                 } else if (key === 'keterangan') {
                     input.addEventListener('input', () => {
                         const rowEl = input.closest('tr');
@@ -4261,7 +4291,7 @@
         colPajakInfo.innerHTML = `
             <div class="alert alert-light border border-info-subtle text-muted small p-2.5 mb-0 rounded-2 d-flex align-items-center gap-2">
                 <i class="bi bi-info-circle text-info fs-5 flex-shrink-0"></i>
-                <div>Target volume penjualan bulanan dan skema reward insentif toko dibakukan dengan ketentuan <strong>Exclude PPN</strong> sesuai price list resmi yang berlaku.</div>
+                <div>Target volume penjualan bulanan dan skema reward insentif toko secara default mengacu pada ketentuan <strong>Exclude PPN</strong> dan dapat disesuaikan per tier (<em>Include PPN</em>) sesuai kesepakatan.</div>
             </div>
         `;
         cardTarget.body.appendChild(colPajakInfo);
@@ -4871,7 +4901,20 @@
             </div>
             <div class="col-md-4">
                 <div class="small text-muted">Ketentuan Pajak</div>
-                <div class="fw-medium">Exclude PPN</div>
+                <div class="fw-medium">${(() => {
+                    try {
+                        const rawT = getV('target_incentive');
+                        const arrT = rawT && rawT.trim().startsWith('[') ? JSON.parse(rawT) : [];
+                        if (!Array.isArray(arrT) || !arrT.length) return 'Exclude PPN';
+                        const hasEx = arrT.some(r => r && (r.exclude_ppn === undefined || r.exclude_ppn === null || r.exclude_ppn === true || String(r.exclude_ppn).toLowerCase() === 'true' || r.exclude_ppn === 1 || r.exclude_ppn === '1'));
+                        const hasIn = arrT.some(r => r && (r.exclude_ppn === false || String(r.exclude_ppn).toLowerCase() === 'false' || r.exclude_ppn === 0 || r.exclude_ppn === '0'));
+                        if (hasEx && hasIn) return 'Exclude PPN / Include PPN (per tier)';
+                        if (hasIn) return 'Include PPN';
+                        return 'Exclude PPN';
+                    } catch (e) {
+                        return 'Exclude PPN';
+                    }
+                })()}</div>
             </div>
         `;
     }

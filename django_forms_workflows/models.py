@@ -1040,6 +1040,10 @@ class DocumentTemplate(models.Model):
             calculate_spk_incentive_breakdown,
             build_spk_incentive_matrix_data,
             get_brand_default_discount_rows,
+            format_discount_scheme_inline,
+            DISCOUNT_TOP_NOTE,
+            is_tier_exclude_ppn,
+            summarize_target_pajak_label,
         )
         context["brand"] = format_canonical_brand_name(form_data.get("brand") or context.get("brand", ""))
         context["durasi"] = normalize_contract_duration(
@@ -1121,7 +1125,6 @@ class DocumentTemplate(models.Model):
 
         context["pengecualian_ketentuan_support"] = form_data.get("pengecualian_ketentuan_support") or ""
         context["catatan_lain"] = form_data.get("catatan_lain") or ""
-        context["jenis_pajak"] = "Exclude Ppn"
 
         # Separate NIK and NPWP with unified NIK / NPWP display
         nik = str(form_data.get("nomor_nik") or "").strip()
@@ -1192,6 +1195,11 @@ class DocumentTemplate(models.Model):
         else:
             context["target_volume_text"] = "Rp —"
 
+        context["jenis_pajak"] = (
+            str(form_data.get("jenis_pajak") or "").strip()
+            or summarize_target_pajak_label(parsed_target)
+        )
+
         # Build clean HTML table for target_incentive_table
         if isinstance(parsed_target, list) and parsed_target:
             t_rows_html = ""
@@ -1202,7 +1210,7 @@ class DocumentTemplate(models.Model):
                     t_bln = f"Rp {int(round(t_num)):,}".replace(",", ".")
                 except Exception:
                     t_bln = str(raw_tb)
-                t_pajak = "Exclude PPN"
+                t_pajak = "Exclude PPN" if is_tier_exclude_ppn(r.get("exclude_ppn"), default=True) else "Include PPN"
                 t_inc = f"{r.get('incentive_pct', 0)}%"
                 t_ket = r.get("keterangan") or "—"
                 t_rows_html += f"""
@@ -1267,80 +1275,22 @@ class DocumentTemplate(models.Model):
             </div>
         """
 
-        # Build clean HTML table for discount_scheme_table
-        parsed_discount = form_data.get("discount_scheme")
-        if isinstance(parsed_discount, str) and parsed_discount.strip().startswith("["):
-            try:
-                import json
-                parsed_discount = json.loads(parsed_discount.strip())
-            except Exception:
-                parsed_discount = []
-        if not (isinstance(parsed_discount, list) and parsed_discount):
-            parsed_discount = get_brand_default_discount_rows(form_data.get("brand"))
-
-        if isinstance(parsed_discount, list) and parsed_discount:
-            disc_order = {
-                'md1': 1, 'md2': 2, 'mtop': 3, 'md3': 3, 'md4': 4,
-                'mthmt': 5, 'thematic': 5, 'mtht': 5, 'mprto': 6, 'mlcd': 7
-            }
-            sorted_discount = sorted(
-                parsed_discount,
-                key=lambda x: disc_order.get(str(x.get("komponen") or "").strip().lower(), 99)
+        # Render inline Pasal 5 discount scheme text (shared single source of truth with PDF)
+        from django.utils.html import escape as _html_escape
+        inline_discount_text = format_discount_scheme_inline(
+            form_data.get("discount_scheme"),
+            brand=form_data.get("brand"),
+        )
+        if inline_discount_text:
+            context["discount_scheme_table"] = (
+                '<p style="margin: 4px 0 4px 0; font-family: Arial, \'Liberation Sans\', sans-serif; '
+                'font-size: 11pt; font-weight: normal; text-align: center; line-height: 1.45;">'
+                f"{_html_escape(inline_discount_text)}</p>"
+                '<p style="margin: 2px 0 12px 0; font-family: Arial, \'Liberation Sans\', sans-serif; '
+                'font-size: 10pt; font-style: italic; font-weight: normal; color: #334155; '
+                'text-align: justify; line-height: 1.35;">'
+                f"{_html_escape(DISCOUNT_TOP_NOTE)}</p>"
             )
-            d_rows_html = ""
-            for r in sorted_discount:
-                d_komp = str(r.get("komponen") or "—").strip()
-                d_komp_upper = d_komp.upper()
-                if d_komp_upper == "MD3":
-                    d_komp = "MTOP"
-                    d_komp_upper = "MTOP"
-                elif d_komp_upper in ("THEMATIC", "MTHT"):
-                    d_komp = "MTHMT"
-                    d_komp_upper = "MTHMT"
-
-                is_mthmt = (d_komp_upper == "MTHMT")
-                d_tipe = r.get("tipe") or "Persentase"
-                d_val_raw = str(r.get("nilai") if r.get("nilai") is not None else "").strip()
-                if not d_val_raw or d_val_raw in ("—", "-"):
-                    d_val = "—"
-                    d_tipe = "—" if d_komp_upper == "MTOP" else d_tipe
-                elif "persen" in d_tipe.lower() or "%" in d_val_raw:
-                    clean_pct = d_val_raw.replace("%", "").strip()
-                    d_val = f"{clean_pct}%"
-                else:
-                    try:
-                        d_val = f"Rp {int(round(float(re.sub(r'[^\d.-]', '', d_val_raw) or 0))):,}".replace(",", ".")
-                    except Exception:
-                        d_val = d_val_raw
-                default_ket = "Program Thematic Yang Berlaku" if is_mthmt else ("TOP" if d_komp_upper == "MTOP" else "—")
-                d_ket = r.get("keterangan") or default_ket
-                if d_komp_upper == "MTOP" and d_val == "—":
-                    d_ket = "—"
-
-                d_align_ket = "text-align: center;"
-                d_rows_html += f"""
-                    <tr>
-                        <td style="padding: 6px 10px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; text-align: left;">{d_komp}</td>
-                        <td style="padding: 6px 10px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; text-align: center; font-variant-numeric: tabular-nums;">{d_val}</td>
-                        <td style="padding: 6px 10px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; text-align: center;">{d_tipe}</td>
-                        <td style="padding: 6px 10px; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; border: 1px solid #cbd5e1; {d_align_ket}">{d_ket}</td>
-                    </tr>
-                """
-            context["discount_scheme_table"] = f"""
-                <div style="margin: 8px 0 14px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; font-family: Arial, 'Liberation Sans', sans-serif; font-size: 11pt; margin: 0 auto;">
-                        <thead>
-                            <tr style="background-color: #f1f5f9; color: #1e293b; font-weight: 600;">
-                                <th style="padding: 7px 10px; border: 1px solid #cbd5e1; text-align: center;">Komponen</th>
-                                <th style="padding: 7px 10px; border: 1px solid #cbd5e1; text-align: center; width: 110px;">Nilai</th>
-                                <th style="padding: 7px 10px; border: 1px solid #cbd5e1; text-align: center; width: 110px;">Tipe</th>
-                                <th style="padding: 7px 10px; border: 1px solid #cbd5e1; text-align: center;">Keterangan</th>
-                            </tr>
-                        </thead>
-                        <tbody>{d_rows_html}</tbody>
-                    </table>
-                </div>
-            """
         else:
             context["discount_scheme_table"] = ""
 

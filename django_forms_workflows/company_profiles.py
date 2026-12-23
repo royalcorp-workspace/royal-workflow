@@ -596,6 +596,186 @@ def get_brand_default_discount_rows(brand_name: str) -> list:
     ]
 
 
+DISCOUNT_TOP_NOTE = (
+    "Catatan: Discount TOP hanya berlaku jika pembayaran dilakukan sesuai TOP. "
+    "Jika melebihi TOP, maka discount TOP tidak berlaku."
+)
+
+
+def is_tier_exclude_ppn(value: Any, default: bool = True) -> bool:
+    """
+    Normalize a target_incentive tier's exclude_ppn flag.
+    - Missing / None / empty string (legacy rows) safely defaults to `default` (True -> Exclude PPN).
+    - Explicit False / 'false' / 0 / '0' / 'off' / 'no' returns False (Include PPN).
+    """
+    if value is None or value == "":
+        return default
+    if isinstance(value, bool):
+        return value
+    s = str(value).strip().lower()
+    if s in ("false", "0", "off", "no", "include", "include ppn"):
+        return False
+    if s in ("true", "1", "on", "yes", "exclude", "exclude ppn"):
+        return True
+    return default
+
+
+def summarize_target_pajak_label(target_rows: Any) -> str:
+    """Summarize tax policy across target_incentive tiers for display headers/metadata."""
+    if not isinstance(target_rows, list) or not target_rows:
+        return "Exclude PPN"
+    flags = {
+        is_tier_exclude_ppn(r.get("exclude_ppn"), default=True)
+        for r in target_rows
+        if isinstance(r, dict)
+    }
+    if not flags or flags == {True}:
+        return "Exclude PPN"
+    if flags == {False}:
+        return "Include PPN"
+    return "Exclude PPN / Include PPN (per tier)"
+
+
+def _normalize_inline_discount_value(raw_val: Any, tipe: str = "Persentase") -> str:
+    """
+    Format a discount row value for inline Pasal 5 display.
+    Returns "" when the value is empty, '—', '-', or numerically <= 0.
+    Preserves decimals such as '5.5%' without truncation or rounding.
+    """
+    if raw_val is None:
+        return ""
+    s = str(raw_val).strip()
+    if not s or s in ("—", "-"):
+        return ""
+
+    tipe_low = str(tipe or "").strip().lower()
+    is_nominal = ("nominal" in tipe_low) or ("rp" in s.lower() and "%" not in s)
+    if is_nominal:
+        cleaned = re.sub(r"[^\d.,-]", "", s)
+        # Indonesian thousands separator handling (e.g. 50.000 or 1.250.000,00)
+        if "," in cleaned and "." in cleaned:
+            cleaned = cleaned.replace(".", "").replace(",", ".")
+        elif cleaned.count(".") >= 1 and "," not in cleaned:
+            parts = cleaned.split(".")
+            if all(len(p) == 3 for p in parts[1:]):
+                cleaned = "".join(parts)
+        elif "," in cleaned:
+            cleaned = cleaned.replace(",", ".")
+        try:
+            num = float(cleaned)
+        except (ValueError, TypeError):
+            return s
+        if num <= 0:
+            return ""
+        return f"Rp {int(round(num)):,}".replace(",", ".")
+
+    # Percentage value
+    pct_str = s.replace("%", "").replace(" ", "").replace(",", ".")
+    pct_str = re.sub(r"[^\d.-]", "", pct_str)
+    if not pct_str:
+        return ""
+    try:
+        num = float(pct_str)
+    except (ValueError, TypeError):
+        return f"{pct_str}%"
+    if num <= 0:
+        return ""
+    # Strip trailing ".0" only for whole-number strings like "5.0" while preserving "5.5"
+    if pct_str.endswith(".0"):
+        pct_str = pct_str[:-2]
+    return f"{pct_str}%"
+
+
+def format_discount_scheme_inline(discount_data: Any, brand: str = "") -> str:
+    """
+    Format discount_scheme JSON/list into the single-line inline Pasal 5 text (Option B):
+      - Mandatory (always rendered, in order): MD1, MD2, MTOP (TOP), MD4 (Special Price), MTHMT (thematic)
+      - Optional (only rendered if present in discount_data): MPRTO (Pareto), MLCD (tambahan)
+      - Any legacy/custom extra component outside the 7 canonical keys is preserved at the end.
+    Separator: ' + ' (no space before '%', no '—', no double '+', no trailing '+').
+    """
+    import json
+
+    parsed = discount_data
+    if isinstance(parsed, str):
+        stripped = parsed.strip()
+        if stripped.startswith("["):
+            try:
+                parsed = json.loads(stripped)
+            except Exception:
+                parsed = []
+        else:
+            parsed = []
+    if not isinstance(parsed, list):
+        parsed = []
+
+    brand_defaults = {
+        r["komponen"].upper(): r for r in get_brand_default_discount_rows(brand)
+    }
+
+    rows_by_key: dict[str, dict] = {}
+    extras: list[tuple[str, str]] = []
+    canonical_keys = {"MD1", "MD2", "MTOP", "MD4", "MTHMT", "MPRTO", "MLCD"}
+
+    for item in parsed:
+        if not isinstance(item, dict):
+            continue
+        raw_k = str(item.get("komponen") or "").strip()
+        k_up = raw_k.upper()
+        if k_up == "MD3":
+            k_up = "MTOP"
+        elif k_up in ("THEMATIC", "MTHT"):
+            k_up = "MTHMT"
+
+        if k_up in canonical_keys:
+            rows_by_key[k_up] = item
+        elif raw_k:
+            val_fmt = _normalize_inline_discount_value(item.get("nilai"), item.get("tipe") or "Persentase")
+            extras.append((raw_k, val_fmt))
+
+    parts: list[str] = []
+
+    # 1. MD1 & MD2: value only (fallback to brand default if absent)
+    for k in ("MD1", "MD2"):
+        row = rows_by_key.get(k) or brand_defaults.get(k) or {}
+        val_fmt = _normalize_inline_discount_value(row.get("nilai"), row.get("tipe") or "Persentase")
+        if val_fmt:
+            parts.append(val_fmt)
+
+    # 2. Mandatory labeled components (always shown)
+    mandatory_labeled = [
+        ("MTOP", "TOP", True),            # fallback to brand default when absent
+        ("MD4", "Special Price", False),
+        ("MTHMT", "thematic", False),
+    ]
+    for k, label, use_brand_default in mandatory_labeled:
+        row = rows_by_key.get(k)
+        if row is None and use_brand_default:
+            row = brand_defaults.get(k)
+        val_fmt = _normalize_inline_discount_value(
+            (row or {}).get("nilai"),
+            (row or {}).get("tipe") or "Persentase",
+        )
+        parts.append(f"{val_fmt} ({label})" if val_fmt else label)
+
+    # 3. Optional checkbox components (Option B: render ONLY if key exists in parsed JSON)
+    optional_labeled = [
+        ("MPRTO", "Pareto"),
+        ("MLCD", "tambahan"),
+    ]
+    for k, label in optional_labeled:
+        if k in rows_by_key:
+            row = rows_by_key[k]
+            val_fmt = _normalize_inline_discount_value(row.get("nilai"), row.get("tipe") or "Persentase")
+            parts.append(f"{val_fmt} ({label})" if val_fmt else label)
+
+    # 4. Preserve any custom/unknown legacy rows at the end
+    for raw_label, val_fmt in extras:
+        parts.append(f"{val_fmt} ({raw_label})" if val_fmt else raw_label)
+
+    return " + ".join(p for p in parts if p)
+
+
 
 def normalize_company_key(company_name: str, brand: str = "", user=None) -> str:
     """Normalize user, form input, brand, or user profile to canonical company key."""
