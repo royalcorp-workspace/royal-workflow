@@ -28,7 +28,11 @@ def user_can_access_category(user, category) -> bool:
         try:
             allowed = cat.allowed_groups.all()
             if allowed.exists():
-                if not user.groups.filter(id__in=allowed).exists():
+                in_allowed_groups = user.groups.filter(id__in=allowed).exists()
+                in_menu_config = cat.group_menu_configs.filter(
+                    group__in=user.groups.all()
+                ).exists()
+                if not in_allowed_groups and not in_menu_config:
                     return False
         except Exception:
             logger.debug("Could not check category allowed_groups", exc_info=True)

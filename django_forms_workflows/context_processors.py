@@ -49,57 +49,88 @@ def forms_workflows(request):
     fw_settings = getattr(settings, "FORMS_WORKFLOWS", {})
 
     user_is_approver = False
+    user_can_access_dashboard = False
     sidebar_categories = []
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:
         user_groups, user_group_ids, user_group_names = get_request_user_groups(request)
+        from .models import ApprovalTask, GroupMenuConfig, StageApprovalGroup
+
+        menu_configs = list(
+            GroupMenuConfig.objects.filter(group_id__in=user_group_ids).prefetch_related(
+                "allowed_categories", "allowed_forms"
+            )
+        )
+        explicit_approval_vals = [
+            mc.can_access_approvals
+            for mc in menu_configs
+            if mc.can_access_approvals is not None
+        ]
+        explicit_cat_ids = {
+            cat.id
+            for mc in menu_configs
+            for cat in mc.allowed_categories.all()
+        }
+        explicit_form_ids = {
+            frm.id
+            for mc in menu_configs
+            for frm in mc.allowed_forms.all()
+        }
+
         if user.is_superuser:
             user_is_approver = True
+            user_can_access_dashboard = True
         else:
-            from .models import ApprovalTask, StageApprovalGroup
+            user_can_access_dashboard = any(mc.can_access_dashboard for mc in menu_configs)
 
-            # Roles that are strictly Pemohon / Submitter (no managerial approval authority)
-            is_only_kasir = (
-                "Kasir Cabang (Pemohon)" in user_group_names
-                and not user_group_names.intersection({
-                    "Sales Area Manager",
-                    "Branch Manager",
-                    "Atasan Cabang (Manager Cabang)",
-                    "Area Sales Manager (L1)",
-                    "PIC Pusat (Operasional & Umum)",
-                    "Atasan PIC Pusat (Head of Division)",
-                    "General Manager Sales",
-                    "Finance (Transfer & Pencairan)",
-                    "Finance (Verifikasi Realisasi Closing)",
-                    "Regional Sales Operation Manager (L2)",
-                    "Direksi",
-                })
-            )
-
-            if is_only_kasir:
-                user_is_approver = False
-            elif user.is_staff and not is_only_kasir:
+            if True in explicit_approval_vals:
                 user_is_approver = True
+            elif explicit_approval_vals and all(v is False for v in explicit_approval_vals):
+                user_is_approver = False
             else:
-                user_is_approver = (
-                    ApprovalTask.objects.filter(
-                        Q(assigned_to=user) | Q(assigned_group__in=user_groups)
-                    )
-                    .exclude(
-                        workflow_stage__order=5,
-                        submission__form_definition__slug="pengajuan-biaya",
-                    )
-                    .exists()
-                    or StageApprovalGroup.objects.filter(group__in=user_groups)
-                    .exclude(
-                        stage__order=5,
-                        stage__workflow__form_definition__slug="pengajuan-biaya",
-                    )
-                    .exists()
+                # Roles that are strictly Pemohon / Submitter (no managerial approval authority)
+                is_only_kasir = (
+                    "Kasir Cabang (Pemohon)" in user_group_names
+                    and not user_group_names.intersection({
+                        "Sales Area Manager",
+                        "Branch Manager",
+                        "Atasan Cabang (Manager Cabang)",
+                        "Area Sales Manager (L1)",
+                        "PIC Pusat (Operasional & Umum)",
+                        "Atasan PIC Pusat (Head of Division)",
+                        "General Manager Sales",
+                        "Finance (Transfer & Pencairan)",
+                        "Finance (Verifikasi Realisasi Closing)",
+                        "Regional Sales Operation Manager (L2)",
+                        "Direksi",
+                    })
                 )
 
+                if is_only_kasir:
+                    user_is_approver = False
+                elif user.is_staff and not is_only_kasir:
+                    user_is_approver = True
+                else:
+                    user_is_approver = (
+                        ApprovalTask.objects.filter(
+                            Q(assigned_to=user) | Q(assigned_group__in=user_groups)
+                        )
+                        .exclude(
+                            workflow_stage__order=5,
+                            submission__form_definition__slug="pengajuan-biaya",
+                        )
+                        .exists()
+                        or StageApprovalGroup.objects.filter(group__in=user_groups)
+                        .exclude(
+                            stage__order=5,
+                            stage__workflow__form_definition__slug="pengajuan-biaya",
+                        )
+                        .exists()
+                    )
+
+        sidebar_ver = cache.get("rw:sidebar_version", 1)
         sidebar_cache_key = (
-            f"rw:sidebar:v5:{user.id}:{int(user.is_superuser)}:"
+            f"rw:sidebar:v6:{sidebar_ver}:{user.id}:{int(user.is_superuser)}:"
             f"{int(user.is_staff)}:{','.join(map(str, user_group_ids))}"
         )
         cached_sidebar = cache.get(sidebar_cache_key)
@@ -123,6 +154,16 @@ def forms_workflows(request):
                         .select_related("category")
                         .order_by("category__order", "category__name", "name")
                     )
+                elif explicit_form_ids:
+                    forms_qs = (
+                        FormDefinition.objects.filter(
+                            is_active=True, id__in=explicit_form_ids
+                        )
+                        .select_related("category")
+                        .order_by("category__order", "category__name", "name")
+                    )
+                    if explicit_cat_ids:
+                        forms_qs = forms_qs.filter(category_id__in=explicit_cat_ids)
                 else:
                     access_filter = (
                         # 1. Standard submit or view access
@@ -148,14 +189,21 @@ def forms_workflows(request):
                         .distinct()
                         .order_by("category__order", "category__name", "name")
                     )
+                    if explicit_cat_ids:
+                        forms_qs = forms_qs.filter(category_id__in=explicit_cat_ids)
 
                 cat_map = {}
                 for form in forms_qs:
                     if not user.is_superuser:
-                        if form.category_id and not user_can_access_category(user, form.category):
-                            continue
-                        if form.slug in RESTRICTED_INITIATOR_SLUGS and not user_can_initiate_form(user, form):
-                            continue
+                        if form.id not in explicit_form_ids:
+                            if (
+                                form.category_id
+                                and form.category_id not in explicit_cat_ids
+                                and not user_can_access_category(user, form.category)
+                            ):
+                                continue
+                            if form.slug in RESTRICTED_INITIATOR_SLUGS and not user_can_initiate_form(user, form):
+                                continue
 
                     cat = form.category
                     cat_key = cat.id if cat else 0
@@ -188,5 +236,6 @@ def forms_workflows(request):
     return {
         "site_name": fw_settings.get("SITE_NAME", "Django Forms Workflows"),
         "user_is_approver": user_is_approver,
+        "user_can_access_dashboard": user_can_access_dashboard,
         "sidebar_categories": sidebar_categories,
     }

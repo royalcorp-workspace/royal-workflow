@@ -2,7 +2,7 @@
 {% if user.is_authenticated %}
 <aside class="sidebar-wrapper">
     <div class="sidebar-header">
-        <a href="{% if user.is_superuser %}/dashboard/{% elif user_is_approver and not sidebar_categories %}/forms/approvals/{% else %}/forms/{% endif %}" class="d-flex align-items-center text-decoration-none">
+        <a href="{% if user.is_superuser or user_can_access_dashboard %}/dashboard/{% elif user_is_approver and not sidebar_categories %}/forms/approvals/{% else %}/forms/{% endif %}" class="d-flex align-items-center text-decoration-none">
             <div class="sidebar-brand-icon">
                 <i class="bi bi-diagram-3-fill"></i>
             </div>
@@ -11,10 +11,10 @@
     </div>
     <div class="sidebar-nav">
         {# ── Main Menu ── #}
-        {% if user.is_superuser or user_is_approver %}
+        {% if user.is_superuser or user_can_access_dashboard or user_is_approver %}
         <div class="nav-section-title">Main Menu</div>
         <nav class="nav flex-column mb-3">
-            {% if user.is_superuser %}
+            {% if user.is_superuser or user_can_access_dashboard %}
             <a class="sidebar-link {% if request.path == '/dashboard/' or request.path == '/forms/analytics/' or request.path == '/analytics/' or request.path == '/' %}active{% endif %}"
                 href="/dashboard/">
                 <i class="bi bi-speedometer2"></i>

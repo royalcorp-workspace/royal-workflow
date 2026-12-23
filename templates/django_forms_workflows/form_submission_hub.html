@@ -790,14 +790,14 @@
             <th scope="col" style="width: 18%;">KATEGORI</th>
             <th scope="col" style="width: 14%;">TANGGAL</th>
             <th scope="col" style="width: 18%;">STATUS</th>
-            <th scope="col" style="width: 10%; text-align: right;">AKSI</th>
+            <th scope="col" style="width: 10%; text-align: center;">AKSI</th>
             {% else %}
             <th scope="col" style="width: 21%;">{% if form_def.slug == 'release-credit-limit' %}NO. PENGAJUAN{% else %}NO. SPK{% endif %}</th>
             <th scope="col" style="width: 23%;">{% if form_def.slug == 'release-credit-limit' %}TOKO / CUSTOMER{% else %}TOKO / DEALER{% endif %}</th>
             <th scope="col" style="width: 12%;">{% if form_def.slug == 'release-credit-limit' %}JENIS HOLD{% else %}JENIS{% endif %}</th>
             <th scope="col" style="width: 14%;">TANGGAL</th>
             <th scope="col" style="width: 18%;">STATUS</th>
-            <th scope="col" style="width: 10%; text-align: right;">AKSI</th>
+            <th scope="col" style="width: 10%; text-align: center;">AKSI</th>
             {% endif %}
           </tr>
         </thead>
@@ -831,7 +831,7 @@
                 <div class="rw-cell-sub">{{ r.status_subtext }}</div>
                 {% endif %}
               </td>
-              <td style="text-align: right;">
+              <td style="text-align: center;">
                 <div class="d-inline-flex align-items-center justify-content-end gap-1">
                   <a href="{{ r.action_url }}" 
                      class="btn-action-view {% if r.action_is_review %}action-review{% elif r.status_raw == 'draft' %}action-draft{% else %}action-detail{% endif %}"
@@ -885,7 +885,7 @@
                 <div class="rw-cell-sub">{{ r.status_subtext }}</div>
                 {% endif %}
               </td>
-              <td style="text-align: right;">
+              <td style="text-align: center;">
                 <div class="d-inline-flex align-items-center justify-content-end gap-1">
                   <a href="{{ r.action_url }}" 
                      class="btn-action-view {% if r.action_is_review %}action-review{% elif r.status_raw == 'draft' %}action-draft{% else %}action-detail{% endif %}"
@@ -916,8 +916,8 @@
             {% endfor %}
           {% else %}
             <tr>
-              <td colspan="7" class="p-0">
-                <div class="enterprise-empty-state">
+              <td colspan="7" class="p-0 text-center" style="text-align: center !important;">
+                <div class="enterprise-empty-state w-100">
                   <div class="empty-icon-minimal">
                     <i class="bi bi-file-earmark-text"></i>
                   </div>

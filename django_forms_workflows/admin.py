@@ -35,6 +35,7 @@ from .models import (
     FormField,
     FormSubmission,
     FormTemplate,
+    GroupMenuConfig,
     LDAPGroupProfile,
     ManagedFile,
     MasterItemBiaya,
@@ -3435,13 +3436,67 @@ class UserGroupInline(admin.TabularInline):
     can_delete = True
 
 
+class GroupMenuConfigInline(admin.StackedInline):
+    model = GroupMenuConfig
+    can_delete = True
+    filter_horizontal = ("allowed_categories", "allowed_forms")
+    verbose_name = "Pengaturan Akses Menu"
+    verbose_name_plural = "Pengaturan Akses Menu (Dinamis)"
+    fields = (
+        "can_access_dashboard",
+        "can_access_approvals",
+        "allowed_categories",
+        "allowed_forms",
+    )
+
+
 @admin.register(Group)
 class CustomGroupAdmin(GroupAdmin):
-    """Extended Group admin showing LDAP vs Django-only origin and Users inline."""
+    """Extended Group admin showing LDAP vs Django-only origin, Menu Config, and Users inline."""
 
-    inlines = [LDAPGroupProfileInline, UserGroupInline]
-    list_display = ("name", "ldap_badge", "user_count")
+    inlines = [GroupMenuConfigInline, LDAPGroupProfileInline, UserGroupInline]
+    list_display = ("name", "ldap_badge", "menu_summary", "user_count")
     list_filter = (LDAPManagedFilter,)
+
+    def _bump_sidebar_cache(self):
+        from django.core.cache import cache
+
+        version = cache.get("rw:sidebar_version", 1)
+        cache.set("rw:sidebar_version", int(version) + 1, None)
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        self._bump_sidebar_cache()
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        self._bump_sidebar_cache()
+
+    def delete_model(self, request, obj):
+        super().delete_model(request, obj)
+        self._bump_sidebar_cache()
+
+    def menu_summary(self, obj):
+        try:
+            cfg = obj.menu_config
+        except GroupMenuConfig.DoesNotExist:
+            return "Default (Role/Workflow)"
+        parts = []
+        if cfg.can_access_dashboard:
+            parts.append("Dashboard")
+        if cfg.can_access_approvals is True:
+            parts.append("Approvals: Ya")
+        elif cfg.can_access_approvals is False:
+            parts.append("Approvals: Tidak")
+        cat_cnt = cfg.allowed_categories.count()
+        form_cnt = cfg.allowed_forms.count()
+        if cat_cnt:
+            parts.append(f"{cat_cnt} Kategori")
+        if form_cnt:
+            parts.append(f"{form_cnt} Form")
+        return ", ".join(parts) if parts else "Default (Role/Workflow)"
+
+    menu_summary.short_description = "Akses Menu"
 
     def ldap_badge(self, obj):
         try:

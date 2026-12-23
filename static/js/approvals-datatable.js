@@ -558,15 +558,15 @@
             data: 'actions',
             name: '',
             orderable: false,
-            className: 'text-end align-middle',
+            className: 'text-center align-middle',
             render: function(data) {
                 if (!data) return '';
                 if (data.indexOf('btn-action-') !== -1 || data.indexOf('btn ') !== -1 || data.indexOf('btn-') !== -1) {
-                    return '<div class="d-inline-flex align-items-center justify-content-end text-nowrap">' + data + '</div>';
+                    return '<div class="d-inline-flex align-items-center justify-content-center text-nowrap">' + data + '</div>';
                 }
                 var anyHref = data.match(/href="([^"]+)"/i);
                 var reviewUrl = anyHref ? anyHref[1] : '#';
-                return '<div class="d-inline-flex align-items-center justify-content-end text-nowrap">' +
+                return '<div class="d-inline-flex align-items-center justify-content-center text-nowrap">' +
                        '<a href="' + reviewUrl + '" class="btn-action-review"><i class="bi bi-check-circle"></i> Review</a>' +
                        '</div>';
             }
@@ -988,7 +988,7 @@
             data: 'actions',
             name: '',
             orderable: false,
-            className: 'text-end align-middle',
+            className: 'text-center align-middle',
             render: function(data) {
                 if (!data) return '';
                 var viewMatch = data.match(/href="([^"]+)"[^>]*>\s*<i[^>]*><\/i>\s*(?:View|Detail)/i);
@@ -997,7 +997,7 @@
                     var anyHref = data.match(/href="([^"]+)"/i);
                     viewUrl = anyHref ? anyHref[1] : '#';
                 }
-                return '<div class="d-inline-flex align-items-center justify-content-end gap-2 text-nowrap">' +
+                return '<div class="d-inline-flex align-items-center justify-content-center gap-2 text-nowrap">' +
                        '<a href="' + viewUrl + '" class="btn-action-view"><i class="bi bi-eye"></i> Detail</a>' +
                        '</div>';
             }
