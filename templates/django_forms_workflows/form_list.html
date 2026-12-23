@@ -1,9 +1,9 @@
 {% extends 'django_forms_workflows/base.html' %}
 {% load static forms_workflows_tags %}
 
-{% block title %}Available Forms - Royal Workflow{% endblock %}
+{% block title %}Daftar Formulir - Royal Workflow{% endblock %}
 
-{% block topbar_title %}Forms{% endblock %}
+{% block topbar_title %}Formulir{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/enterprise-tables.css' %}">
@@ -72,8 +72,8 @@
         {# ── Page Header & Search Bar ── #}
         <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3 mb-4 pb-3" style="border-bottom: 1px solid #f1f5f9;">
             <div>
-                <h1 class="h3 fw-bold text-dark mb-1">Available Forms</h1>
-                <p class="text-muted mb-0 small">Select and submit an operational or procurement form.</p>
+                <h1 class="h3 fw-bold text-dark mb-1">Daftar Formulir</h1>
+                <p class="text-muted mb-0 small">Pilih dan ajukan formulir operasional atau pengadaan.</p>
             </div>
             <div class="catalog-search-col">
                 <form method="get" action="{% url 'forms_workflows:form_list' %}" id="catalogSearchForm" class="d-flex mb-0" role="search">
@@ -85,11 +85,11 @@
                                name="q"
                                id="catalogSearchInput"
                                class="form-control"
-                               placeholder="Search forms or categories..."
+                               placeholder="Cari formulir atau kategori..."
                                value="{{ request.GET.q|default:'' }}"
-                               aria-label="Search forms or categories...">
+                               aria-label="Cari formulir atau kategori...">
                         {% if request.GET.q or search_query %}
-                        <a href="{% url 'forms_workflows:form_list' %}" class="clear-search-btn" title="Clear search">
+                        <a href="{% url 'forms_workflows:form_list' %}" class="clear-search-btn" title="Hapus pencarian">
                             <i class="bi bi-x-lg"></i>
                         </a>
                         {% endif %}
@@ -100,11 +100,11 @@
 
         {# ── Category Filter Pills ── #}
         {% if grouped_forms and grouped_forms|length > 1 %}
-        <div class="filter-group-row mb-4" role="toolbar" aria-label="Category filters">
-            <span class="filter-label"><i class="bi bi-funnel me-1"></i>Category:</span>
+        <div class="filter-group-row mb-4" role="toolbar" aria-label="Filter kategori">
+            <span class="filter-label"><i class="bi bi-funnel me-1"></i>Kategori:</span>
             <div class="filter-pills-scroll" id="catalogCategoryPills">
                 <button type="button" class="filter-pill active" data-category="all">
-                    <span>All</span>
+                    <span>Semua</span>
                     <span class="badge">{{ forms|length }}</span>
                 </button>
                 {% for node in grouped_forms %}
@@ -117,7 +117,7 @@
                     {% else %}
                     <button type="button" class="filter-pill" data-category="general">
                         <i class="bi bi-collection"></i>
-                        <span>General</span>
+                        <span>Umum</span>
                         <span class="badge">{{ node.total_count }}</span>
                     </button>
                     {% endif %}
@@ -130,9 +130,9 @@
         {% if search_query or request.GET.q %}
         <div class="d-flex align-items-center justify-content-between mb-3 text-muted small bg-light p-2 px-3 rounded border">
             <div>
-                Showing results for: &ldquo;<strong class="text-dark">{{ search_query|default:request.GET.q }}</strong>&rdquo;
+                Menampilkan hasil untuk: &ldquo;<strong class="text-dark">{{ search_query|default:request.GET.q }}</strong>&rdquo;
                 {% if forms %}
-                <span class="badge bg-secondary ms-2 fw-normal">{{ forms|length }} form{{ forms|length|pluralize }} found</span>
+                <span class="badge bg-secondary ms-2 fw-normal">{{ forms|length }} formulir ditemukan</span>
                 {% endif %}
             </div>
             <a href="{% url 'forms_workflows:form_list' %}" class="text-decoration-none text-secondary">
@@ -156,17 +156,8 @@
                             </div>
                             <div class="card-footer bg-transparent border-0 pt-0 d-flex align-items-center gap-2">
                                 <a href="{% url 'forms_workflows:form_submit' form.slug %}" class="btn btn-primary btn-sm">
-                                    <i class="bi bi-pencil-square me-1"></i> Fill Out Form
+                                    <i class="bi bi-pencil-square me-1"></i> Isi Formulir
                                 </a>
-                                <button type="button"
-                                        class="btn btn-outline-secondary btn-sm share-qr-btn"
-                                        data-form-name="{{ form.name }}"
-                                        data-form-slug="{{ form.slug }}"
-                                        data-qr-url="{% url 'forms_workflows:form_qr_code' form.slug %}"
-                                        data-submit-url="{% url 'forms_workflows:form_submit' form.slug %}"
-                                        title="Share form via link or QR code">
-                                    <i class="bi bi-share me-1"></i> Share
-                                </button>
                             </div>
                         </div>
                     </div>
@@ -180,19 +171,19 @@
                     <div class="text-muted mb-3">
                         <i class="bi bi-search" style="font-size: 2.2rem; opacity: 0.4;"></i>
                     </div>
-                    <h5 class="fw-semibold text-dark mb-2">No Forms Found</h5>
+                    <h5 class="fw-semibold text-dark mb-2">Formulir Tidak Ditemukan</h5>
                     <p class="text-muted mb-4 small">
-                        No forms found matching your search term. Try a different keyword.
+                        Tidak ada formulir yang cocok dengan kata kunci pencarian. Coba gunakan kata kunci lain.
                     </p>
                     <a href="{% url 'forms_workflows:form_list' %}" class="btn btn-sm btn-outline-primary px-3">
-                        <i class="bi bi-arrow-counterclockwise me-1"></i> View All Forms
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Lihat Semua Formulir
                     </a>
                 </div>
             </div>
             {% else %}
             <div class="alert alert-light border text-muted py-4 text-center">
                 <i class="bi bi-info-circle me-1"></i>
-                No forms are currently available. Please check back later or contact your administrator.
+                Saat ini belum ada formulir yang tersedia. Silakan cek kembali nanti atau hubungi administrator.
             </div>
             {% endif %}
         {% endif %}

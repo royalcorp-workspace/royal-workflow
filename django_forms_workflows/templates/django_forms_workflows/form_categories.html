@@ -28,7 +28,7 @@
             aria-expanded="true"
             aria-controls="cat-general">
             <i class="bi bi-collection me-2"></i>
-            General
+            Umum
             <span class="badge bg-secondary ms-2 fw-normal">{{ node.total_count }}</span>
           </button>
         </h2>
@@ -47,7 +47,7 @@
                     </div>
                     <div class="card-footer bg-transparent border-0 pt-0">
                       <a href="{% url form_url_name form.slug %}" class="btn btn-primary btn-sm">
-                        <i class="bi bi-pencil-square"></i> Fill Out Form
+                        <i class="bi bi-pencil-square me-1"></i> Isi Formulir
                       </a>
                     </div>
                   </div>
@@ -63,7 +63,7 @@
 {% else %}
 <div class="alert alert-info">
   <i class="bi bi-info-circle"></i>
-  No forms are currently available. Please check back later or contact your administrator.
+  Saat ini belum ada formulir yang tersedia. Silakan cek kembali nanti atau hubungi administrator.
 </div>
 {% endif %}
 
