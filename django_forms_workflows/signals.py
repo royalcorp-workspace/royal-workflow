@@ -434,3 +434,18 @@ def _register_master_item_sync_signals():
 
 _register_master_item_sync_signals()
 
+
+def _register_company_bank_cache_signals():
+    from django.db.models.signals import post_delete, post_save
+    from .models import CompanyBankAccount
+
+    def _clear_bank_cache(sender, instance, **kwargs):
+        from .company_profiles import invalidate_company_bank_cache
+        invalidate_company_bank_cache()
+
+    post_save.connect(_clear_bank_cache, sender=CompanyBankAccount, weak=False, dispatch_uid="rw_company_bank_save_cache")
+    post_delete.connect(_clear_bank_cache, sender=CompanyBankAccount, weak=False, dispatch_uid="rw_company_bank_delete_cache")
+
+
+_register_company_bank_cache_signals()
+

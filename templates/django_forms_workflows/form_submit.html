@@ -422,6 +422,9 @@
                 {% if rcl_posted_so_items %}
                 {{ rcl_posted_so_items|json_script:"rcl_posted_so_items_data" }}
                 {% endif %}
+                {% if form_def.slug == 'permohonan-kontrak' and company_bank_payload %}
+                {{ company_bank_payload|json_script:"rw_company_bank_data" }}
+                {% endif %}
                 {% if active_server_draft and not is_revision and form_def.slug != 'release-credit-limit' %}
                 {{ active_server_draft.form_data|json_script:"active_server_draft_data" }}
                 <div id="activeServerDraftMeta"

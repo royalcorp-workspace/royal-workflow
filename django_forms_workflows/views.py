@@ -1908,6 +1908,11 @@ def form_submit(request, slug):
             except (json.JSONDecodeError, TypeError):
                 rcl_posted_so_items = None
 
+    company_bank_payload = None
+    if form_def.slug == "permohonan-kontrak":
+        from .company_profiles import get_company_bank_accounts_frontend_payload
+        company_bank_payload = get_company_bank_accounts_frontend_payload()
+
     return render(
         request,
         "django_forms_workflows/form_submit.html",
@@ -1929,6 +1934,7 @@ def form_submit(request, slug):
             "captcha_site_key": captcha_site_key,
             "pengajuan_biaya_user_branch": _pb_user_branch,
             "pengajuan_biaya_missing_branch": _pb_missing_branch,
+            "company_bank_payload": company_bank_payload,
         },
     )
 

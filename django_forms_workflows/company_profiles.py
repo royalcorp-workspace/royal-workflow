@@ -569,7 +569,7 @@ BRAND_DISCOUNT_RULES = {
     "ELITE": {"md1": "40%", "md2": "10%", "mtop": "5%", "mtop_ket": "TOP"},
     "SERENITY": {"md1": "40%", "md2": "5.5%", "mtop": "5%", "mtop_ket": "TOP"},
     "CLASSIC": {"md1": "40%", "md2": "5.5%", "mtop": "5%", "mtop_ket": "TOP"},
-    "ROYAL": {"md1": "30%", "md2": "40%", "mtop": "—", "mtop_ket": "—"},
+    "ROYAL": {"md1": "30%", "md2": "4%", "mtop": "—", "mtop_ket": "—"},
 }
 
 
@@ -588,11 +588,192 @@ def get_brand_default_discount_rows(brand_name: str) -> list:
     elif "LADY" in b:
         rule = BRAND_DISCOUNT_RULES["LADY"]
 
+    mtop_tipe = "—" if str(rule["mtop"] or "").strip() in ("", "—", "-") else "Persentase"
     return [
         {"komponen": "MD1", "nilai": rule["md1"], "tipe": "Persentase", "keterangan": "—"},
         {"komponen": "MD2", "nilai": rule["md2"], "tipe": "Persentase", "keterangan": "—"},
-        {"komponen": "MTOP", "nilai": rule["mtop"], "tipe": "Persentase", "keterangan": rule["mtop_ket"]},
+        {"komponen": "MTOP", "nilai": rule["mtop"], "tipe": mtop_tipe, "keterangan": rule["mtop_ket"]},
     ]
+
+
+DISCOUNT_TOP_NOTE = (
+    "Catatan: Discount TOP hanya berlaku jika pembayaran dilakukan sesuai TOP. "
+    "Jika melebihi TOP, maka discount TOP tidak berlaku."
+)
+
+
+def is_tier_exclude_ppn(value: Any, default: bool = True) -> bool:
+    """
+    Normalize a target_incentive tier's exclude_ppn flag.
+    - Missing / None / empty string (legacy rows) safely defaults to `default` (True -> Exclude PPN).
+    - Explicit False / 'false' / 0 / '0' / 'off' / 'no' returns False (Include PPN).
+    """
+    if value is None or value == "":
+        return default
+    if isinstance(value, bool):
+        return value
+    s = str(value).strip().lower()
+    if s in ("false", "0", "off", "no", "include", "include ppn"):
+        return False
+    if s in ("true", "1", "on", "yes", "exclude", "exclude ppn"):
+        return True
+    return default
+
+
+def summarize_target_pajak_label(target_rows: Any) -> str:
+    """Summarize tax policy across target_incentive tiers for display headers/metadata."""
+    if not isinstance(target_rows, list) or not target_rows:
+        return "Exclude PPN"
+    flags = {
+        is_tier_exclude_ppn(r.get("exclude_ppn"), default=True)
+        for r in target_rows
+        if isinstance(r, dict)
+    }
+    if not flags or flags == {True}:
+        return "Exclude PPN"
+    if flags == {False}:
+        return "Include PPN"
+    return "Exclude PPN / Include PPN (per tier)"
+
+
+def _normalize_inline_discount_value(raw_val: Any, tipe: str = "Persentase") -> str:
+    """
+    Format a discount row value for inline Pasal 5 display.
+    Returns "" when the value is empty, '—', '-', or numerically <= 0.
+    Preserves decimals such as '5.5%' without truncation or rounding.
+    """
+    if raw_val is None:
+        return ""
+    s = str(raw_val).strip()
+    if not s or s in ("—", "-"):
+        return ""
+
+    tipe_low = str(tipe or "").strip().lower()
+    is_nominal = ("nominal" in tipe_low) or ("rp" in s.lower() and "%" not in s)
+    if is_nominal:
+        cleaned = re.sub(r"[^\d.,-]", "", s)
+        # Indonesian thousands separator handling (e.g. 50.000 or 1.250.000,00)
+        if "," in cleaned and "." in cleaned:
+            cleaned = cleaned.replace(".", "").replace(",", ".")
+        elif cleaned.count(".") >= 1 and "," not in cleaned:
+            parts = cleaned.split(".")
+            if all(len(p) == 3 for p in parts[1:]):
+                cleaned = "".join(parts)
+        elif "," in cleaned:
+            cleaned = cleaned.replace(",", ".")
+        try:
+            num = float(cleaned)
+        except (ValueError, TypeError):
+            return s
+        if num <= 0:
+            return ""
+        return f"Rp {int(round(num)):,}".replace(",", ".")
+
+    # Percentage value
+    pct_str = s.replace("%", "").replace(" ", "").replace(",", ".")
+    pct_str = re.sub(r"[^\d.-]", "", pct_str)
+    if not pct_str:
+        return ""
+    try:
+        num = float(pct_str)
+    except (ValueError, TypeError):
+        return f"{pct_str}%"
+    if num <= 0:
+        return ""
+    # Strip trailing ".0" only for whole-number strings like "5.0" while preserving "5.5"
+    if pct_str.endswith(".0"):
+        pct_str = pct_str[:-2]
+    return f"{pct_str}%"
+
+
+def format_discount_scheme_inline(discount_data: Any, brand: str = "") -> str:
+    """
+    Format discount_scheme JSON/list into the single-line inline Pasal 5 text (Option B):
+      - Mandatory (always rendered, in order): MD1, MD2, MTOP (TOP), MD4 (Special Price), MTHMT (thematic)
+      - Optional (only rendered if present in discount_data): MPRTO (Pareto), MLCD (tambahan)
+      - Any legacy/custom extra component outside the 7 canonical keys is preserved at the end.
+    Separator: ' + ' (no space before '%', no '—', no double '+', no trailing '+').
+    """
+    import json
+
+    parsed = discount_data
+    if isinstance(parsed, str):
+        stripped = parsed.strip()
+        if stripped.startswith("["):
+            try:
+                parsed = json.loads(stripped)
+            except Exception:
+                parsed = []
+        else:
+            parsed = []
+    if not isinstance(parsed, list):
+        parsed = []
+
+    brand_defaults = {
+        r["komponen"].upper(): r for r in get_brand_default_discount_rows(brand)
+    }
+
+    rows_by_key: dict[str, dict] = {}
+    extras: list[tuple[str, str]] = []
+    canonical_keys = {"MD1", "MD2", "MTOP", "MD4", "MTHMT", "MPRTO", "MLCD"}
+
+    for item in parsed:
+        if not isinstance(item, dict):
+            continue
+        raw_k = str(item.get("komponen") or "").strip()
+        k_up = raw_k.upper()
+        if k_up == "MD3":
+            k_up = "MTOP"
+        elif k_up in ("THEMATIC", "MTHT"):
+            k_up = "MTHMT"
+
+        if k_up in canonical_keys:
+            rows_by_key[k_up] = item
+        elif raw_k:
+            val_fmt = _normalize_inline_discount_value(item.get("nilai"), item.get("tipe") or "Persentase")
+            extras.append((raw_k, val_fmt))
+
+    parts: list[str] = []
+
+    # 1. MD1 & MD2: value only (fallback to brand default if absent)
+    for k in ("MD1", "MD2"):
+        row = rows_by_key.get(k) or brand_defaults.get(k) or {}
+        val_fmt = _normalize_inline_discount_value(row.get("nilai"), row.get("tipe") or "Persentase")
+        if val_fmt:
+            parts.append(val_fmt)
+
+    # 2. Mandatory labeled components (always shown)
+    mandatory_labeled = [
+        ("MTOP", "TOP", True),            # fallback to brand default when absent
+        ("MD4", "Special Price", False),
+        ("MTHMT", "thematic", False),
+    ]
+    for k, label, use_brand_default in mandatory_labeled:
+        row = rows_by_key.get(k)
+        if row is None and use_brand_default:
+            row = brand_defaults.get(k)
+        val_fmt = _normalize_inline_discount_value(
+            (row or {}).get("nilai"),
+            (row or {}).get("tipe") or "Persentase",
+        )
+        parts.append(f"{val_fmt} ({label})" if val_fmt else label)
+
+    # 3. Optional checkbox components (Option B: render ONLY if key exists in parsed JSON)
+    optional_labeled = [
+        ("MPRTO", "Pareto"),
+        ("MLCD", "tambahan"),
+    ]
+    for k, label in optional_labeled:
+        if k in rows_by_key:
+            row = rows_by_key[k]
+            val_fmt = _normalize_inline_discount_value(row.get("nilai"), row.get("tipe") or "Persentase")
+            parts.append(f"{val_fmt} ({label})" if val_fmt else label)
+
+    # 4. Preserve any custom/unknown legacy rows at the end
+    for raw_label, val_fmt in extras:
+        parts.append(f"{val_fmt} ({raw_label})" if val_fmt else raw_label)
+
+    return " + ".join(p for p in parts if p)
 
 
 
@@ -654,6 +835,117 @@ def normalize_company_key(company_name: str, brand: str = "", user=None) -> str:
     return "PT ROYAL ABADI SEJAHTERA"
 
 
+COMPANY_BANK_CACHE_KEY = "rw:company_bank_accounts:v1"
+COMPANY_BANK_CACHE_TTL = 3600
+
+
+def invalidate_company_bank_cache() -> None:
+    """Clear cached company bank account master data."""
+    try:
+        from django.core.cache import cache
+        cache.delete(COMPANY_BANK_CACHE_KEY)
+    except Exception:
+        pass
+
+
+def _fallback_company_bank_accounts_map() -> dict:
+    """Build bank account map from hardcoded COMPANY_PROFILES fallback constant."""
+    result = {}
+    for comp_name, prof in COMPANY_PROFILES.items():
+        canon_name = str(comp_name).strip().upper()
+        code = str(prof.get("short_code") or "").strip().upper()
+        bank_name = prof.get("bank_name", "")
+        bank_account_no = prof.get("bank_account_no", "")
+        bank_account_name = prof.get("bank_account_name", "")
+        result[canon_name] = {
+            "code": code,
+            "company_name": canon_name,
+            "bank_name": bank_name,
+            "bank_account_no": bank_account_no,
+            "bank_account_name": bank_account_name,
+            "full_text": f"{bank_name} {bank_account_no} a/n {bank_account_name}",
+            "is_default": code == "RAS",
+        }
+    return result
+
+
+def get_company_bank_accounts_map() -> dict:
+    """
+    Return active CompanyBankAccount rows keyed by canonical uppercase company_name.
+    Cached via Django cache and invalidated by signals on save/delete.
+    Safely falls back to COMPANY_PROFILES if table is empty or unavailable.
+    """
+    try:
+        from django.core.cache import cache
+        cached = cache.get(COMPANY_BANK_CACHE_KEY)
+        if isinstance(cached, dict) and cached:
+            return cached
+    except Exception:
+        cache = None
+
+    bank_map = {}
+    try:
+        from .models import CompanyBankAccount
+        rows = list(
+            CompanyBankAccount.objects.filter(is_active=True).order_by(
+                "-is_default", "company_name"
+            )
+        )
+        for row in rows:
+            canon_name = str(row.company_name).strip().upper()
+            bank_map[canon_name] = {
+                "code": str(row.code).strip().upper(),
+                "company_name": canon_name,
+                "bank_name": row.bank_name,
+                "bank_account_no": row.bank_account_no,
+                "bank_account_name": row.bank_account_name,
+                "full_text": f"{row.bank_name} {row.bank_account_no} a/n {row.bank_account_name}",
+                "is_default": bool(row.is_default),
+            }
+    except Exception:
+        bank_map = {}
+
+    if not bank_map:
+        return _fallback_company_bank_accounts_map()
+
+    try:
+        from django.core.cache import cache
+        cache.set(COMPANY_BANK_CACHE_KEY, bank_map, COMPANY_BANK_CACHE_TTL)
+    except Exception:
+        pass
+    return bank_map
+
+
+def _apply_bank_master_overlay(key: str, base_prof: dict) -> dict:
+    """Overlay bank account fields from master DB (or fallback) onto company profile dict."""
+    prof = dict(base_prof)
+    bank_map = get_company_bank_accounts_map()
+    bank_row = bank_map.get(str(key).strip().upper())
+    if bank_row:
+        prof["bank_name"] = bank_row["bank_name"]
+        prof["bank_account_no"] = bank_row["bank_account_no"]
+        prof["bank_account_name"] = bank_row["bank_account_name"]
+    return prof
+
+
+def get_company_bank_accounts_frontend_payload() -> dict:
+    """Return JSON-serializable payload of active company bank accounts for form_submit."""
+    bank_map = get_company_bank_accounts_map()
+    accounts = sorted(
+        bank_map.values(),
+        key=lambda item: (not item.get("is_default", False), item.get("company_name", "")),
+    )
+    default_code = "RAS"
+    for item in accounts:
+        if item.get("is_default"):
+            default_code = item.get("code") or "RAS"
+            break
+    return {
+        "accounts": accounts,
+        "default_code": default_code,
+    }
+
+
 def resolve_company_profile(form_data=None, submission=None, user=None) -> dict:
     """
     Resolve corporate profile comprehensively:
@@ -668,7 +960,7 @@ def resolve_company_profile(form_data=None, submission=None, user=None) -> dict:
 
     key = normalize_company_key(company_val, brand=brand_val, user=active_user)
     base_prof = COMPANY_PROFILES.get(key, COMPANY_PROFILES["PT ANUGRAH CEMERLANG ABADI"])
-    prof = dict(base_prof)
+    prof = _apply_bank_master_overlay(key, base_prof)
     cabang_val = fd.get("cabang")
     kota_val = fd.get("kota") or fd.get("kota_penandatanganan")
     prof["court_jurisdiction"] = resolve_court_jurisdiction(
@@ -685,7 +977,8 @@ def get_company_profile(company_name: str = "", submission=None, user=None) -> d
         fd = {"perusahaan": company_name} if company_name else None
         return resolve_company_profile(form_data=fd, submission=submission, user=user)
     key = normalize_company_key(company_name)
-    return COMPANY_PROFILES.get(key, COMPANY_PROFILES["PT ANUGRAH CEMERLANG ABADI"])
+    base_prof = COMPANY_PROFILES.get(key, COMPANY_PROFILES["PT ANUGRAH CEMERLANG ABADI"])
+    return _apply_bank_master_overlay(key, base_prof)
 
 
 def get_company_logo_abs_path(company_name: str = "", submission=None, user=None) -> str:

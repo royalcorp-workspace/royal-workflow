@@ -237,7 +237,7 @@ class Command(BaseCommand):
             ("Elite Springbed", "40%", "10%", "5%", "TOP"),
             ("Serenity", "40%", "5.5%", "5%", "TOP"),
             ("Classic", "40%", "5.5%", "5%", "TOP"),
-            ("Royal Foam", "30%", "40%", "—", "—"),
+            ("Royal Foam", "30%", "4%", "—", "—"),
         ]
         for b_name, exp_md1, exp_md2, exp_mtop, exp_mtop_ket in brand_discount_expectations:
             d_rows = get_brand_default_discount_rows(b_name)
@@ -598,10 +598,10 @@ class Command(BaseCommand):
                     is_rendered = "250.000.000" in rendered_html or "Tier Platinum" in rendered_html
                     snippet = "Tabel Tier 250 Jt Ter-render"
                 elif f_name == "discount_scheme_table":
-                    has_fixed = all(k in rendered_html for k in ["MD1", "40%", "MD2", "10%"]) and ("MTOP" in rendered_html or "MD3" in rendered_html)
-                    has_dynamic = ("MTHMT" in rendered_html or "Thematic" in rendered_html) and all(k in rendered_html for k in ["MPRTO", "MLCD"])
+                    has_fixed = all(k in rendered_html for k in ["40% + 10%", "(TOP)"])
+                    has_dynamic = ("thematic" in rendered_html) and ("Pareto" in rendered_html) and ("tambahan" in rendered_html)
                     is_rendered = has_fixed and has_dynamic
-                    snippet = "6 Baris (3 Fixed + 3 Dinamis)"
+                    snippet = "Inline Pasal 5 (Opsi B)"
                 elif f_name == "tier_support_table":
                     if "Support" in tpl_label:
                         is_rendered = "3.000.000.000" in rendered_html or "147.000.000" in rendered_html
@@ -683,17 +683,24 @@ class Command(BaseCommand):
                 self.stderr.write(self.style.ERROR("❌ Eliminasi DO (Poin 8 & 9): Masih terdapat klausul DO di SPK template!"))
                 all_passed = False
 
-            # Verify Poin 10: Discount Scheme Fixed & Dynamic Rows
-            if all(k in rendered_html for k in ["MD1", "40%", "MD2", "10%"]) and ("MTOP" in rendered_html or "MD3" in rendered_html):
-                self.stdout.write(self.style.SUCCESS("✅ Skema Diskon (Poin 10): 3 Baris Baku Fixed (MD1 40%, MD2 10%, MTOP 5%) ter-render sempurna."))
+            # Verify Poin 10: Discount Scheme Inline Format (Opsi B)
+            if all(k in rendered_html for k in ["40% + 10%", "(TOP)"]) and "Special Price" in rendered_html:
+                self.stdout.write(self.style.SUCCESS("✅ Skema Diskon (Poin 10): Format inline mandatory (MD1 + MD2 + TOP + Special Price + thematic) ter-render sempurna."))
             else:
-                self.stderr.write(self.style.ERROR("❌ Skema Diskon (Poin 10): Baris fixed MD1/MD2/MTOP tidak lengkap di template!"))
+                self.stderr.write(self.style.ERROR("❌ Skema Diskon (Poin 10): Format inline mandatory tidak lengkap di template!"))
                 all_passed = False
 
-            if ("MTHMT" in rendered_html or "Thematic" in rendered_html) and all(k in rendered_html for k in ["MPRTO", "MLCD"]):
-                self.stdout.write(self.style.SUCCESS("✅ Skema Diskon (Poin 10): Baris dinamis MTHMT/Thematic, MPRTO (5%), MLCD (5%) ter-render lengkap."))
+            if "thematic" in rendered_html and "Pareto" in rendered_html and "tambahan" in rendered_html:
+                self.stdout.write(self.style.SUCCESS("✅ Skema Diskon (Poin 10): Komponen opsional Pareto & tambahan ter-render sesuai data."))
             else:
-                self.stderr.write(self.style.ERROR("❌ Skema Diskon (Poin 10): Baris dinamis MTHMT/Thematic/MPRTO/MLCD tidak ditemukan di template!"))
+                self.stderr.write(self.style.ERROR("❌ Skema Diskon (Poin 10): Komponen dinamis thematic/Pareto/tambahan tidak ditemukan di template!"))
+                all_passed = False
+
+            from django_forms_workflows.company_profiles import DISCOUNT_TOP_NOTE
+            if DISCOUNT_TOP_NOTE in rendered_html:
+                self.stdout.write(self.style.SUCCESS("✅ Catatan Ketentuan TOP (Pasal 5): Ter-render lengkap di bawah skema diskon inline."))
+            else:
+                self.stderr.write(self.style.ERROR("❌ Catatan Ketentuan TOP (Pasal 5): Tidak ditemukan di dokumen SPK!"))
                 all_passed = False
 
             # Verify Pasal 6: Tabel Matriks Insentif 6 Kolom Multi-Tier & Redaksi Resmi

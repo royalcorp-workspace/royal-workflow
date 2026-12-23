@@ -343,6 +343,10 @@ class EMeteraiService:
             normalize_contract_duration,
             build_spk_incentive_matrix_data,
             get_brand_default_discount_rows,
+            format_discount_scheme_inline,
+            DISCOUNT_TOP_NOTE,
+            is_tier_exclude_ppn,
+            summarize_target_pajak_label,
         )
 
         form_data = submission.form_data or {}
@@ -633,10 +637,10 @@ class EMeteraiService:
         pihak_1_nama = comp_prof["director_name"]
         pihak_1_jabatan = f"{comp_prof['director_title']} {perusahaan}"
         pihak_1_alamat = comp_prof["factory_address"]
-        rekening_bank = form_data.get("bank_perusahaan") or comp_prof["bank_name"]
-        rekening_no = form_data.get("nomor_rekening_perusahaan") or comp_prof["bank_account_no"]
-        rekening_an = form_data.get("atas_nama_rekening") or comp_prof["bank_account_name"]
-        rekening_display = form_data.get("rekening_perusahaan") or f"{rekening_bank} {rekening_no} a/n {rekening_an}"
+        rekening_bank = str(form_data.get("bank_perusahaan") or "").strip() or comp_prof["bank_name"]
+        rekening_no = str(form_data.get("nomor_rekening_perusahaan") or "").strip() or comp_prof["bank_account_no"]
+        rekening_an = str(form_data.get("atas_nama_rekening") or "").strip() or comp_prof["bank_account_name"]
+        rekening_display = str(form_data.get("rekening_perusahaan") or "").strip() or f"{rekening_bank} {rekening_no} a/n {rekening_an}"
         domisili_pn = comp_prof.get("court_jurisdiction") or DEFAULT_COURT_JURISDICTION
         logo_path = get_company_logo_abs_path(company_name=perusahaan, submission=submission, user=submission.submitter)
 
@@ -659,7 +663,7 @@ class EMeteraiService:
             nik_npwp_val = "—"
 
         no_email = form_data.get("email") or "—"
-        jenis_pajak = form_data.get("jenis_pajak") or "Exclude PPN"
+        raw_jenis_pajak = str(form_data.get("jenis_pajak") or "").strip()
 
         brand = (form_data.get("brand") or "LADY").strip().upper()
         if "LADY" in brand:
@@ -830,6 +834,7 @@ class EMeteraiService:
         elements.append(Paragraph("<u><b>Pasal 3</b></u>", pasal_heading_style))
 
         grid_target = parse_grid_data(form_data.get("target_incentive_scheme") or form_data.get("target_incentive"))
+        jenis_pajak = raw_jenis_pajak or summarize_target_pajak_label(grid_target)
         raw_target = form_data.get("nilai_target")
         target_rp = format_rupiah(raw_target) if raw_target else "-"
 
@@ -859,7 +864,7 @@ class EMeteraiService:
         if grid_target:
             for r in grid_target:
                 t_bln = format_rupiah(r.get("target_bulanan"))
-                pajak_str = "Exclude PPN"
+                pajak_str = "Exclude PPN" if is_tier_exclude_ppn(r.get("exclude_ppn"), default=True) else "Include PPN"
                 inc_val = f"{r.get('incentive_pct', 0)}%"
                 ket = r.get("keterangan") or "-"
                 target_table_data.append([
@@ -897,73 +902,37 @@ class EMeteraiService:
         elements.append(Spacer(1, 2))
         elements.append(p3_ayat2)
 
-        # Discount Scheme Table Shared Builder
-        grid_disc = parse_grid_data(form_data.get("discount_scheme"))
-        disc_table_data = [
-            [
-                Paragraph("Komponen", th_style),
-                Paragraph("Nilai", th_style),
-                Paragraph("Tipe", th_style),
-                Paragraph("Keterangan", th_style),
-            ]
-        ]
-        disc_order = {
-            'md1': 1, 'md2': 2, 'mtop': 3, 'md3': 3, 'md4': 4,
-            'mthmt': 5, 'thematic': 5, 'mtht': 5, 'mprto': 6, 'mlcd': 7
-        }
-        if not grid_disc:
-            grid_disc = get_brand_default_discount_rows(brand)
+        # Discount Scheme Inline Text (shared single source of truth with HTML preview)
+        from xml.sax.saxutils import escape as _xml_escape
+        from reportlab.lib.enums import TA_CENTER as _TA_CENTER, TA_JUSTIFY as _TA_JUSTIFY
 
-        if grid_disc:
-            sorted_disc = sorted(
-                grid_disc,
-                key=lambda x: disc_order.get(str(x.get("komponen") or "").strip().lower(), 99)
-            )
-            for r in sorted_disc:
-                komp = str(r.get("komponen") or "Diskon Khusus").strip()
-                komp_upper = komp.upper()
-                if komp_upper == "MD3":
-                    komp = "MTOP"
-                    komp_upper = "MTOP"
-                elif komp_upper in ("THEMATIC", "MTHT"):
-                    komp = "MTHMT"
-                    komp_upper = "MTHMT"
-
-                is_mthmt = (komp_upper == "MTHMT")
-                val_raw = r.get("nilai")
-                if val_raw is not None and str(val_raw).strip() not in ("", "—", "-"):
-                    val = str(val_raw).strip()
-                    if not val.endswith("%") and str(r.get("tipe", "")).lower() == "persentase":
-                        val += "%"
-                else:
-                    val = "—"
-                tip = str(r.get("tipe") or "Persentase") if val != "—" else "—"
-                default_ket = "Program Thematic Yang Berlaku" if is_mthmt else ("TOP" if komp_upper == "MTOP" else "—")
-                ket = r.get("keterangan") or default_ket
-                if komp_upper == "MTOP" and val == "—":
-                    ket = "—"
-
-                disc_table_data.append([
-                    Paragraph(komp, cell_style),
-                    Paragraph(val, cell_center_style),
-                    Paragraph(tip, cell_center_style),
-                    Paragraph(ket, cell_center_style),
-                ])
-        t_disc = Table(disc_table_data, colWidths=[125, 75, 90, 215], repeatRows=1, hAlign="CENTER")
-        t_disc.setStyle(
-            TableStyle(
-                [
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f8fafc")),
-                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#94a3b8")),
-                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                    ("TOPPADDING", (0, 0), (-1, -1), 2.5),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
-                    ("LEFTPADDING", (0, 0), (-1, -1), 4),
-                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-                ]
-            )
+        inline_disc_text = format_discount_scheme_inline(
+            form_data.get("discount_scheme"),
+            brand=brand,
         )
+        disc_inline_style = ParagraphStyle(
+            "SPKDiscountInline",
+            parent=body_style,
+            fontName=font_reg,
+            fontSize=11,
+            leading=15,
+            alignment=_TA_CENTER,
+            spaceBefore=2,
+            spaceAfter=4,
+        )
+        disc_note_style = ParagraphStyle(
+            "SPKDiscountNote",
+            parent=body_style,
+            fontName=font_reg,
+            fontSize=10,
+            leading=13,
+            textColor=colors.HexColor("#334155"),
+            alignment=_TA_JUSTIFY,
+            spaceBefore=1,
+            spaceAfter=8,
+        )
+        p_disc = Paragraph(_xml_escape(inline_disc_text), disc_inline_style)
+        p_disc_note = Paragraph(f"<i>{_xml_escape(DISCOUNT_TOP_NOTE)}</i>", disc_note_style)
 
         def build_rek_block(perusahaan_name, rek_an, rek_bank, rek_no):
             rek_intro = Paragraph(
@@ -1022,9 +991,14 @@ class EMeteraiService:
             Paragraph(f"Perjanjian berlaku untuk Jangka Waktu <b>{durasi}</b> terhitung dari sejak tanggal <b>{tgl_mulai}</b> dan akan berakhir pada tanggal <b>{tgl_akhir}</b>.", body_style)
         )
 
-        elements.append(Paragraph(f"<u><b>Pasal {5 + p_offset}</b></u>", pasal_heading_style))
-        elements.append(Paragraph("Skema discount untuk penjualan Produk yang berlaku untuk Pihak Kedua dalam Perjanjian ini adalah sebagai berikut :", body_style))
-        elements.append(t_disc)
+        elements.append(
+            KeepTogether([
+                Paragraph(f"<u><b>Pasal {5 + p_offset}</b></u>", pasal_heading_style),
+                Paragraph("Skema discount untuk penjualan Produk yang berlaku untuk Pihak Kedua dalam Perjanjian ini adalah sebagai berikut :", body_style),
+                p_disc,
+                p_disc_note,
+            ])
+        )
 
         # ==================== PASAL INSENTIF (adaptif, tanpa logo di tengah isi) ====================
         pasal_insentif_heading = Paragraph(f"<u><b>Pasal {6 + p_offset}</b></u>", pasal_heading_style)

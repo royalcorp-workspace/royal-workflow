@@ -2228,49 +2228,84 @@
             }
         }
 
-        // --- Rekening Perusahaan: Readonly & Autofill Master Profil Perusahaan ---
-        function resolveCompanyBankDetails(compName, brandName) {
+        // --- Rekening Perusahaan: Readonly & Autofill Master Data Rekening Bank (DB) ---
+        let _cachedCompanyBankPayload = null;
+        function getCompanyBankPayload() {
+            if (_cachedCompanyBankPayload) return _cachedCompanyBankPayload;
+            const el = document.getElementById('rw_company_bank_data');
+            if (el && el.textContent) {
+                try {
+                    const parsed = JSON.parse(el.textContent);
+                    if (parsed && Array.isArray(parsed.accounts)) {
+                        _cachedCompanyBankPayload = parsed;
+                        return _cachedCompanyBankPayload;
+                    }
+                } catch (err) {
+                    console.warn('[kontrak-grid-widget] Gagal parse rw_company_bank_data:', err);
+                }
+            }
+            _cachedCompanyBankPayload = { accounts: [], default_code: 'RAS' };
+            return _cachedCompanyBankPayload;
+        }
+
+        function resolveCompanyBankCode(compName, brandName) {
             const c = (compName || '').toUpperCase();
             const b = (brandName || '').toUpperCase();
 
             if (c.includes('PRIMATARA') || c.includes('BANGUN CIPTA') || c === 'BCP') {
-                return {
-                    bank_name: 'BCA Cimahi – Bandung',
-                    bank_account_no: '139.9888.777 (IDR)',
-                    bank_account_name: 'PT. BANGUN CIPTA PRIMATARA',
-                    full_text: 'BCA Cimahi – Bandung 139.9888.777 (IDR) a/n PT. BANGUN CIPTA PRIMATARA'
-                };
+                return 'BCP';
             }
             if (c.includes('BESTARI') || c === 'BM') {
-                return {
-                    bank_name: 'BCA Cimahi – Bandung',
-                    bank_account_no: '139 8075 888 (IDR)',
-                    bank_account_name: 'PT. BESTARI MULIA',
-                    full_text: 'BCA Cimahi – Bandung 139 8075 888 (IDR) a/n PT. BESTARI MULIA'
-                };
+                return 'BM';
             }
             if (c.includes('CEMERLANG ABADI MULIA') || c.includes('ABADI MULIA') || c === 'CAM') {
+                return 'CAM';
+            }
+            if (c.includes('ANUGRAH') || c.includes('ANUGERAH') || c === 'ACA' || (!c && (b.includes('LADY') || b.includes('ELITE') || b.includes('SERENITY')))) {
+                return 'ACA';
+            }
+            if (c.includes('SEJAHTERA') || c.includes('ROYAL') || c === 'RAS') {
+                return 'RAS';
+            }
+            return '';
+        }
+
+        function resolveCompanyBankDetails(compName, brandName) {
+            const payload = getCompanyBankPayload();
+            const accounts = payload.accounts || [];
+            const targetCode = resolveCompanyBankCode(compName, brandName);
+            const normComp = (compName || '').trim().toUpperCase();
+
+            let match = null;
+            if (targetCode) {
+                match = accounts.find(a => (a.code || '').toUpperCase() === targetCode);
+            }
+            if (!match && normComp) {
+                match = accounts.find(a => (a.company_name || '').toUpperCase() === normComp || normComp.includes((a.company_name || '').toUpperCase()));
+            }
+            if (!match) {
+                const defaultCode = (payload.default_code || 'RAS').toUpperCase();
+                match = accounts.find(a => a.is_default) ||
+                        accounts.find(a => (a.code || '').toUpperCase() === defaultCode) ||
+                        accounts[0] ||
+                        null;
+            }
+            if (match) {
+                const bankName = match.bank_name || '';
+                const bankAccNo = match.bank_account_no || '';
+                const bankAccName = match.bank_account_name || '';
                 return {
-                    bank_name: 'BCA Cimahi – Bandung',
-                    bank_account_no: '139 9183 888 (IDR)',
-                    bank_account_name: 'PT. CEMERLANG ABADI MULIA',
-                    full_text: 'BCA Cimahi – Bandung 139 9183 888 (IDR) a/n PT. CEMERLANG ABADI MULIA'
+                    bank_name: bankName,
+                    bank_account_no: bankAccNo,
+                    bank_account_name: bankAccName,
+                    full_text: match.full_text || `${bankName} ${bankAccNo} a/n ${bankAccName}`.trim()
                 };
             }
-            if (c.includes('ANUGRAH') || c === 'ACA' || (!c && (b.includes('LADY') || b.includes('ELITE') || b.includes('SERENITY')))) {
-                return {
-                    bank_name: 'BCA Cimahi – Bandung',
-                    bank_account_no: '139 9183 888 (IDR)',
-                    bank_account_name: 'PT. ANUGRAH CEMERLANG ABADI',
-                    full_text: 'BCA Cimahi – Bandung 139 9183 888 (IDR) a/n PT. ANUGRAH CEMERLANG ABADI'
-                };
-            }
-            // Default RAS
             return {
-                bank_name: 'BCA Cimahi – Bandung',
-                bank_account_no: '139 8826 999 (IDR)',
-                bank_account_name: 'PT. ROYAL ABADI SEJAHTERA',
-                full_text: 'BCA Cimahi – Bandung 139 8826 999 (IDR) a/n PT. ROYAL ABADI SEJAHTERA'
+                bank_name: '',
+                bank_account_no: '',
+                bank_account_name: '',
+                full_text: ''
             };
         }
 
@@ -2782,11 +2817,22 @@
             }
         }
 
+        function normalizeExcludePpnFlag(val, fallback = true) {
+            if (val === undefined || val === null || val === '') return fallback;
+            if (typeof val === 'boolean') return val;
+            const s = String(val).trim().toLowerCase();
+            if (['false', '0', 'off', 'no', 'include', 'include ppn'].includes(s)) return false;
+            if (['true', '1', 'on', 'yes', 'exclude', 'exclude ppn'].includes(s)) return true;
+            return fallback;
+        }
+
         function saveRows(rows) {
-            // Strictly enforce exclude_ppn: true on every row before JSON serialization
+            // Explicitly serialize boolean exclude_ppn on every row (false is preserved when unchecked)
             if (Array.isArray(rows)) {
                 rows.forEach(r => {
-                    r.exclude_ppn = true;
+                    if (r && typeof r === 'object') {
+                        r.exclude_ppn = normalizeExcludePpnFlag(r.exclude_ppn, true);
+                    }
                 });
             }
             field.value = JSON.stringify(rows);
@@ -2802,16 +2848,22 @@
                 ];
                 saveRows(rows);
             } else {
+                let normalizedAny = false;
                 rows.forEach(r => {
-                    r.exclude_ppn = true;
+                    if (r && typeof r === 'object' && (r.exclude_ppn === undefined || r.exclude_ppn === null || typeof r.exclude_ppn !== 'boolean')) {
+                        r.exclude_ppn = normalizeExcludePpnFlag(r.exclude_ppn, true);
+                        normalizedAny = true;
+                    }
                 });
-                saveRows(rows);
+                if (normalizedAny) {
+                    saveRows(rows);
+                }
             }
 
             let html = `
                 <div class="alert alert-light border border-info-subtle py-2 px-3 small mb-2 d-flex align-items-center text-muted">
                     <i class="bi bi-info-circle-fill text-info me-2 fs-6"></i>
-                    <span><strong>Ketentuan Pajak Standar SPK:</strong> Seluruh tier target penjualan bulanan mengacu pada ketentuan <strong>Exclude PPN</strong>.</span>
+                    <span><strong>Ketentuan Pajak Target Penjualan:</strong> Default setiap tier adalah <strong>Exclude PPN</strong>. Centang atau hilangkan centang sesuai kesepakatan per tier (<em>tidak dicentang = Include PPN</em>).</span>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-bordered kontrak-grid-table" data-grid="target_incentive">
@@ -2828,11 +2880,12 @@
             `;
 
             rows.forEach((r, idx) => {
+                const isExcludePpn = normalizeExcludePpnFlag(r.exclude_ppn, true);
                 html += `
                     <tr data-index="${idx}">
                         <td><input type="text" inputmode="numeric" class="cell-input cell-num" data-key="target_bulanan" value="${formatRupiah(r.target_bulanan)}"></td>
                         <td class="text-center">
-                            <input type="checkbox" class="form-check-input" data-key="exclude_ppn" checked disabled style="cursor: not-allowed;" title="Standar baku kontrak SPK: Exclude PPN">
+                            <input type="checkbox" class="form-check-input" data-key="exclude_ppn" ${isExcludePpn ? 'checked' : ''} style="cursor: pointer;" title="Centang jika Exclude PPN; hilangkan centang jika Include PPN">
                         </td>
                         <td><input type="text" inputmode="decimal" class="cell-input cell-num" data-key="incentive_pct" value="${r.incentive_pct !== undefined ? r.incentive_pct : 0}" placeholder="0"></td>
                         <td><input type="text" class="cell-input" data-key="keterangan" value="${escapeHtml(r.keterangan || '')}" placeholder="Catatan reward"></td>
@@ -2909,6 +2962,12 @@
                         input.value = num;
                         const idx = parseInt(input.closest('tr').dataset.index);
                         rows[idx][key] = num;
+                        saveRows(rows);
+                    });
+                } else if (key === 'exclude_ppn') {
+                    input.addEventListener('change', () => {
+                        const idx = parseInt(input.closest('tr').dataset.index);
+                        rows[idx][key] = Boolean(input.checked);
                         saveRows(rows);
                     });
                 } else if (key === 'keterangan') {
@@ -3019,8 +3078,8 @@
             'elite':          { md1: '40%', md2: '10%',  mtop: '5%', mtop_ket: 'TOP' },
             'serenity':       { md1: '40%', md2: '5.5%', mtop: '5%', mtop_ket: 'TOP' },
             'classic':        { md1: '40%', md2: '5.5%', mtop: '5%', mtop_ket: 'TOP' },
-            'royal foam':     { md1: '30%', md2: '40%',  mtop: '—',  mtop_ket: '—' },
-            'royal':          { md1: '30%', md2: '40%',  mtop: '—',  mtop_ket: '—' },
+            'royal foam':     { md1: '30%', md2: '4%',   mtop: '—',  mtop_ket: '—' },
+            'royal':          { md1: '30%', md2: '4%',   mtop: '—',  mtop_ket: '—' },
         };
 
         function getBrandRule(brandVal) {
@@ -3035,10 +3094,11 @@
 
         function getFixedRowsForBrand(brandVal) {
             const rule = getBrandRule(brandVal);
+            const mtopTipe = (!rule.mtop || rule.mtop === '—' || rule.mtop === '-') ? '—' : 'Persentase';
             return [
                 { komponen: 'MD1', nilai: rule.md1, tipe: 'Persentase', keterangan: '—' },
                 { komponen: 'MD2', nilai: rule.md2, tipe: 'Persentase', keterangan: '—' },
-                { komponen: 'MTOP', nilai: rule.mtop, tipe: 'Persentase', keterangan: rule.mtop_ket }
+                { komponen: 'MTOP', nilai: rule.mtop, tipe: mtopTipe, keterangan: rule.mtop_ket }
             ];
         }
 
@@ -3297,7 +3357,7 @@
                                 <input type="text"
                                        class="cell-input text-center bg-light text-dark border-0"
                                        data-key="tipe"
-                                       value="Persentase"
+                                       value="${escapeHtml((String(displayVal).trim() === '' || String(displayVal).trim() === '—' || String(displayVal).trim() === '-') ? '—' : (r.tipe || 'Persentase'))}"
                                        readonly
                                        tabindex="-1"
                                        style="cursor: not-allowed; background-color: #f1f5f9 !important;"
@@ -3697,6 +3757,12 @@
                         const footerNetto = container.querySelector('.total-netto-cell');
                         if (footerNetto) footerNetto.textContent = formatRupiah(currentTotalNetto);
 
+                        saveRows(rows);
+                    });
+                } else if (key === 'exclude_ppn') {
+                    input.addEventListener('change', () => {
+                        const idx = parseInt(input.closest('tr').dataset.index);
+                        rows[idx][key] = Boolean(input.checked);
                         saveRows(rows);
                     });
                 } else if (key === 'keterangan') {
@@ -4225,7 +4291,7 @@
         colPajakInfo.innerHTML = `
             <div class="alert alert-light border border-info-subtle text-muted small p-2.5 mb-0 rounded-2 d-flex align-items-center gap-2">
                 <i class="bi bi-info-circle text-info fs-5 flex-shrink-0"></i>
-                <div>Target volume penjualan bulanan dan skema reward insentif toko dibakukan dengan ketentuan <strong>Exclude PPN</strong> sesuai price list resmi yang berlaku.</div>
+                <div>Target volume penjualan bulanan dan skema reward insentif toko secara default mengacu pada ketentuan <strong>Exclude PPN</strong> dan dapat disesuaikan per tier (<em>Include PPN</em>) sesuai kesepakatan.</div>
             </div>
         `;
         cardTarget.body.appendChild(colPajakInfo);
@@ -4835,7 +4901,20 @@
             </div>
             <div class="col-md-4">
                 <div class="small text-muted">Ketentuan Pajak</div>
-                <div class="fw-medium">Exclude PPN</div>
+                <div class="fw-medium">${(() => {
+                    try {
+                        const rawT = getV('target_incentive');
+                        const arrT = rawT && rawT.trim().startsWith('[') ? JSON.parse(rawT) : [];
+                        if (!Array.isArray(arrT) || !arrT.length) return 'Exclude PPN';
+                        const hasEx = arrT.some(r => r && (r.exclude_ppn === undefined || r.exclude_ppn === null || r.exclude_ppn === true || String(r.exclude_ppn).toLowerCase() === 'true' || r.exclude_ppn === 1 || r.exclude_ppn === '1'));
+                        const hasIn = arrT.some(r => r && (r.exclude_ppn === false || String(r.exclude_ppn).toLowerCase() === 'false' || r.exclude_ppn === 0 || r.exclude_ppn === '0'));
+                        if (hasEx && hasIn) return 'Exclude PPN / Include PPN (per tier)';
+                        if (hasIn) return 'Include PPN';
+                        return 'Exclude PPN';
+                    } catch (e) {
+                        return 'Exclude PPN';
+                    }
+                })()}</div>
             </div>
         `;
     }
