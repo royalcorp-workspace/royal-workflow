@@ -1645,7 +1645,7 @@ def form_submit(request, slug):
 
                     latest_seq = get_next_spk_sequence(
                         cabang=cabang,
-                        brand=brand,
+                        brand=None,
                         perusahaan=perusahaan,
                         year=timezone.now().year,
                         form_slug=form_def.slug,
@@ -1847,10 +1847,10 @@ def form_submit(request, slug):
                     comp_prof = resolve_company_profile(form_data=initial_data, user=user_or_none)
                     if not initial_data.get("perusahaan") or str(initial_data.get("perusahaan")).strip() in ("", "-- Select --", "—"):
                         initial_data["perusahaan"] = comp_prof.get("display_name", "PT Anugrah Cemerlang Abadi")
-                    if brand and str(brand).strip() not in ("", "-- Select --", "—"):
+                    if cabang:
                         seq = get_next_spk_sequence(
                             cabang=cabang,
-                            brand=brand,
+                            brand=None,
                             perusahaan=initial_data.get("perusahaan"),
                             year=today.year,
                             form_slug=form_def.slug,
@@ -1909,9 +1909,23 @@ def form_submit(request, slug):
                 rcl_posted_so_items = None
 
     company_bank_payload = None
+    brand_options_payload = None
     if form_def.slug == "permohonan-kontrak":
         from .company_profiles import get_company_bank_accounts_frontend_payload
         company_bank_payload = get_company_bank_accounts_frontend_payload()
+        brand_field = form_def.fields.filter(field_name="brand").select_related("shared_option_list").first()
+        opts = []
+        if brand_field and brand_field.shared_option_list and isinstance(brand_field.shared_option_list.items, list):
+            for it in brand_field.shared_option_list.items:
+                if isinstance(it, dict):
+                    val = str(it.get("value") or it.get("label") or "").strip()
+                    lbl = str(it.get("label") or val).strip()
+                else:
+                    val = str(it or "").strip()
+                    lbl = val
+                if val:
+                    opts.append({"value": val, "label": lbl})
+        brand_options_payload = opts
 
     return render(
         request,
@@ -1935,6 +1949,7 @@ def form_submit(request, slug):
             "pengajuan_biaya_user_branch": _pb_user_branch,
             "pengajuan_biaya_missing_branch": _pb_missing_branch,
             "company_bank_payload": company_bank_payload,
+            "brand_options_payload": brand_options_payload,
         },
     )
 
@@ -2315,7 +2330,7 @@ def form_auto_save(request, slug):
                     else:
                         seq = get_next_spk_sequence(
                             cabang=cabang,
-                            brand=brand,
+                            brand=None,
                             perusahaan=perusahaan,
                             year=today.year,
                             form_slug=form_def.slug,
@@ -7542,8 +7557,9 @@ def form_preview_pdf(request, slug):
     # 1. Generate PDF bytes via EMeteraiService (canonical ReportLab engine)
     try:
         from .services.ematerai import EMeteraiService
+        show_placeholder = not EMeteraiService.is_manual_contract_flow(temp_submission)
         pdf_bytes, page_count = EMeteraiService.generate_spk_pdf_bytes(
-            temp_submission, show_emeterai_placeholder=True
+            temp_submission, show_emeterai_placeholder=show_placeholder
         )
         if pdf_bytes and pdf_bytes.startswith(b"%PDF"):
             response = HttpResponse(pdf_bytes, content_type="application/pdf")
@@ -7711,14 +7727,7 @@ def form_next_spk_number(request, slug):
             "year": year,
         })
 
-    brand = request.GET.get("brand")
-    if not brand or str(brand).strip() in ("", "-- Select --", "—"):
-        return JsonResponse({
-            "success": False,
-            "error": "Brand Produk wajib dipilih terlebih dahulu.",
-            "nomor_spk": "",
-            "sequence": None,
-        })
+    brand = request.GET.get("brand") or ""
 
     comp_prof = resolve_company_profile(
         form_data={"cabang": cabang, "brand": brand, "perusahaan": perusahaan},
@@ -7763,30 +7772,14 @@ def form_next_spk_number(request, slug):
                         perusahaan=perusahaan,
                         doc_prefix=doc_prefix,
                     )
-                # Validasi kecocokan segmen kode brand kanonikal, cabang, dan draft form_data
-                b_str = str(brand or "").strip().upper()
-                if "LADY" in b_str:
-                    req_brand_code = "LADY"
-                elif "ROYAL" in b_str or "FOAM" in b_str:
-                    req_brand_code = "ROYAL"
-                elif "SERENITY" in b_str:
-                    req_brand_code = "SERENITY"
-                elif "ELITE" in b_str:
-                    req_brand_code = "ELITE"
-                elif "CLASSIC" in b_str:
-                    req_brand_code = "CLASSIC"
-                elif "GRAND" in b_str:
-                    req_brand_code = "GRAND"
-                else:
-                    req_brand_code = b_str.split()[0] if b_str else ""
 
                 req_cab = str(cabang or "PUSAT").strip().upper().replace(" ", "")
                 saved_cab = str(existing_draft.form_data.get("cabang") or "").strip().upper().replace(" ", "")
-                saved_brand = str(existing_draft.form_data.get("brand") or "").strip().upper()
+                pt_code = comp_prof.get("short_code", "RAS") if isinstance(comp_prof, dict) else "RAS"
                 cab_ok = f"/{req_cab}/" in existing_spk.upper() and (not saved_cab or saved_cab == req_cab)
-                brand_ok = bool(req_brand_code and f"/{req_brand_code}/" in existing_spk.upper()) and (not saved_brand or saved_brand == b_str)
+                pt_ok = f"/{doc_prefix}-{pt_code}/" in existing_spk.upper()
 
-                if cab_ok and brand_ok:
+                if cab_ok and pt_ok:
                     return JsonResponse({
                         "success": True,
                         "sequence": None,
@@ -7801,7 +7794,7 @@ def form_next_spk_number(request, slug):
 
     next_seq = get_next_spk_sequence(
         cabang=cabang,
-        brand=brand,
+        brand=None,
         perusahaan=perusahaan,
         year=year,
         form_slug=form_def.slug,

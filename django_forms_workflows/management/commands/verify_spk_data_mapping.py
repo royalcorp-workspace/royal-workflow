@@ -293,11 +293,11 @@ class Command(BaseCommand):
         for brand_input, expected_code, expected_canonical in brand_tests:
             spk_no = format_official_spk_number(1, brand_input, "Tangerang")
             canonical = format_canonical_brand_name(brand_input)
-            has_code = f"/{expected_code}/" in spk_no
-            if has_code and canonical.upper() == expected_canonical.upper():
-                self.stdout.write(self.style.SUCCESS(f"  [OK] Input '{brand_input}' -> SPK Code: '{expected_code}' & Canonical: '{canonical}'"))
+            no_brand_seg = f"/{expected_code}/" not in spk_no and "/SK-" in spk_no and "/TANGERANG/" in spk_no
+            if no_brand_seg and canonical.upper() == expected_canonical.upper():
+                self.stdout.write(self.style.SUCCESS(f"  [OK] Input '{brand_input}' -> SPK (tanpa brand): '{spk_no}' & Canonical: '{canonical}'"))
             else:
-                self.stderr.write(self.style.ERROR(f"  [ERR] Input '{brand_input}' -> SPK: '{spk_no}' (code: {expected_code}?), Canonical: '{canonical}' (expected: {expected_canonical})"))
+                self.stderr.write(self.style.ERROR(f"  [ERR] Input '{brand_input}' -> SPK: '{spk_no}', Canonical: '{canonical}' (expected: {expected_canonical})"))
 
         # Verify Standardized Court Jurisdiction Helper (All Branches -> Bale Bandung)
         jurisdiction_tests = [
@@ -369,12 +369,12 @@ class Command(BaseCommand):
             date_val=oct_date,
             perusahaan="PT ROYAL ABADI SEJAHTERA",
         )
-        if spk_ex1 == "001/SK-RAS/TANGERANG/LADY/X/2026":
+        if spk_ex1 == "001/SK-RAS/TANGERANG/X/2026":
             self.stdout.write(self.style.SUCCESS(f"  ✅ Format SPK Resmi Contoh 1: '{spk_ex1}' tepat sesuai spesifikasi resmi."))
         else:
-            self.stderr.write(self.style.ERROR(f"  ❌ Format SPK Contoh 1 tidak sesuai: got '{spk_ex1}', expected '001/SK-RAS/TANGERANG/LADY/X/2026'"))
+            self.stderr.write(self.style.ERROR(f"  ❌ Format SPK Contoh 1 tidak sesuai: got '{spk_ex1}', expected '001/SK-RAS/TANGERANG/X/2026'"))
 
-        # 2. Dokumen Resmi Contoh 2: Cabang Pusat, Lady Americana, Nov 2026, RAS
+        # 2. Dokumen Resmi Contoh 2: Cabang Pusat, Nov 2026, RAS
         spk_ex2 = format_official_spk_number(
             nomor=1,
             brand="Lady Americana",
@@ -382,10 +382,10 @@ class Command(BaseCommand):
             date_val=nov_date,
             perusahaan="PT ROYAL ABADI SEJAHTERA",
         )
-        if spk_ex2 == "001/SK-RAS/PUSAT/LADY/XI/2026":
+        if spk_ex2 == "001/SK-RAS/PUSAT/XI/2026":
             self.stdout.write(self.style.SUCCESS(f"  ✅ Format SPK Resmi Contoh 2 (Pusat): '{spk_ex2}' tepat sesuai spesifikasi resmi."))
         else:
-            self.stderr.write(self.style.ERROR(f"  ❌ Format SPK Contoh 2 tidak sesuai: got '{spk_ex2}', expected '001/SK-RAS/PUSAT/LADY/XI/2026'"))
+            self.stderr.write(self.style.ERROR(f"  ❌ Format SPK Contoh 2 tidak sesuai: got '{spk_ex2}', expected '001/SK-RAS/PUSAT/XI/2026'"))
 
         # Test 5 Company Profiles mapping to SK- prefix and short codes
         pt_expected = [
@@ -599,7 +599,7 @@ class Command(BaseCommand):
                     snippet = "Tabel Tier 250 Jt Ter-render"
                 elif f_name == "discount_scheme_table":
                     has_fixed = all(k in rendered_html for k in ["40% + 10%", "(TOP)"])
-                    has_dynamic = ("thematic" in rendered_html) and ("Pareto" in rendered_html) and ("tambahan" in rendered_html)
+                    has_dynamic = ("Program Tematik yang berlaku" in rendered_html) and ("Pareto" in rendered_html) and ("tambahan" in rendered_html)
                     is_rendered = has_fixed and has_dynamic
                     snippet = "Inline Pasal 5 (Opsi B)"
                 elif f_name == "tier_support_table":
@@ -685,15 +685,15 @@ class Command(BaseCommand):
 
             # Verify Poin 10: Discount Scheme Inline Format (Opsi B)
             if all(k in rendered_html for k in ["40% + 10%", "(TOP)"]) and "Special Price" in rendered_html:
-                self.stdout.write(self.style.SUCCESS("✅ Skema Diskon (Poin 10): Format inline mandatory (MD1 + MD2 + TOP + Special Price + thematic) ter-render sempurna."))
+                self.stdout.write(self.style.SUCCESS("✅ Skema Diskon (Poin 10): Format inline mandatory (MD1 + MD2 + TOP + Special Price + Program Tematik yang berlaku) ter-render sempurna."))
             else:
                 self.stderr.write(self.style.ERROR("❌ Skema Diskon (Poin 10): Format inline mandatory tidak lengkap di template!"))
                 all_passed = False
 
-            if "thematic" in rendered_html and "Pareto" in rendered_html and "tambahan" in rendered_html:
-                self.stdout.write(self.style.SUCCESS("✅ Skema Diskon (Poin 10): Komponen opsional Pareto & tambahan ter-render sesuai data."))
+            if "Program Tematik yang berlaku" in rendered_html and "Pareto" in rendered_html and "tambahan" in rendered_html:
+                self.stdout.write(self.style.SUCCESS("✅ Skema Diskon (Poin 10): Komponen dinamis Program Tematik yang berlaku, Pareto & tambahan ter-render sesuai data."))
             else:
-                self.stderr.write(self.style.ERROR("❌ Skema Diskon (Poin 10): Komponen dinamis thematic/Pareto/tambahan tidak ditemukan di template!"))
+                self.stderr.write(self.style.ERROR("❌ Skema Diskon (Poin 10): Komponen dinamis Program Tematik yang berlaku/Pareto/tambahan tidak ditemukan di template!"))
                 all_passed = False
 
             from django_forms_workflows.company_profiles import DISCOUNT_TOP_NOTE

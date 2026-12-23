@@ -73,26 +73,90 @@ OFFICIAL_BRANDS = {
 }
 
 
-def format_canonical_brand_name(brand_val: str) -> str:
-    """Format any brand input into its canonical official uppercase display name:
+def parse_brand_list(brand_val: Any) -> list[str]:
+    """
+    Parse single-brand, comma-separated multi-brand, JSON array string, or Python list
+    into a deduplicated list of non-empty brand strings preserving order.
+    """
+    import json as _json
+
+    if not brand_val:
+        return []
+    items: list[Any] = []
+    if isinstance(brand_val, (list, tuple, set)):
+        items = list(brand_val)
+    else:
+        s = str(brand_val).strip()
+        if not s or s in ("-- Select --", "—", "-"):
+            return []
+        if s.startswith("["):
+            try:
+                parsed = _json.loads(s)
+                if isinstance(parsed, list):
+                    items = parsed
+                else:
+                    items = [s]
+            except Exception:
+                items = s.split(",")
+        else:
+            items = s.split(",")
+
+    seen = set()
+    result: list[str] = []
+    for raw in items:
+        clean = str(raw or "").strip()
+        if not clean or clean in ("-- Select --", "—", "-"):
+            continue
+        key = clean.upper()
+        if key not in seen:
+            seen.add(key)
+            result.append(clean)
+    return result
+
+
+def get_primary_brand(brand_val: Any) -> str:
+    """Return the first selected brand (or empty string) for single-brand fallbacks."""
+    brands = parse_brand_list(brand_val)
+    return brands[0] if brands else ""
+
+
+def _canonicalize_single_brand(single_brand: str, uppercase: bool = True) -> str:
+    b = str(single_brand or "").strip().upper()
+    if "LADY" in b:
+        res = "LADY AMERICANA"
+    elif "ELITE" in b:
+        res = "ELITE SPRINGBED"
+    elif "SERENITY" in b:
+        res = "SERENITY"
+    elif "ROYAL" in b or "FOAM" in b:
+        res = "ROYAL FOAM"
+    elif "CLASSIC" in b:
+        res = "CLASSIC"
+    else:
+        res = str(single_brand or "").strip().upper()
+    return res if uppercase else res.title()
+
+
+def format_brand_display(brand_val: Any, uppercase: bool = False) -> str:
+    """Format single or multi-brand value into comma-separated display string."""
+    brands = parse_brand_list(brand_val)
+    if not brands:
+        return ""
+    if uppercase:
+        return ", ".join(_canonicalize_single_brand(b, uppercase=True) for b in brands)
+    return ", ".join(brands)
+
+
+def format_canonical_brand_name(brand_val: Any) -> str:
+    """Format single or multi-brand input into canonical official uppercase display names:
     - LADY AMERICANA
     - ELITE SPRINGBED
     - SERENITY
     - ROYAL FOAM
     - CLASSIC
+    Multiple brands are joined with ', ' (e.g. 'LADY AMERICANA, ROYAL FOAM').
     """
-    b = str(brand_val or "").strip().upper()
-    if "LADY" in b:
-        return "LADY AMERICANA"
-    if "ELITE" in b:
-        return "ELITE SPRINGBED"
-    if "SERENITY" in b:
-        return "SERENITY"
-    if "ROYAL" in b or "FOAM" in b:
-        return "ROYAL FOAM"
-    if "CLASSIC" in b:
-        return "CLASSIC"
-    return str(brand_val or "").strip().upper()
+    return format_brand_display(brand_val, uppercase=True)
 
 
 def calculate_contract_duration(start_val, end_val) -> str:
@@ -746,7 +810,7 @@ def format_discount_scheme_inline(discount_data: Any, brand: str = "") -> str:
     mandatory_labeled = [
         ("MTOP", "TOP", True),            # fallback to brand default when absent
         ("MD4", "Special Price", False),
-        ("MTHMT", "thematic", False),
+        ("MTHMT", "Program Tematik yang berlaku", False),
     ]
     for k, label, use_brand_default in mandatory_labeled:
         row = rows_by_key.get(k)
@@ -818,9 +882,10 @@ def normalize_company_key(company_name: str, brand: str = "", user=None) -> str:
     if any(k in joined for k in ["ANUGRAH", "ANUGERAH", "ACA", "CEMERLAH"]):
         return "PT ANUGRAH CEMERLANG ABADI"
 
-    # 3. Brand check fallback if company not determined by input or user profile
-    if brand:
-        b_upper = str(brand).strip().upper()
+    # 3. Brand check fallback if company not determined by input or user profile (use primary/first brand)
+    primary_brand = get_primary_brand(brand)
+    if primary_brand:
+        b_upper = primary_brand.strip().upper()
         if any(k in b_upper for k in ["LADY", "ELITE", "SERENITY", "ACA", "ANUGRAH"]):
             return "PT ANUGRAH CEMERLANG ABADI"
         if any(k in b_upper for k in ["BESTARI", "BM"]):
@@ -1035,11 +1100,11 @@ def format_official_spk_number(
     **kwargs,
 ) -> str:
     """
-    Format official SPK number per Bagian B Poin 1:
-    {SEQ:3}/SK-{KODE_PT}/{CABANG}/{BRAND}/{BULAN_ROMAWI}/{TAHUN}
+    Format official SPK number (without brand segment):
+    {SEQ:3}/SK-{KODE_PT}/{CABANG}/{BULAN_ROMAWI}/{TAHUN}
     Examples:
-      001/SK-RAS/TANGERANG/LADY/X/2026
-      001/SK-RAS/PUSAT/LADY/XI/2026
+      005/SK-RAS/TANGERANG/X/2026
+      005/SK-RAS/PUSAT/XII/2026
     """
     import datetime
 
@@ -1073,29 +1138,12 @@ def format_official_spk_number(
         if perusahaan:
             f_data["perusahaan"] = perusahaan
         if brand:
-            f_data["brand"] = brand
+            f_data["brand"] = get_primary_brand(brand) or brand
         if cabang:
             f_data["cabang"] = cabang
         prof = resolve_company_profile(form_data=f_data)
 
     pt_code = prof.get("short_code", "RAS") if isinstance(prof, dict) else "RAS"
-
-    # Clean Brand Code (5 Official Brands: LADY, ROYAL, SERENITY, ELITE, CLASSIC)
-    brand_str = str(brand or "").strip().upper()
-    if "LADY" in brand_str:
-        brand_clean = "LADY"
-    elif "ROYAL" in brand_str or "FOAM" in brand_str:
-        brand_clean = "ROYAL"
-    elif "SERENITY" in brand_str:
-        brand_clean = "SERENITY"
-    elif "ELITE" in brand_str:
-        brand_clean = "ELITE"
-    elif "CLASSIC" in brand_str:
-        brand_clean = "CLASSIC"
-    elif "GRAND" in brand_str:
-        brand_clean = "GRAND"
-    else:
-        brand_clean = brand_str.split()[0] if brand_str else "LADY"
 
     # Cabang in UPPERCASE (e.g. TANGERANG, BANDUNG, PUSAT)
     cabang_str = str(cabang or "PUSAT").strip().upper().replace(" ", "")
@@ -1108,7 +1156,7 @@ def format_official_spk_number(
     y_str = str(date_val.year)
 
     prefix = str(doc_prefix or "SK").strip().upper()
-    return f"{nomor_str}/{prefix}-{pt_code}/{cabang_str}/{brand_clean}/{m_roman}/{y_str}"
+    return f"{nomor_str}/{prefix}-{pt_code}/{cabang_str}/{m_roman}/{y_str}"
 
 
 def format_official_cl_number(
@@ -1190,13 +1238,12 @@ def get_next_spk_sequence(
 ) -> int:
     """
     Menghitung nomor urut sequence SPK berikutnya terisolasi berbasis kombinasi:
-    Cabang + Brand + Entitas Perusahaan + Tahun Kalender SPK.
-    Format SPK: {SEQ:3}/SK-{PT}/{CABANG}/{BRAND}/{ROMAN_MONTH}/{YEAR}
-    
-    Nomor urut = MAX(sequence) + 1 untuk kombinasi tersebut.
-    Jika berganti tahun kalender atau belum ada SPK untuk kombinasi ini, mulai dari 1 (001).
-    Mencakup seluruh status pengajuan aktif (submitted, pending_approval, approved, dsb.)
-    agar tidak terjadi duplikasi nomor.
+    Cabang + Entitas Perusahaan + Tahun Kalender SPK (tanpa segmen Brand untuk
+    permohonan-kontrak agar nomor SPK multi-brand tetap unik).
+    Format SPK: {SEQ:3}/SK-{PT}/{CABANG}/{ROMAN_MONTH}/{YEAR}
+
+    Nomor urut = MAX(sequence) + 1 untuk kombinasi tersebut (membaca baik
+    nomor format lama ber-brand maupun format baru tanpa brand).
     """
     import datetime
     import re
@@ -1210,10 +1257,11 @@ def get_next_spk_sequence(
 
     cabang_clean = str(cabang).strip().upper().replace(" ", "")
 
-    # Clean brand
+    # For permohonan-kontrak, brand is no longer part of SPK number so sequence
+    # MUST be scoped strictly by Cabang + PT + Tahun to prevent duplicate SPK numbers.
     brand_clean = None
-    if brand:
-        b_str = str(brand).strip().upper()
+    if brand and form_slug != "permohonan-kontrak":
+        b_str = get_primary_brand(brand).upper()
         if "LADY" in b_str:
             brand_clean = "LADY"
         elif "ROYAL" in b_str or "FOAM" in b_str:

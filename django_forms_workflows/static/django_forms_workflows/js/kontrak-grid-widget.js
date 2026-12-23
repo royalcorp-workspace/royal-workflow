@@ -301,6 +301,9 @@
         // 3. Setup Durasi Calculation
         try { setupDurasiCalculation(form); } catch (e) { console.error('[KontrakGridWidget] setupDurasiCalculation failed:', e); }
 
+        // 3b. Setup Multi-Select Brand Produk Checkbox Card Grid
+        try { setupBrandMultiSelect(form); } catch (e) { console.error('[KontrakGridWidget] setupBrandMultiSelect failed:', e); }
+
         // 4. Setup Auto SPK Preview
         try { setupSPKAutoNumber(form); } catch (e) { console.error('[KontrakGridWidget] setupSPKAutoNumber failed:', e); }
 
@@ -331,15 +334,15 @@
             if (window.renderDiscountGrid) window.renderDiscountGrid();
             if (window.renderTierGrid) window.renderTierGrid();
 
-            // Trigger updates on Brand to recalculate Nomor SPK only if NOT in revision mode
+            // Sync multi-brand UI cards after draft/revision values are restored
+            if (typeof form._syncBrandMultiSelectUI === 'function') {
+                form._syncBrandMultiSelectUI();
+            }
+
+            // Trigger SPK number generation if missing (does not depend on brand anymore)
             if (!isRevision && !isRevisionMode && form.dataset.isRevision !== 'true') {
-                const brandSelect = form.querySelector('[name="brand"]');
-                if (brandSelect && brandSelect.value && !brandSelect.value.startsWith('--') && !brandSelect.value.toLowerCase().includes('select')) {
-                    if (typeof form._updateSPK === 'function') {
-                        form._updateSPK();
-                    } else {
-                        brandSelect.dispatchEvent(new Event('change', { bubbles: true }));
-                    }
+                if (typeof form._updateSPK === 'function') {
+                    form._updateSPK();
                 }
             }
 
@@ -1898,6 +1901,181 @@
     /* --------------------------------------------------------------------------
      * 3. Auto SPK Number Preview & Readonly Lock
      * -------------------------------------------------------------------------- */
+    function parseBrandList(rawVal) {
+        if (!rawVal) return [];
+        let arr = [];
+        if (Array.isArray(rawVal)) {
+            arr = rawVal;
+        } else {
+            const s = String(rawVal).trim();
+            if (!s || s.startsWith('--') || s.toLowerCase().includes('select') || s === '—' || s === '-') return [];
+            if (s.startsWith('[')) {
+                try {
+                    const parsed = JSON.parse(s);
+                    arr = Array.isArray(parsed) ? parsed : [s];
+                } catch (e) {
+                    arr = s.split(',');
+                }
+            } else {
+                arr = s.split(',');
+            }
+        }
+        const seen = new Set();
+        const out = [];
+        arr.forEach(item => {
+            const clean = String(item || '').trim();
+            if (!clean || clean.startsWith('--') || clean === '—' || clean === '-') return;
+            const k = clean.toUpperCase();
+            if (!seen.has(k)) {
+                seen.add(k);
+                out.push(clean);
+            }
+        });
+        return out;
+    }
+
+    function getPrimaryBrand(rawVal) {
+        const list = parseBrandList(rawVal);
+        return list.length ? list[0] : '';
+    }
+
+    function setupBrandMultiSelect(form) {
+        const brandField = form.querySelector('[name="brand"]');
+        if (!brandField) return;
+        if (form.querySelector('.kontrak-brand-multiselect')) return;
+
+        // Read options from injected json_script (preferred) or fallback to <select> options
+        let options = [];
+        const optEl = document.getElementById('rw_brand_options_data');
+        if (optEl && optEl.textContent) {
+            try {
+                const parsed = JSON.parse(optEl.textContent);
+                if (Array.isArray(parsed)) {
+                    options = parsed
+                        .map(it => (typeof it === 'object' && it)
+                            ? { value: String(it.value || it.label || '').trim(), label: String(it.label || it.value || '').trim() }
+                            : { value: String(it || '').trim(), label: String(it || '').trim() })
+                        .filter(it => it.value);
+                }
+            } catch (e) {}
+        }
+        if (!options.length && brandField.tagName === 'SELECT' && brandField.options) {
+            Array.from(brandField.options).forEach(opt => {
+                const v = (opt.value || '').trim();
+                const l = (opt.text || v).trim();
+                if (v && !v.startsWith('--') && !l.toLowerCase().includes('select')) {
+                    options.push({ value: v, label: l });
+                }
+            });
+        }
+        if (!options.length) {
+            options = [
+                { value: 'Lady Americana', label: 'Lady Americana' },
+                { value: 'Elite Springbed', label: 'Elite Springbed' },
+                { value: 'Serenity', label: 'Serenity' },
+                { value: 'Royal Foam', label: 'Royal Foam' },
+                { value: 'Classic', label: 'Classic' },
+            ];
+        }
+
+        const wrap = brandField.closest('.field-wrapper') || brandField.closest('#div_id_brand') || brandField.closest('.mb-3') || brandField.parentElement;
+        if (!wrap) return;
+
+        // Make brand section full width on Step 1 so 2-column grid looks spacious
+        wrap.classList.remove('col-md-4', 'col-md-6', 'col-lg-4');
+        wrap.classList.add('col-12');
+
+        // Hide original field label, help text, and native control (kept in DOM for form submission)
+        const origLabel = wrap.querySelector('label[for="' + brandField.id + '"]') || wrap.querySelector('label.form-label');
+        if (origLabel) origLabel.style.display = 'none';
+        wrap.querySelectorAll('.form-text, .text-muted, small.text-muted').forEach(el => {
+            if (!el.closest('.kontrak-brand-multiselect')) el.style.display = 'none';
+        });
+        brandField.style.display = 'none';
+        brandField.removeAttribute('required');
+
+        const widget = document.createElement('div');
+        widget.className = 'kontrak-brand-multiselect';
+        widget.innerHTML = `
+            <div class="kontrak-brand-header">
+                <span class="kontrak-brand-label">Brand Produk <span class="text-danger">*</span></span>
+                <span class="kontrak-brand-counter" id="brandSelectedCounter">0 Brand dipilih</span>
+            </div>
+            <div class="kontrak-brand-grid" role="group" aria-label="Brand Produk">
+                ${options.map((opt, idx) => `
+                    <label class="kontrak-brand-card" for="chk_brand_opt_${idx}">
+                        <input type="checkbox" class="chk-brand-option" id="chk_brand_opt_${idx}" value="${escapeHtml(opt.value)}">
+                        <span class="kontrak-brand-card-text">${escapeHtml(opt.label)}</span>
+                    </label>
+                `).join('')}
+            </div>
+            <div class="kontrak-brand-help">Pilih minimal satu Brand Produk yang akan disertakan dalam kontrak.</div>
+            <div class="kontrak-brand-error" id="brandMultiSelectError">Pilih minimal satu Brand Produk yang akan disertakan dalam kontrak.</div>
+        `;
+        wrap.appendChild(widget);
+
+        const counterEl = widget.querySelector('#brandSelectedCounter');
+        const checkboxes = Array.from(widget.querySelectorAll('.chk-brand-option'));
+
+        function updateCounter(count) {
+            if (!counterEl) return;
+            counterEl.textContent = `${count} Brand dipilih`;
+            counterEl.classList.toggle('has-selection', count > 0);
+        }
+
+        function syncUIFromFieldValue() {
+            const selected = parseBrandList(brandField.value).map(b => b.toUpperCase());
+            let count = 0;
+            checkboxes.forEach(chk => {
+                const isChecked = selected.includes(chk.value.toUpperCase());
+                chk.checked = isChecked;
+                const card = chk.closest('.kontrak-brand-card');
+                if (card) card.classList.toggle('is-checked', isChecked);
+                if (isChecked) count++;
+            });
+            updateCounter(count);
+            if (count > 0) {
+                widget.classList.remove('is-invalid');
+                brandField.classList.remove('is-invalid');
+            }
+        }
+
+        function commitSelection() {
+            const picked = checkboxes.filter(chk => chk.checked).map(chk => chk.value);
+            brandField.value = picked.join(', ');
+            checkboxes.forEach(chk => {
+                const card = chk.closest('.kontrak-brand-card');
+                if (card) card.classList.toggle('is-checked', chk.checked);
+            });
+            updateCounter(picked.length);
+            if (picked.length > 0) {
+                widget.classList.remove('is-invalid');
+                brandField.classList.remove('is-invalid');
+            }
+            brandField.dispatchEvent(new Event('change', { bubbles: true }));
+            brandField.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
+        checkboxes.forEach(chk => {
+            chk.addEventListener('change', commitSelection);
+        });
+
+        form._syncBrandMultiSelectUI = syncUIFromFieldValue;
+        form._validateBrandMultiSelect = function () {
+            const picked = parseBrandList(brandField.value);
+            if (!picked.length) {
+                widget.classList.add('is-invalid');
+                brandField.classList.add('is-invalid');
+                return false;
+            }
+            widget.classList.remove('is-invalid');
+            brandField.classList.remove('is-invalid');
+            return true;
+        };
+
+        syncUIFromFieldValue();
+    }
+
     function setupSPKAutoNumber(form) {
         const urlParams = new URLSearchParams(window.location.search);
         const formSlug = form.dataset.formSlug || (() => {
@@ -1945,7 +2123,7 @@
             if (cab.includes('BALI')) {
                 return 'PT Cemerlang Abadi Mulia';
             }
-            const b = (brandSelect && brandSelect.value ? brandSelect.value : '').toUpperCase();
+            const b = getPrimaryBrand(brandSelect ? brandSelect.value : '').toUpperCase();
             if (b.includes('ROYAL') || b.includes('FOAM') || b.includes('CLASSIC')) {
                 return 'PT Royal Abadi Sejahtera';
             } else if (b.includes('BESTARI')) {
@@ -1984,11 +2162,9 @@
         }
 
         async function fetchBranchSequence(cabVal, brandVal, compVal, force = false) {
-            if (!brandVal || brandVal.startsWith('--') || brandVal.toLowerCase().includes('select')) return null;
             const cleanCab = (cabVal || 'PUSAT').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-            const cleanBrand = brandVal.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
             const cleanComp = (compVal || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-            const cacheKey = `${cleanCab}_${cleanBrand}_${cleanComp}`;
+            const cacheKey = `${cleanCab}_${cleanComp}`;
 
             if (!force && branchSeqCache[cacheKey]) {
                 return branchSeqCache[cacheKey];
@@ -2009,9 +2185,11 @@
                 const draftId = form.querySelector('input[name="draft_id"]')?.value || urlParams.get('draft') || urlParams.get('draft_id') || '';
                 const params = new URLSearchParams({
                     cabang: cleanCab,
-                    brand: brandVal,
                     perusahaan: compVal || '',
                 });
+                if (brandVal) {
+                    params.set('brand', getPrimaryBrand(brandVal) || brandVal);
+                }
                 if (draftId) {
                     params.set('draft_id', draftId);
                 }
@@ -2042,9 +2220,9 @@
             const brandVal = (brandSelect && brandSelect.value ? brandSelect.value : '').trim();
             const cabangVal = (cabangSelect && cabangSelect.value ? cabangSelect.value : '').trim();
 
-            if (!brandVal || !cabangVal || brandVal.startsWith('--') || brandVal.toLowerCase().includes('select') || cabangVal.startsWith('--')) {
+            if (!cabangVal || cabangVal.startsWith('--')) {
                 spkInput.value = '';
-                spkInput.placeholder = '— Pilih Brand Produk terlebih dahulu —';
+                spkInput.placeholder = '—';
                 return;
             }
 
@@ -2056,34 +2234,22 @@
             }
 
             const cleanCab = (cabangVal || 'PUSAT').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-            const cleanBrand = brandVal.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
             const cleanComp = (compVal || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-            const canonicalBrand = getCanonicalBrandCode(brandVal);
-            const cacheKey = `${cleanCab}_${cleanBrand}_${cleanComp}`;
+            const cacheKey = `${cleanCab}_${cleanComp}`;
 
-            // LOCK GUARD FOR EXISTING DRAFT / UNCHANGED STATE:
-            // Hanya kunci jika:
-            // 1. Bukan pemanggilan force (!force)
-            // 2. spkInput sudah memiliki nomor SPK valid (isValidCurrentSpk)
-            // 3. Kombinasi Cabang + Brand benar-benar sama (cleanCab === lastCab && cleanBrand === lastBrand)
-            // 4. Nomor SPK yang sedang tampil memang memuat segmen brand kanonikal tersebut (/{canonicalBrand}/)
+            // LOCK GUARD FOR EXISTING DRAFT / UNCHANGED STATE (brand removed from SPK number):
             const currentSpk = (spkInput.value || '').trim();
             const isValidCurrentSpk = currentSpk && !currentSpk.includes('OTOMATIS') && !currentSpk.includes('AUTO-') && !currentSpk.includes('____') && !currentSpk.includes('{') && currentSpk.includes('/SK-');
 
             const lastCab = spkInput.dataset.lastCabang;
-            const lastBrand = spkInput.dataset.lastBrand;
             const lastComp = spkInput.dataset.lastComp;
-
-            const hasBrandSegment = canonicalBrand ? currentSpk.includes(`/${canonicalBrand}/`) : false;
             const hasCabangSegment = cleanCab ? currentSpk.includes(`/${cleanCab}/`) : true;
-
-            const isUnchanged = (lastCab === cleanCab && lastBrand === cleanBrand && (lastComp === cleanComp || !lastComp) && hasBrandSegment && hasCabangSegment);
+            const isUnchanged = (lastCab === cleanCab && (lastComp === cleanComp || !lastComp) && hasCabangSegment);
 
             if (!force && isValidCurrentSpk && isUnchanged) {
                 return;
             }
 
-            // Jika force atau kombinasi komponen berganti, bersihkan cache usang untuk key ini
             function updateSummarySPKDisplay(spkValue) {
                 const el = document.getElementById('summaryNomorSPK');
                 if (!el) return;
@@ -2091,14 +2257,8 @@
                     el.className = 'fw-bold text-dark';
                     el.textContent = spkValue;
                 } else if (!spkValue) {
-                    const bVal = (brandSelect && brandSelect.value ? brandSelect.value : '').trim();
-                    if (bVal && !bVal.startsWith('--') && !bVal.toLowerCase().includes('select')) {
-                        el.className = 'text-muted small';
-                        el.innerHTML = '<i class="bi bi-arrow-repeat spin me-1"></i>Memuat nomor SPK...';
-                    } else {
-                        el.className = 'fw-bold text-dark';
-                        el.textContent = '—';
-                    }
+                    el.className = 'text-muted small';
+                    el.innerHTML = '<i class="bi bi-arrow-repeat spin me-1"></i>Memuat nomor SPK...';
                 }
             }
             window.updateSummarySPKDisplay = updateSummarySPKDisplay;
@@ -2112,7 +2272,6 @@
                 spkInput.value = branchSeqCache[cacheKey].nomor_spk;
                 spkInput.placeholder = branchSeqCache[cacheKey].nomor_spk;
                 spkInput.dataset.lastCabang = cleanCab;
-                spkInput.dataset.lastBrand = cleanBrand;
                 spkInput.dataset.lastComp = cleanComp;
                 spkInput.dispatchEvent(new Event('input', { bubbles: true }));
                 spkInput.dispatchEvent(new Event('change', { bubbles: true }));
@@ -2122,28 +2281,18 @@
 
             // 2. Clear previous value and show dynamic loading placeholder
             spkInput.value = '';
-            spkInput.placeholder = `Memuat nomor SPK untuk ${brandVal}...`;
+            spkInput.placeholder = 'Memuat nomor SPK...';
             updateSummarySPKDisplay('');
 
             // 3. Fetch authoritative sequence from server
             fetchBranchSequence(cabangVal, brandVal, compVal, force).then(data => {
-                const currentBrand = (brandSelect && brandSelect.value ? brandSelect.value : '').trim();
                 const currentCabang = (cabangSelect && cabangSelect.value ? cabangSelect.value : '').trim();
 
-                // If user deselected or changed brand while fetch was in flight
-                if (!currentBrand || currentBrand.startsWith('--') || currentBrand.toLowerCase().includes('select')) {
-                    spkInput.value = '';
-                    spkInput.placeholder = '— Pilih Brand Produk terlebih dahulu —';
-                    updateSummarySPKDisplay('—');
-                    return;
-                }
-
                 if (data && data.nomor_spk) {
-                    if (currentBrand === brandVal && currentCabang === cabangVal) {
+                    if (currentCabang === cabangVal) {
                         spkInput.value = data.nomor_spk;
                         spkInput.placeholder = data.nomor_spk;
                         spkInput.dataset.lastCabang = cleanCab;
-                        spkInput.dataset.lastBrand = cleanBrand;
                         spkInput.dataset.lastComp = cleanComp;
                         branchSeqCache[cacheKey] = data;
                         spkInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -2153,8 +2302,7 @@
                     if (data.perusahaan && perusahaanSelect && (!perusahaanSelect.value || perusahaanSelect.value.startsWith('--')) && compVal) {
                         setSelectValue(perusahaanSelect, compVal);
                     }
-                } else if (currentBrand === brandVal) {
-                    // Only show failure placeholder if brand is still selected and request actually failed
+                } else {
                     spkInput.value = '';
                     spkInput.placeholder = '— Gagal memuat nomor SPK (Klik untuk coba lagi) —';
                     updateSummarySPKDisplay('—');
@@ -2180,17 +2328,12 @@
             }
         });
 
-        // Auto-initialize on load: Only if Brand is chosen and no valid SPK exists, otherwise keep clean placeholder
+        // Auto-initialize on load based on Cabang (Brand is no longer part of Nomor SPK)
         const isFormRevision = form.dataset.isRevision === 'true';
         const hasExistingValidSpk = Boolean(spkInput.value && !spkInput.value.includes('OTOMATIS') && !spkInput.value.includes('AUTO-') && !spkInput.value.includes('____') && !spkInput.value.includes('{') && spkInput.value.includes('/SK-'));
-        if (cabangSelect && brandSelect && cabangSelect.value && brandSelect.value && !brandSelect.value.startsWith('--') && !brandSelect.value.toLowerCase().includes('select')) {
+        if (cabangSelect && cabangSelect.value && !cabangSelect.value.startsWith('--')) {
             if (!isFormRevision && !hasExistingValidSpk) {
                 updateSPK();
-            }
-        } else {
-            if (!isFormRevision && !hasExistingValidSpk) {
-                spkInput.value = '';
-                spkInput.placeholder = '— Pilih Brand Produk terlebih dahulu —';
             }
         }
 
@@ -2366,12 +2509,22 @@
             });
         }
         if (brandSelect) {
+            let lastPrimaryBrand = getPrimaryBrand(brandSelect.value).toUpperCase();
             const onBrandChanged = () => {
                 autoSelectPerusahaanFromBrand();
                 syncRekeningPerusahaan();
-                updateSPK(true);
-                if (typeof form._syncDiscountSchemeWithBrand === 'function') {
-                    form._syncDiscountSchemeWithBrand(brandSelect.value);
+                // Do NOT re-fetch/reset Nomor SPK when brands change (SPK no longer includes brand).
+                // Sync discount fixed rows ONLY when the first/primary brand actually changes,
+                // preserving all editable rows (MD4/MTHMT/MPRTO/MLCD).
+                const newPrimary = getPrimaryBrand(brandSelect.value);
+                const newPrimaryKey = newPrimary.toUpperCase();
+                if (newPrimary && newPrimaryKey !== lastPrimaryBrand) {
+                    lastPrimaryBrand = newPrimaryKey;
+                    if (typeof form._syncDiscountSchemeWithBrand === 'function') {
+                        form._syncDiscountSchemeWithBrand(newPrimary);
+                    }
+                } else if (!newPrimary) {
+                    lastPrimaryBrand = '';
                 }
             };
             brandSelect.addEventListener('change', onBrandChanged);
@@ -2414,8 +2567,8 @@
         autoSelectPerusahaanFromBrand();
         syncRekeningPerusahaan();
 
-        // Run immediately to generate official SPK number only if brand is chosen and not already present
-        if (!isFormRevision && !hasExistingValidSpk && !spkInput.value && brandSelect && brandSelect.value && !brandSelect.value.startsWith('--') && !brandSelect.value.toLowerCase().includes('select')) {
+        // Run immediately to generate official SPK number if cabang is present and not already set
+        if (!isFormRevision && !hasExistingValidSpk && !spkInput.value && cabangSelect && cabangSelect.value && !cabangSelect.value.startsWith('--')) {
             updateSPK();
         }
     }
@@ -2546,10 +2699,14 @@
         }
 
         function getMarketShareBrandHeader(brandName) {
-            if (!brandName || typeof brandName !== 'string') {
+            const brands = parseBrandList(brandName);
+            if (!brands.length) {
                 return 'LADY (RP)';
             }
-            const b = brandName.trim().toUpperCase();
+            if (brands.length > 1) {
+                return 'OMZET (RP)';
+            }
+            const b = brands[0].trim().toUpperCase();
 
             // 5 Brand Resmi SPK:
             if (b.includes('LADY')) {
@@ -2619,11 +2776,11 @@
                     <table class="table table-bordered kontrak-grid-table" data-grid="market_share">
                         <thead>
                             <tr>
-                                <th style="width: 140px;">Bulan</th>
-                                <th id="thMarketShareBrand" style="min-width: 170px;">${brandHeader}</th>
-                                <th>Kompetitor 1 (Rp)</th>
-                                <th>Kompetitor 2 (Rp)</th>
-                                <th>Kompetitor 3 (Rp)</th>
+                                <th style="width: 140px;">Bulan <span class="text-danger">*</span></th>
+                                <th id="thMarketShareBrand" style="min-width: 170px;">${escapeHtml(brandHeader)} <span class="text-danger">*</span></th>
+                                <th>Kompetitor 1 (Rp) <span class="text-danger">*</span></th>
+                                <th>Kompetitor 2 (Rp) <span class="text-danger">*</span></th>
+                                <th>Kompetitor 3 (Rp) <span class="text-danger">*</span></th>
                                 <th>Kompetitor 4 (Rp)</th>
                                 <th style="width: 50px;" class="text-center">Aksi</th>
                             </tr>
@@ -2669,7 +2826,7 @@
                         const idx = parseInt(input.closest('tr').dataset.index);
                         rows[idx].bulan = input.value;
                         saveRows(rows);
-                        if (container.querySelector('#marketShareError')) {
+                        if (container.querySelector('#marketShareError') || container.querySelector('.market-share-cell-error')) {
                             validateMarketShare(true);
                         }
                     });
@@ -2678,7 +2835,7 @@
                         const idx = parseInt(input.closest('tr').dataset.index);
                         rows[idx][key] = newVal;
                         saveRows(rows);
-                        if (container.querySelector('#marketShareError')) {
+                        if (container.querySelector('#marketShareError') || container.querySelector('.market-share-cell-error')) {
                             validateMarketShare(true);
                         }
                     });
@@ -2688,7 +2845,7 @@
             container.querySelectorAll('.btn-delete-row').forEach(btn => {
                 btn.addEventListener('click', () => {
                     const idx = parseInt(btn.closest('tr').dataset.index);
-                    const hadError = Boolean(container.querySelector('#marketShareError'));
+                    const hadError = Boolean(container.querySelector('#marketShareError') || container.querySelector('.market-share-cell-error'));
                     rows.splice(idx, 1);
                     saveRows(rows);
                     render();
@@ -2699,7 +2856,7 @@
             });
 
             container.querySelector('.btn-add-row').addEventListener('click', () => {
-                const hadError = Boolean(container.querySelector('#marketShareError'));
+                const hadError = Boolean(container.querySelector('#marketShareError') || container.querySelector('.market-share-cell-error'));
                 rows.push({ bulan: '', serenity: 0, kompetitor_1: 0, kompetitor_2: 0, kompetitor_3: 0, kompetitor_4: 0 });
                 saveRows(rows);
                 render();
@@ -2716,58 +2873,86 @@
             return Number.isFinite(num) ? num : 0;
         }
 
+        function setCellError(inputEl, message) {
+            if (!inputEl) return;
+            inputEl.classList.add('is-invalid');
+            const td = inputEl.closest('td');
+            if (!td) return;
+            let msgEl = td.querySelector('.market-share-cell-error');
+            if (!msgEl) {
+                msgEl = document.createElement('div');
+                msgEl.className = 'market-share-cell-error text-danger small mt-1';
+                msgEl.style.fontSize = '0.72rem';
+                msgEl.style.lineHeight = '1.2';
+                td.appendChild(msgEl);
+            }
+            msgEl.textContent = message;
+        }
+
         function validateMarketShare(showWarning = true) {
             const curRows = getRows();
-            let hasValidRow = false;
-            let hasMonth = false;
-            let hasAmount = false;
+            const brandHeader = getMarketShareBrandHeader(getCurrentBrand());
+            const requiredFields = [
+                { key: 'bulan', type: 'month', msg: 'Bulan wajib dipilih.' },
+                { key: 'serenity', type: 'amount', msg: `${brandHeader} wajib > 0.` },
+                { key: 'kompetitor_1', type: 'amount', msg: 'Kompetitor 1 wajib > 0.' },
+                { key: 'kompetitor_2', type: 'amount', msg: 'Kompetitor 2 wajib > 0.' },
+                { key: 'kompetitor_3', type: 'amount', msg: 'Kompetitor 3 wajib > 0.' },
+            ];
 
-            if (Array.isArray(curRows) && curRows.length > 0) {
-                for (let i = 0; i < curRows.length; i++) {
-                    const r = curRows[i];
-                    if (!r || typeof r !== 'object') continue;
-                    const bulanStr = String(r.bulan || '').trim();
-                    const rowAmounts = [
-                        r.serenity,
-                        r.kompetitor_1,
-                        r.kompetitor_2,
-                        r.kompetitor_3,
-                        r.kompetitor_4,
-                    ].map(parseMarketShareAmount);
-                    const rowHasAmount = rowAmounts.some(v => v > 0);
-                    if (bulanStr !== '') hasMonth = true;
-                    if (rowHasAmount) hasAmount = true;
-                    if (bulanStr !== '' && rowHasAmount) {
-                        hasValidRow = true;
-                        break;
-                    }
-                }
-            }
-
+            // Clear previous error states
             let errBox = container.querySelector('#marketShareError');
             container.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+            container.querySelectorAll('.market-share-cell-error').forEach(el => el.remove());
 
-            if (!hasValidRow) {
+            if (!Array.isArray(curRows) || curRows.length === 0) {
                 if (showWarning) {
                     if (!errBox) {
                         errBox = document.createElement('div');
                         errBox.id = 'marketShareError';
                         errBox.className = 'alert alert-danger py-2 px-3 small mt-2 d-flex align-items-center mb-0';
-                        errBox.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2 fs-6"></i> <span><strong>Wajib Diisi:</strong> Data Market Share wajib diisi minimal 1 periode bulan beserta data omzet (minimal salah satu nominal &gt; 0).</span>';
                         container.appendChild(errBox);
                     }
-                    const firstTr = container.querySelector('tbody tr');
-                    if (firstTr) {
-                        const bulanSel = firstTr.querySelector('[data-key="bulan"]');
-                        const serenityInp = firstTr.querySelector('[data-key="serenity"]');
-                        if (!hasMonth && bulanSel) bulanSel.classList.add('is-invalid');
-                        if (!hasAmount && serenityInp) serenityInp.classList.add('is-invalid');
-                        if (hasMonth && hasAmount) {
-                            // Rows exist with month & amount on separate rows
-                            if (bulanSel) bulanSel.classList.add('is-invalid');
-                            if (serenityInp) serenityInp.classList.add('is-invalid');
+                    errBox.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2 fs-6"></i> <span><strong>Wajib Diisi:</strong> Data Market Share wajib memiliki minimal 1 baris lengkap.</span>';
+                }
+                return false;
+            }
+
+            const trList = container.querySelectorAll('tbody tr');
+            let isAllValid = true;
+            let invalidRowCount = 0;
+
+            for (let i = 0; i < curRows.length; i++) {
+                const r = curRows[i] || {};
+                const tr = trList[i] || null;
+                let rowHasError = false;
+
+                requiredFields.forEach(rf => {
+                    const isValid = rf.type === 'month'
+                        ? String(r[rf.key] || '').trim() !== ''
+                        : parseMarketShareAmount(r[rf.key]) > 0;
+                    if (!isValid) {
+                        rowHasError = true;
+                        isAllValid = false;
+                        if (showWarning && tr) {
+                            const inp = tr.querySelector(`[data-key="${rf.key}"]`);
+                            setCellError(inp, rf.msg);
                         }
                     }
+                });
+
+                if (rowHasError) invalidRowCount++;
+            }
+
+            if (!isAllValid) {
+                if (showWarning) {
+                    if (!errBox) {
+                        errBox = document.createElement('div');
+                        errBox.id = 'marketShareError';
+                        errBox.className = 'alert alert-danger py-2 px-3 small mt-2 d-flex align-items-center mb-0';
+                        container.appendChild(errBox);
+                    }
+                    errBox.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-2 fs-6"></i> <span><strong>Wajib Diisi:</strong> Lengkapi seluruh kolom bertanda (*) pada ${invalidRowCount} baris Data Market Share (nominal harus &gt; 0).</span>`;
                 }
                 return false;
             }
@@ -2780,7 +2965,10 @@
         function updateBrandHeader() {
             const th = container.querySelector('#thMarketShareBrand');
             if (th) {
-                th.textContent = getMarketShareBrandHeader(getCurrentBrand());
+                th.innerHTML = `${escapeHtml(getMarketShareBrandHeader(getCurrentBrand()))} <span class="text-danger">*</span>`;
+            }
+            if (container.querySelector('.market-share-cell-error')) {
+                validateMarketShare(true);
             }
         }
 
@@ -5463,18 +5651,24 @@
                 if (currentStep === 0) {
                     console.log("[Wizard Navigation] Memulai evaluasi field wajib Step 1 (Strict Whitelist Mode)...");
 
-                    // 1. Brand validation (Wajib)
-                    const brandSelect = form.querySelector('[name="brand"]');
-                    const brandVal = (brandSelect?.value || '').trim();
-                    if (!brandVal) {
-                        if (brandSelect) brandSelect.classList.add('is-invalid');
+                    // 1. Brand validation (Wajib minimal 1 brand)
+                    const brandInputEl = form.querySelector('[name="brand"]');
+                    const selectedBrands = parseBrandList(brandInputEl?.value || '');
+                    const isBrandValid = (typeof form._validateBrandMultiSelect === 'function')
+                        ? form._validateBrandMultiSelect()
+                        : selectedBrands.length > 0;
+                    if (!isBrandValid) {
+                        const brandWidget = form.querySelector('.kontrak-brand-multiselect') || brandInputEl;
+                        if (brandWidget) brandWidget.classList.add('is-invalid');
                         hasError = true;
-                        if (!firstInvalid) firstInvalid = brandSelect;
-                        errorDetails.push('<strong>Brand Produk</strong> wajib dipilih.');
+                        if (!firstInvalid) firstInvalid = brandWidget;
+                        errorDetails.push('<strong>Brand Produk</strong>: pilih minimal satu brand.');
                         console.warn("[Wizard Navigation] Validation: Brand Produk KOSONG");
                     } else {
-                        if (brandSelect) brandSelect.classList.remove('is-invalid');
-                        console.log(`[Wizard Navigation] Validation: Brand Produk OK ('${brandVal}')`);
+                        const brandWidget = form.querySelector('.kontrak-brand-multiselect');
+                        if (brandWidget) brandWidget.classList.remove('is-invalid');
+                        if (brandInputEl) brandInputEl.classList.remove('is-invalid');
+                        console.log(`[Wizard Navigation] Validation: Brand Produk OK ('${selectedBrands.join(', ')}')`);
                     }
 
                     // 2. Cabang validation (Wajib jika dapat dipilih)
