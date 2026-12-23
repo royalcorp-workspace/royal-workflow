@@ -87,13 +87,18 @@ def analytics_export_csv(request):
 
 @login_required
 def analytics_dashboard(request):
-    """Render the analytics dashboard with submission & approval metrics (admin only)."""
-    if not request.user.is_superuser:
+    """Render the analytics dashboard with submission & approval metrics."""
+    from .models import GroupMenuConfig, StageApprovalGroup
+
+    user_groups = request.user.groups.all()
+    has_group_dashboard_access = GroupMenuConfig.objects.filter(
+        group__in=user_groups, can_access_dashboard=True
+    ).exists()
+
+    if not request.user.is_superuser and not has_group_dashboard_access:
         if request.user.is_staff:
             return redirect("forms_workflows:approval_inbox")
-        from .models import StageApprovalGroup
 
-        user_groups = request.user.groups.all()
         is_approver = (
             ApprovalTask.objects.filter(
                 Q(assigned_to=request.user) | Q(assigned_group__in=user_groups)

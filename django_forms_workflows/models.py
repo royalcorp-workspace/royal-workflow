@@ -5083,5 +5083,63 @@ class CompanyBankAccount(models.Model):
         return f"[{self.code}] {self.company_name} — {self.bank_name} {self.bank_account_no} [{status}]"
 
 
+class GroupMenuConfig(models.Model):
+    """Dynamic per-Group sidebar and menu access configuration."""
+
+    APPROVAL_MENU_CHOICES = [
+        (None, "Default (Otomatis sesuai Workflow / Staff)"),
+        (True, "Ya — Selalu Tampilkan Menu Approvals"),
+        (False, "Tidak — Sembunyikan Menu Approvals"),
+    ]
+
+    group = models.OneToOneField(
+        Group,
+        on_delete=models.CASCADE,
+        related_name="menu_config",
+        verbose_name="Group / Role",
+    )
+    can_access_dashboard = models.BooleanField(
+        default=False,
+        verbose_name="Akses Menu Dashboard",
+        help_text="Izinkan pengguna dalam group ini melihat dan membuka halaman Dashboard.",
+    )
+    can_access_approvals = models.BooleanField(
+        null=True,
+        blank=True,
+        choices=APPROVAL_MENU_CHOICES,
+        default=None,
+        verbose_name="Akses Menu Approvals",
+        help_text="Biarkan Default untuk mengikuti aturan otomatis workflow/approver, atau pilih Ya/Tidak.",
+    )
+    allowed_categories = models.ManyToManyField(
+        FormCategory,
+        blank=True,
+        related_name="group_menu_configs",
+        verbose_name="Kategori Menu Diizinkan",
+        help_text=(
+            "Pilih kategori menu yang boleh diakses group ini di sidebar. "
+            "Kosongkan untuk mengikuti pengaturan default kategori/formulir."
+        ),
+    )
+    allowed_forms = models.ManyToManyField(
+        FormDefinition,
+        blank=True,
+        related_name="group_menu_configs",
+        verbose_name="Menu Formulir Diizinkan",
+        help_text=(
+            "Pilih formulir spesifik yang muncul di sidebar untuk group ini. "
+            "Kosongkan untuk mengikuti izin standar (submit/view/approval groups)."
+        ),
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Pengaturan Akses Menu Group"
+        verbose_name_plural = "Pengaturan Akses Menu Group"
+
+    def __str__(self):
+        return f"Menu Config: {self.group.name}"
+
+
 
 

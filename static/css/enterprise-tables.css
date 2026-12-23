@@ -77,37 +77,50 @@
 .submissions-search-group {
   min-width: 250px;
   max-width: 340px;
+  border-radius: 10px;
+  transition: box-shadow 0.16s ease;
 }
 .inbox-search-group .input-group-text,
 .submissions-search-group .input-group-text {
   background-color: #ffffff;
-  border-color: #cbd5e1;
-  border-right: none;
+  border: 1px solid #ded9d0 !important;
+  border-right: none !important;
+  border-top-left-radius: 10px !important;
+  border-bottom-left-radius: 10px !important;
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
   color: #64748b;
   padding-left: 0.75rem;
+  padding-right: 0.45rem;
+  transition: border-color 0.16s ease;
 }
 .inbox-search-group .form-control,
 .submissions-search-group .form-control {
-  border-color: #cbd5e1;
-  border-left: none;
+  border: 1px solid #ded9d0 !important;
+  border-left: none !important;
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+  border-top-right-radius: 10px !important;
+  border-bottom-right-radius: 10px !important;
   font-size: 13px;
   padding-left: 0.25rem;
+  box-shadow: none !important;
 }
 .inbox-search-group .form-control:focus,
 .submissions-search-group .form-control:focus {
-  border-color: #cbd5e1;
-  box-shadow: none;
+  border-color: #3FA2F6 !important;
+  box-shadow: none !important;
 }
 .inbox-search-group:focus-within,
 .submissions-search-group:focus-within {
-  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.1);
-  border-radius: 6px;
+  box-shadow: 0 0 0 3px rgba(63, 162, 246, 0.16) !important;
+  border-radius: 10px;
 }
 .inbox-search-group:focus-within .input-group-text,
 .inbox-search-group:focus-within .form-control,
 .submissions-search-group:focus-within .input-group-text,
 .submissions-search-group:focus-within .form-control {
-  border-color: #0f172a;
+  border-color: #3FA2F6 !important;
 }
 
 /* Filter Group Row, Label & Pills */
@@ -311,12 +324,24 @@ table.dataTable.no-footer,
 }
 
 #approvalsTable th:last-child,
-#approvalsTable td:last-child,
+#approvalsTable th:last-child,
+#approvalsTable td:not(.dataTables_empty):last-child,
 #completedTable th:last-child,
-#completedTable td:last-child {
+#completedTable td:not(.dataTables_empty):last-child,
+#submissionsTable th:last-child,
+#submissionsTable td:not(.dataTables_empty):last-child {
   white-space: nowrap;
   min-width: 165px;
-  text-align: right;
+  text-align: center;
+}
+
+table.dataTable td.dataTables_empty,
+.enterprise-table td.dataTables_empty {
+  text-align: center !important;
+  padding: 2.5rem 1rem !important;
+  color: #64748b !important;
+  white-space: normal !important;
+  width: 100% !important;
 }
 
 #approvalsTable tbody tr:hover td,

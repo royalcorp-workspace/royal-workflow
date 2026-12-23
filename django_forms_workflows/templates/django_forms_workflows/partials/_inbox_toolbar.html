@@ -68,19 +68,6 @@
         </button>
       </div>
 
-      {% if category_counts %}
-      <select id="inboxCategorySelect" class="form-select filter-status-select" style="width: auto; min-width: 170px; height: 36px; border-radius: 10px; font-size: 13px;" aria-label="Filter kategori"
-              onchange="if(this.value) window.location.href=this.value;">
-        <option value="?{% if role_qs %}{{ role_qs }}{% elif status_filter %}status={{ status_filter }}{% endif %}" {% if not category_slug %}selected{% endif %}>
-          Kategori: Semua ({% if active_tab == 'history' %}{{ total_count|default:0 }}{% else %}{{ total_tasks_count|default:0 }}{% endif %})
-        </option>
-        {% for cat in category_counts %}
-        <option value="?{% if role_qs %}{{ role_qs }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}category={{ cat.slug }}" {% if category_slug == cat.slug %}selected{% endif %}>
-          {{ cat.name }} ({{ cat.count }})
-        </option>
-        {% endfor %}
-      </select>
-      {% endif %}
 
       <button type="button"
               id="btnInboxAdvancedDrawer"

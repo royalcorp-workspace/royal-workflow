@@ -644,10 +644,10 @@ input[name="kota"][readonly]:focus {
 .spk-page-sheet {
     background: #ffffff;
     width: 100%;
-    max-width: 800px;
+    max-width: 960px;
     min-height: 1100px;
     margin: 0 auto 28px auto;
-    padding: 48px 56px 40px 56px;
+    padding: 40px 44px 36px 44px;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
     border: 1px solid #e2e8f0;
     border-radius: 4px;

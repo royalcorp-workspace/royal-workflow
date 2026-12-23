@@ -313,7 +313,7 @@
             data: 'actions',
             name: '',
             orderable: false,
-            className: 'text-end align-middle'
+            className: 'text-center align-middle'
         });
 
         var table = $table.DataTable({
