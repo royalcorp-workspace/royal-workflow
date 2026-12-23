@@ -1669,8 +1669,47 @@ class DynamicForm(forms.Form):
                     "Target & Incentive Scheme (Pasal 3) wajib diisi minimal 1 baris.",
                 )
 
-            # Validasi Wajib Minimal 1 Baris Valid pada Data Market Share (Opsi A)
-            # Minimal 1 baris memiliki 'bulan' tidak kosong DAN minimal salah satu nominal omzet > 0.
+            # Validasi Wajib Minimal 1 Brand Produk (multi-select comma-separated)
+            from .company_profiles import parse_brand_list
+            raw_brand_val = cleaned_data.get("brand") or self.data.get("brand") or ""
+            selected_brands = parse_brand_list(raw_brand_val)
+            if not selected_brands:
+                self.add_error(
+                    "brand",
+                    "Pilih minimal satu Brand Produk yang akan disertakan dalam kontrak.",
+                )
+            else:
+                brand_field_def = self.form_definition.fields.filter(field_name="brand").first()
+                allowed_map = {}
+                if brand_field_def and brand_field_def.shared_option_list:
+                    for opt in (brand_field_def.shared_option_list.items or []):
+                        if isinstance(opt, dict):
+                            val = str(opt.get("value") or opt.get("label") or "").strip()
+                        else:
+                            val = str(opt or "").strip()
+                        if val:
+                            allowed_map[val.upper()] = val
+                if allowed_map:
+                    canonical_selected = []
+                    invalid_brands = []
+                    for sb in selected_brands:
+                        if sb.upper() in allowed_map:
+                            canonical_selected.append(allowed_map[sb.upper()])
+                        else:
+                            invalid_brands.append(sb)
+                    if invalid_brands:
+                        self.add_error(
+                            "brand",
+                            f"Brand Produk tidak valid: {', '.join(invalid_brands)}.",
+                        )
+                    else:
+                        cleaned_data["brand"] = ", ".join(canonical_selected)
+                else:
+                    cleaned_data["brand"] = ", ".join(selected_brands)
+
+            # Validasi Wajib Per Baris & Per Kolom pada Data Market Share (Opsi 1: nominal wajib > 0)
+            # Required: bulan, serenity (brand utama / OMZET (RP)), kompetitor_1, kompetitor_2, kompetitor_3
+            # Optional: kompetitor_4
             raw_market = cleaned_data.get("market_share") or self.data.get("market_share") or ""
             market_list = []
             if isinstance(raw_market, str):
@@ -1689,28 +1728,55 @@ class DynamicForm(forms.Form):
                 digits = re.sub(r"[^\d]", "", str(val))
                 return int(digits) if digits else 0
 
-            has_valid_market_share = False
-            if isinstance(market_list, list) and len(market_list) > 0:
-                for row in market_list:
-                    if not isinstance(row, dict):
-                        continue
-                    bulan_val = str(row.get("bulan") or "").strip()
-                    amounts = [
-                        _parse_ms_amount(row.get("serenity")),
-                        _parse_ms_amount(row.get("kompetitor_1")),
-                        _parse_ms_amount(row.get("kompetitor_2")),
-                        _parse_ms_amount(row.get("kompetitor_3")),
-                        _parse_ms_amount(row.get("kompetitor_4")),
-                    ]
-                    if bulan_val and any(a > 0 for a in amounts):
-                        has_valid_market_share = True
-                        break
+            def _resolve_ms_brand_label(b_list):
+                if not b_list:
+                    return "LADY (RP)"
+                if len(b_list) > 1:
+                    return "OMZET (RP)"
+                b_up = b_list[0].strip().upper()
+                if "LADY" in b_up:
+                    return "LADY (RP)"
+                if "ELITE" in b_up:
+                    return "ELITE (RP)"
+                if "SERENITY" in b_up:
+                    return "SERENITY (RP)"
+                if "ROYAL" in b_up or "FOAM" in b_up:
+                    return "ROYAL FOAM (RP)"
+                if "CLASSIC" in b_up:
+                    return "CLASSIC (RP)"
+                return f"{b_up} (RP)"
 
-            if not has_valid_market_share:
+            ms_brand_label = _resolve_ms_brand_label(parse_brand_list(cleaned_data.get("brand") or self.data.get("brand") or ""))
+
+            if not isinstance(market_list, list) or len(market_list) == 0:
                 self.add_error(
                     "market_share",
-                    "Data Market Share wajib diisi minimal 1 periode bulan beserta data omzet (minimal salah satu nominal > 0).",
+                    "Data Market Share wajib diisi minimal 1 baris lengkap.",
                 )
+            else:
+                for row_idx, row in enumerate(market_list, start=1):
+                    if not isinstance(row, dict):
+                        self.add_error(
+                            "market_share",
+                            f"Baris {row_idx}: format data Market Share tidak valid.",
+                        )
+                        continue
+                    missing_msgs = []
+                    if not str(row.get("bulan") or "").strip():
+                        missing_msgs.append("Bulan wajib dipilih")
+                    if _parse_ms_amount(row.get("serenity")) <= 0:
+                        missing_msgs.append(f"{ms_brand_label} wajib > 0")
+                    if _parse_ms_amount(row.get("kompetitor_1")) <= 0:
+                        missing_msgs.append("Kompetitor 1 (Rp) wajib > 0")
+                    if _parse_ms_amount(row.get("kompetitor_2")) <= 0:
+                        missing_msgs.append("Kompetitor 2 (Rp) wajib > 0")
+                    if _parse_ms_amount(row.get("kompetitor_3")) <= 0:
+                        missing_msgs.append("Kompetitor 3 (Rp) wajib > 0")
+                    if missing_msgs:
+                        self.add_error(
+                            "market_share",
+                            f"Baris {row_idx}: {', '.join(missing_msgs)}.",
+                        )
 
             # Validasi Periode Kontrak (end >= start) & hitung ulang Durasi Kontrak
             start_val = cleaned_data.get("tanggal_mulai") or self.data.get("tanggal_mulai")

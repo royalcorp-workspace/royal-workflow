@@ -339,6 +339,8 @@ class EMeteraiService:
             resolve_company_profile,
             get_company_logo_abs_path,
             format_official_spk_number,
+            format_canonical_brand_name,
+            get_primary_brand,
             format_date_indonesia,
             normalize_contract_duration,
             build_spk_incentive_matrix_data,
@@ -665,17 +667,8 @@ class EMeteraiService:
         no_email = form_data.get("email") or "—"
         raw_jenis_pajak = str(form_data.get("jenis_pajak") or "").strip()
 
-        brand = (form_data.get("brand") or "LADY").strip().upper()
-        if "LADY" in brand:
-            brand = "LADY AMERICANA"
-        elif "ELITE" in brand:
-            brand = "ELITE"
-        elif "SERENITY" in brand:
-            brand = "SERENITY"
-        elif "ROYAL" in brand or "FOAM" in brand:
-            brand = "ROYAL FOAM"
-        elif "CLASSIC" in brand:
-            brand = "CLASSIC"
+        brand = format_canonical_brand_name(form_data.get("brand") or "LADY")
+        primary_brand = get_primary_brand(form_data.get("brand") or "LADY")
         cabang = form_data.get("cabang") or "TANGERANG"
         tgl_mulai = format_date_indonesia(form_data.get("tanggal_mulai") or "01/10/2026")
         tgl_akhir = format_date_indonesia(form_data.get("tanggal_berakhir") or "30/09/2027")
@@ -908,7 +901,7 @@ class EMeteraiService:
 
         inline_disc_text = format_discount_scheme_inline(
             form_data.get("discount_scheme"),
-            brand=brand,
+            brand=primary_brand,
         )
         disc_inline_style = ParagraphStyle(
             "SPKDiscountInline",

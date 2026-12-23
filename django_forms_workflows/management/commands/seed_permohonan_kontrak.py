@@ -1356,7 +1356,7 @@ class Command(BaseCommand):
                 "readonly": True,
                 "default_value": "",
                 "placeholder": "—",
-                "help_text": "Terbit otomatis sesuai Brand dan Cabang.",
+                "help_text": "Terbit otomatis sesuai penomoran SPK dan Cabang.",
             },
             {
                 "field_name": "cabang",
@@ -1386,14 +1386,14 @@ class Command(BaseCommand):
             {
                 "field_name": "brand",
                 "field_label": "Brand Produk",
-                "field_type": "select",
-                "width": "third",
+                "field_type": "text",
+                "width": "full",
                 "order": 4,
                 "step_number": 1,
                 "required": True,
                 "readonly": False,
                 "shared_option_list": sol_brand,
-                "help_text": "Pilih brand utama kontrak kerjasama.",
+                "help_text": "Pilih minimal satu Brand Produk yang akan disertakan dalam kontrak.",
             },
             {
                 "field_name": "perusahaan",

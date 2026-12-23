@@ -1002,14 +1002,22 @@ class DocumentTemplate(models.Model):
                     '<div style="height: 64px; width: 100%;"></div>'
                 )
 
-        # e-Meterai guide placeholder slot for HTML/template preview (Step 3 preview & review)
-        context["ematerai_slot"] = (
-            '<div style="display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 54pt; height: 52pt; border: 1.5px dashed #0284c7; border-radius: 4px; background: #f0f9ff; margin: 0 auto; padding: 2px; box-sizing: border-box;">'
-            '  <span style="font-size: 7pt; font-weight: 700; color: #0369a1; line-height: 1.1;">e-Meterai</span>'
-            '  <span style="font-size: 6.5pt; font-weight: 600; color: #0284c7; line-height: 1.1;">Rp 10.000</span>'
-            '  <span style="font-size: 5pt; color: #64748b; margin-top: 2px;">[POSISI STEMPEL]</span>'
-            '</div>'
-        )
+        # Conditional e-Meterai visual slot for HTML preview:
+        # - Manual / Offline flow: transparent 54pt × 52pt spacer (no box/text)
+        # - Digital flow: blue dashed guide box (e-Meterai / Rp 10.000 / [POSISI STEMPEL])
+        from .services.ematerai import EMeteraiService as _EMeteraiService
+        if _EMeteraiService.is_manual_contract_flow(submission):
+            context["ematerai_slot"] = (
+                '<div style="display: inline-block; width: 54pt; height: 52pt; margin: 0 auto;" aria-hidden="true"></div>'
+            )
+        else:
+            context["ematerai_slot"] = (
+                '<div style="display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 54pt; height: 52pt; border: 1.5px dashed #0284c7; border-radius: 4px; background: #f0f9ff; margin: 0 auto; padding: 2px; box-sizing: border-box;">'
+                '  <span style="font-size: 7pt; font-weight: 700; color: #0369a1; line-height: 1.1;">e-Meterai</span>'
+                '  <span style="font-size: 6.5pt; font-weight: 600; color: #0284c7; line-height: 1.1;">Rp 10.000</span>'
+                '  <span style="font-size: 5pt; color: #64748b; margin-top: 2px;">[POSISI STEMPEL]</span>'
+                '</div>'
+            )
         context["ttd_direksi_image"] = (
             f'<div style="display: inline-block; width: 180px; height: 75px; vertical-align: middle;">{direksi_box}</div>'
         )
@@ -1044,6 +1052,7 @@ class DocumentTemplate(models.Model):
             DISCOUNT_TOP_NOTE,
             is_tier_exclude_ppn,
             summarize_target_pajak_label,
+            get_primary_brand,
         )
         context["brand"] = format_canonical_brand_name(form_data.get("brand") or context.get("brand", ""))
         context["durasi"] = normalize_contract_duration(
@@ -1279,7 +1288,7 @@ class DocumentTemplate(models.Model):
         from django.utils.html import escape as _html_escape
         inline_discount_text = format_discount_scheme_inline(
             form_data.get("discount_scheme"),
-            brand=form_data.get("brand"),
+            brand=get_primary_brand(form_data.get("brand")),
         )
         if inline_discount_text:
             context["discount_scheme_table"] = (
