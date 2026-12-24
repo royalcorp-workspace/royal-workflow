@@ -2170,6 +2170,78 @@ table.clause-table td.cell-currency {
 }
 
 /* ==========================================================================
+   Channel Distribusi & Native Brand Wrapper Layout Isolation
+   ========================================================================== */
+.row.fields-aligned-row > .field-wrapper.field-channel,
+.row.fields-aligned-row > .field-wrapper.field-channel > .mb-3,
+.field-channel #div_id_channel,
+#div_id_channel {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    grid-template-rows: none !important;
+}
+
+#div_id_channel > label,
+.field-channel label {
+    order: 1 !important;
+    align-self: flex-start !important;
+    text-align: left !important;
+    width: auto !important;
+    margin-bottom: 0.35rem !important;
+}
+
+#div_id_channel > select,
+.field-channel select {
+    order: 2 !important;
+    align-self: stretch !important;
+    width: 100% !important;
+}
+
+#div_id_channel > :is(.invalid-feedback, .rw-inline-field-error),
+.field-channel :is(.invalid-feedback, .rw-inline-field-error) {
+    order: 3 !important;
+    align-self: flex-start !important;
+    text-align: left !important;
+    position: static !important;
+    clear: both !important;
+    width: 100% !important;
+    margin-top: 4px !important;
+    margin-bottom: 2px !important;
+    line-height: 1.35 !important;
+}
+
+#div_id_channel > :is(.invalid-feedback, .rw-inline-field-error):empty,
+#div_id_channel > :is(.invalid-feedback, .rw-inline-field-error)[style*="display: none"],
+#div_id_channel > :is(.invalid-feedback, .rw-inline-field-error).d-none,
+.invalid-feedback:empty,
+.invalid-feedback[style*="display: none"],
+.invalid-feedback.d-none {
+    display: none !important;
+}
+
+#div_id_channel > :is(.form-text, .help-block, small),
+.field-channel :is(.form-text, .help-block, small) {
+    order: 4 !important;
+    align-self: flex-start !important;
+    text-align: left !important;
+    position: static !important;
+    clear: both !important;
+    display: block !important;
+    width: 100% !important;
+    margin-top: 4px !important;
+    margin-bottom: 0 !important;
+    line-height: 1.4 !important;
+}
+
+.field-brand #div_id_brand,
+.field-brand #id_brand_helptext,
+.field-brand #id_brand_error {
+    display: none !important;
+    margin: 0 !important;
+}
+
+/* ==========================================================================
    Data Asset Toko Header & Helper Text Isolation
    ========================================================================== */
 .field-asset_toko #div_id_asset_toko > .form-text,
@@ -2536,6 +2608,25 @@ label[for="id_chk_konfirmasi_preview"] {
 }
 
 #marketShareError {
+    margin-top: 10px;
+    font-size: 0.82rem;
+    line-height: 1.35;
+}
+
+.kontrak-grid-table[data-grid="target_incentive"] tbody td {
+    vertical-align: top;
+}
+
+.target-tier-cell-error {
+    font-size: 0.72rem;
+    line-height: 1.25;
+    color: #dc3545;
+    margin-top: 4px;
+    text-align: left;
+    font-weight: 500;
+}
+
+#targetTierError {
     margin-top: 10px;
     font-size: 0.82rem;
     line-height: 1.35;
