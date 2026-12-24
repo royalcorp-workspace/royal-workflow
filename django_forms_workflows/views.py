@@ -681,13 +681,13 @@ def _get_pengajuan_biaya_master_config(cabang=None, exclude_submission_id=None):
     from .models import SharedOptionList
 
     default_kategori_map = {
-        "ATK": {"pic": "Rina Kartika", "tipe": "Barang"},
-        "Perlengkapan Kantor & RT": {"pic": "Rina Kartika", "tipe": "Barang"},
-        "IT & Komunikasi": {"pic": "Andi Wijaya", "tipe": "Barang"},
-        "Bahan Baku": {"pic": "Budi Santoso", "tipe": "Barang"},
-        "Pemeliharaan & Gedung (Maintenance)": {"pic": "Budi Santoso", "tipe": "Non-Barang"},
-        "Operasional Kendaraan & Transportasi": {"pic": "Hendra Gunawan", "tipe": "Non-Barang"},
-        "Sales, Marketing & Promosi": {"pic": "Sari Wulandari", "tipe": "Non-Barang"},
+        "ATK": {"pic": "Rina Kartika", "tipe": "Barang", "kode_coa": "7501"},
+        "Perlengkapan Kantor & RT": {"pic": "Rina Kartika", "tipe": "Barang", "kode_coa": "7999"},
+        "IT & Elektronik": {"pic": "Budi Santoso", "tipe": "Barang", "kode_coa": "7507"},
+        "Bahan Baku": {"pic": "Budi Santoso", "tipe": "Barang", "kode_coa": "5000"},
+        "Perawatan & Perbaikan (Maintenance)": {"pic": "Hendra Wijaya", "tipe": "Non-Barang", "kode_coa": "7509"},
+        "Operasional & Transportasi": {"pic": "Agus Prasetyo", "tipe": "Non-Barang", "kode_coa": "7201"},
+        "Marketing & Promosi": {"pic": "Dian Permata", "tipe": "Non-Barang", "kode_coa": "6999"},
     }
     kategori_map = {}
     sol_kat = SharedOptionList.objects.filter(slug="kategori-barang-pic", is_active=True).first()
@@ -697,11 +697,13 @@ def _get_pengajuan_biaya_master_config(cabang=None, exclude_submission_id=None):
                 val = str(item.get("value") or item.get("label") or "").strip()
                 pic_val = str(item.get("pic") or "").strip()
                 tipe_val = str(item.get("tipe") or "").strip()
+                coa_val = str(item.get("kode_coa") or "").strip()
                 if val:
                     def_entry = default_kategori_map.get(val, {})
                     kategori_map[val] = {
                         "pic": pic_val or def_entry.get("pic", "Rina Kartika"),
                         "tipe": tipe_val if tipe_val in ("Barang", "Non-Barang") else def_entry.get("tipe", "Barang"),
+                        "kode_coa": coa_val or def_entry.get("kode_coa", ""),
                     }
             elif isinstance(item, str) and item.strip():
                 val = item.strip()
@@ -709,6 +711,7 @@ def _get_pengajuan_biaya_master_config(cabang=None, exclude_submission_id=None):
                 kategori_map[val] = {
                     "pic": def_entry.get("pic", "Rina Kartika"),
                     "tipe": def_entry.get("tipe", "Barang"),
+                    "kode_coa": def_entry.get("kode_coa", ""),
                 }
     if not kategori_map:
         kategori_map = default_kategori_map
@@ -814,7 +817,7 @@ def _get_pengajuan_biaya_master_config(cabang=None, exclude_submission_id=None):
     from .models import MasterItemBiaya
     master_items = list(
         MasterItemBiaya.objects.filter(is_active=True)
-        .values("id", "nama_item", "tipe", "kategori", "sub_kategori", "pic_pusat", "default_satuan")
+        .values("id", "nama_item", "tipe", "kategori", "sub_kategori", "pic_pusat", "default_satuan", "kode_coa")
         .order_by("tipe", "nama_item")
     )
 
@@ -849,6 +852,56 @@ def _validate_pengajuan_biaya_limit(submission):
             f"({fmt_sisa} dari batas {fmt_lim})."
         )
     return True, ""
+
+
+def _validate_pengajuan_biaya_single_pic_data(form_data):
+    """Ensure all items in Pengajuan Biaya form_data belong to a single PIC Pusat."""
+    from .models import MasterItemBiaya
+
+    fd = form_data or {}
+    raw_items = fd.get("items_data", "[]")
+    items_list = []
+    if isinstance(raw_items, str):
+        try:
+            items_list = json.loads(raw_items)
+        except Exception:
+            items_list = []
+    elif isinstance(raw_items, list):
+        items_list = raw_items
+
+    master_cfg = _get_pengajuan_biaya_master_config(cabang=fd.get("cabang"))
+    kat_map = master_cfg.get("kategori_mapping", {})
+
+    pics = []
+    for it in items_list:
+        if not isinstance(it, dict):
+            continue
+        resolved_pic = ""
+        m_id = it.get("master_item_id")
+        if m_id:
+            m_obj = MasterItemBiaya.objects.filter(pk=m_id).values("pic_pusat", "kategori").first()
+            if m_obj:
+                resolved_pic = str(m_obj.get("pic_pusat") or "").strip()
+        if not resolved_pic:
+            it_kat = str(it.get("kategori") or it.get("kategori_barang") or "").strip()
+            if it_kat and it_kat in kat_map:
+                resolved_pic = str(kat_map[it_kat].get("pic") or "").strip()
+        if not resolved_pic:
+            resolved_pic = str(it.get("pic") or "").strip()
+        if resolved_pic and resolved_pic not in pics:
+            pics.append(resolved_pic)
+
+    if len(pics) > 1:
+        return False, (
+            f"Satu pengajuan hanya dapat ditujukan ke 1 PIC Pusat (ditemukan: {', '.join(pics)}). "
+            "Silakan pisahkan ke pengajuan berbeda untuk PIC lain."
+        )
+    return True, ""
+
+
+def _validate_pengajuan_biaya_single_pic(submission):
+    """Ensure all items in a Pengajuan Biaya submission belong to a single PIC Pusat."""
+    return _validate_pengajuan_biaya_single_pic_data(submission.form_data or {})
 
 
 def _user_can_access_pengajuan_biaya_config(user) -> bool:
@@ -909,18 +962,25 @@ def pengajuan_biaya_items_search(request):
 
     q = str(request.GET.get("q") or "").strip()
     tipe = str(request.GET.get("tipe") or "").strip()
+    pic_filter = str(request.GET.get("pic") or "").strip()
+    kategori_filter = str(request.GET.get("kategori") or "").strip()
     qs = MasterItemBiaya.objects.filter(is_active=True)
     if tipe in ("Barang", "Jasa"):
         qs = qs.filter(tipe=tipe)
+    if kategori_filter:
+        qs = qs.filter(kategori__iexact=kategori_filter)
+    elif pic_filter:
+        qs = qs.filter(pic_pusat__iexact=pic_filter)
     if q:
         qs = qs.filter(
             Q(nama_item__icontains=q)
             | Q(kategori__icontains=q)
             | Q(sub_kategori__icontains=q)
             | Q(pic_pusat__icontains=q)
+            | Q(kode_coa__icontains=q)
         )
     results = list(
-        qs.values("id", "nama_item", "tipe", "kategori", "sub_kategori", "pic_pusat", "default_satuan")
+        qs.values("id", "nama_item", "tipe", "kategori", "sub_kategori", "pic_pusat", "default_satuan", "kode_coa")
         .order_by("nama_item")[:20]
     )
     return JsonResponse({"results": results})
@@ -1016,7 +1076,9 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
         "Marketing & Promo Support",
     }
     kategori = form_data.get("kategori_barang") or form_data.get("kategori_biaya") or "ATK"
-    mapped_pic = (kat_map.get(kategori) or {}).get("pic") or "Rina Kartika"
+    mapped_info = kat_map.get(kategori) or {}
+    mapped_pic = mapped_info.get("pic") or "Rina Kartika"
+    mapped_coa = mapped_info.get("kode_coa") or ""
     raw_pic = str(form_data.get("pic") or "").strip()
     if not raw_pic or raw_pic in legacy_div_names or kategori in kat_map:
         pic = mapped_pic
@@ -1026,6 +1088,8 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
     form_data["kategori_biaya"] = kategori
     form_data["pic"] = pic
     form_data["nama_pic"] = pic
+    if mapped_coa or not form_data.get("kode_coa"):
+        form_data["kode_coa"] = mapped_coa
 
     # Sync real-time Limit Anggaran Cabang dari DB
     form_data["limit_anggaran"] = master_cfg["limit_anggaran"]
@@ -1105,6 +1169,7 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
             else:
                 it_tipe = "Barang"
             it_pic = str(it.get("pic") or kat_info.get("pic") or pic).strip()
+            it_coa = str(it.get("kode_coa") or kat_info.get("kode_coa") or "").strip()
             if it_kat and it_kat not in unique_kats:
                 unique_kats.append(it_kat)
             if it_pic and it_pic not in unique_pics:
@@ -1135,6 +1200,7 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
                 "tipe": it_tipe,
                 "kategori": it_kat,
                 "pic": it_pic,
+                "kode_coa": it_coa,
                 "nama_item": nama_item,
                 "nama": nama_item,
                 "deskripsi": desc,
@@ -1155,11 +1221,14 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
                 )
 
     if unique_kats:
-        form_data["kategori_barang"] = ", ".join(unique_kats)
-        form_data["kategori_biaya"] = form_data["kategori_barang"]
+        form_data["kategori_barang"] = unique_kats[0]
+        form_data["kategori_biaya"] = unique_kats[0]
+        sel_kat_info = kat_map.get(unique_kats[0]) or {}
+        if sel_kat_info.get("kode_coa"):
+            form_data["kode_coa"] = sel_kat_info["kode_coa"]
     if unique_pics:
-        form_data["pic"] = ", ".join(unique_pics)
-        form_data["nama_pic"] = form_data["pic"]
+        form_data["pic"] = unique_pics[0]
+        form_data["nama_pic"] = unique_pics[0]
     if len(unique_tipes) > 1:
         form_data["jenis_pengajuan"] = "Barang & Jasa"
     elif len(unique_tipes) == 1:
@@ -1559,6 +1628,10 @@ def form_submit(request, slug):
 
                 if form_def.slug == "pengajuan-biaya":
                     updated_data = _process_pengajuan_biaya_data(updated_data, revision_submission.pk, request)
+                    ok_pic, err_pic = _validate_pengajuan_biaya_single_pic_data(updated_data)
+                    if not ok_pic:
+                        messages.error(request, err_pic)
+                        return redirect("forms_workflows:form_submit", slug=form_def.slug)
                 elif form_def.slug == "release-credit-limit":
                     updated_data = _process_release_credit_limit_data(updated_data, revision_submission.pk, request, is_submit=True)
 
@@ -1574,6 +1647,12 @@ def form_submit(request, slug):
                     "forms_workflows:submission_detail",
                     submission_id=revision_submission.id,
                 )
+
+            if form_def.slug == "pengajuan-biaya":
+                ok_pic_pre, err_pic_pre = _validate_pengajuan_biaya_single_pic_data(form.cleaned_data)
+                if not ok_pic_pre:
+                    messages.error(request, err_pic_pre)
+                    return redirect("forms_workflows:form_submit", slug=form_def.slug)
 
             submission = draft or FormSubmission(
                 form_definition=form_def,
@@ -1707,6 +1786,10 @@ def form_submit(request, slug):
             if form_def.slug == "pengajuan-biaya":
                 submission.form_data = _process_pengajuan_biaya_data(submission.form_data, submission.pk, request)
                 submission.save(update_fields=["form_data"])
+                ok_pic, err_pic = _validate_pengajuan_biaya_single_pic(submission)
+                if not ok_pic:
+                    messages.error(request, err_pic)
+                    return redirect("forms_workflows:form_submit", slug=form_def.slug)
                 ok_lim, err_lim = _validate_pengajuan_biaya_limit(submission)
                 if not ok_lim:
                     messages.error(request, err_lim)
@@ -2068,6 +2151,10 @@ def form_embed(request, slug):
             if form_def.slug == "pengajuan-biaya":
                 submission.form_data = _process_pengajuan_biaya_data(submission.form_data, submission.pk, request)
                 submission.save(update_fields=["form_data"])
+                ok_pic, err_pic = _validate_pengajuan_biaya_single_pic(submission)
+                if not ok_pic:
+                    messages.error(request, err_pic)
+                    return redirect("forms_workflows:form_submit", slug=form_def.slug)
                 ok_lim, err_lim = _validate_pengajuan_biaya_limit(submission)
                 if not ok_lim:
                     messages.error(request, err_lim)
@@ -2582,11 +2669,20 @@ def _filter_hub_submissions_for_user_scope(form_def, user):
         .distinct()
     )
 
+    user_branch = _get_user_profile_branch(user)
+
     if not stage_group_names and not direct_sub_ids:
-        return FormSubmission.objects.filter(form_definition=form_def, submitter=user)
+        qs = FormSubmission.objects.filter(form_definition=form_def, submitter=user)
+        if user_branch:
+            matched_ids = [
+                sub.id
+                for sub in qs.select_related("submitter__employee_profile")
+                if branch_matches(resolve_submission_branch(sub), user_branch)
+            ]
+            return qs.filter(id__in=matched_ids)
+        return qs
 
     has_national_stage_role = any(not _is_branch_scoped_role_name(gn) for gn in stage_group_names)
-    user_branch = _get_user_profile_branch(user)
 
     base_qs = FormSubmission.objects.filter(form_definition=form_def).filter(
         ~models.Q(status="draft") | models.Q(submitter=user)
@@ -2594,15 +2690,12 @@ def _filter_hub_submissions_for_user_scope(form_def, user):
     if has_national_stage_role or not user_branch:
         return base_qs
 
-    # Strictly branch-scoped stage approvers only see matching branch + own + direct tasks
-    direct_set = set(direct_sub_ids)
-    allowed_ids = []
-    for sub in base_qs.select_related("submitter__employee_profile"):
-        if sub.submitter_id == user.id or sub.id in direct_set:
-            allowed_ids.append(sub.id)
-            continue
-        if branch_matches(resolve_submission_branch(sub), user_branch):
-            allowed_ids.append(sub.id)
+    # Strictly branch-scoped users only see submissions matching their branch
+    allowed_ids = [
+        sub.id
+        for sub in base_qs.select_related("submitter__employee_profile")
+        if branch_matches(resolve_submission_branch(sub), user_branch)
+    ]
     return base_qs.filter(id__in=allowed_ids)
 
 
@@ -3030,15 +3123,28 @@ def form_submission_hub(request, slug):
         queryset=ContractSigningToken.objects.order_by("-id"),
     )
 
-    # ═══ SORTING (Default: Newest First) ═══
-    sort_by = request.GET.get("sort", "newest").strip().lower()
+    # ═══ SORTING (Default: Opsi 1 Prioritas Aksi — Revisi -> Draft -> Menunggu -> Selesai) ═══
+    from django.db.models import Case, IntegerField, When
+
+    sort_by = request.GET.get("sort", "priority").strip().lower()
     if sort_by == "oldest":
         submissions_qs = submissions_qs.order_by("created_at", "id")
-    elif sort_by == "status":
-        submissions_qs = submissions_qs.order_by("status", "-created_at")
-    else:
-        sort_by = "newest"
+    elif sort_by == "newest":
         submissions_qs = submissions_qs.order_by("-created_at", "-id")
+    elif sort_by == "status":
+        submissions_qs = submissions_qs.order_by("status", "-created_at", "-id")
+    else:
+        sort_by = "priority"
+        submissions_qs = submissions_qs.annotate(
+            _status_priority=Case(
+                When(status="needs_revision", then=0),
+                When(status="draft", then=1),
+                When(status__in=["pending_approval", "submitted"], then=2),
+                When(status__in=["approved", "rejected"], then=3),
+                default=4,
+                output_field=IntegerField(),
+            )
+        ).order_by("_status_priority", "-created_at", "-id")
 
     submissions_qs = (
         submissions_qs.select_related(
@@ -3494,6 +3600,17 @@ def submission_detail(request, submission_id):
         return HttpResponseForbidden(
             "You don't have permission to view this submission."
         )
+
+    if not _is_global_admin_user(request.user):
+        user_branch = _get_user_profile_branch(request.user)
+        user_group_names = list(request.user.groups.values_list("name", flat=True))
+        has_national_role = any(not _is_branch_scoped_role_name(gn) for gn in user_group_names)
+        if user_branch and not has_national_role:
+            from .services.branch_resolver import branch_matches, resolve_submission_branch
+            if not branch_matches(resolve_submission_branch(submission), user_branch):
+                return HttpResponseForbidden(
+                    "Anda tidak memiliki akses untuk melihat pengajuan dari cabang lain."
+                )
 
     # Get approval tasks with related objects for efficient rendering
     approval_tasks = submission.approval_tasks.select_related(
@@ -7854,6 +7971,17 @@ def submission_pdf(request, submission_id, filename=None):
             "You don't have permission to view this submission."
         )
 
+    if not _is_global_admin_user(request.user):
+        user_branch = _get_user_profile_branch(request.user)
+        user_group_names = list(request.user.groups.values_list("name", flat=True))
+        has_national_role = any(not _is_branch_scoped_role_name(gn) for gn in user_group_names)
+        if user_branch and not has_national_role:
+            from .services.branch_resolver import branch_matches, resolve_submission_branch
+            if not branch_matches(resolve_submission_branch(submission), user_branch):
+                return HttpResponseForbidden(
+                    "Anda tidak memiliki akses untuk melihat pengajuan dari cabang lain."
+                )
+
     # --- pdf_generation setting check ---
     pdf_setting = form_def.pdf_generation
     if pdf_setting == "none":
@@ -8722,6 +8850,87 @@ def save_uploaded_file(file_obj, field_name, submission_id=None):
         return None
 
 
+def _resolve_storage_local_path(clean_path: str):
+    """Return safe local MEDIA_ROOT file path if it exists on disk, else None."""
+    import os
+    from django.conf import settings
+
+    if not getattr(settings, "MEDIA_ROOT", None) or not clean_path:
+        return None
+    media_root = os.path.realpath(settings.MEDIA_ROOT)
+    local_path = os.path.realpath(os.path.join(media_root, clean_path))
+    if local_path.startswith(media_root + os.sep) and os.path.isfile(local_path):
+        return local_path
+    return None
+
+
+def _storage_file_exists(path_str: str) -> bool:
+    """Return True if path_str exists in default_storage or local MEDIA_ROOT."""
+    import posixpath
+
+    raw_path = str(path_str or "").strip().lstrip("/")
+    if not raw_path or ".." in raw_path.split("/"):
+        return False
+    clean_path = posixpath.normpath(raw_path).lstrip("/")
+    if clean_path.startswith(".."):
+        return False
+    try:
+        if default_storage.exists(clean_path):
+            return True
+    except Exception:
+        pass
+    return _resolve_storage_local_path(clean_path) is not None
+
+
+def _build_storage_proxy_url(path_str: str) -> str:
+    """Return an authenticated Django proxy URL for a stored media/S3/MinIO path."""
+    from urllib.parse import quote
+
+    s = str(path_str or "").strip().lstrip("/")
+    if not s:
+        return ""
+    return f"/forms/files/view/?path={quote(s, safe='/')}"
+
+
+@login_required
+def serve_storage_file(request):
+    """Stream an uploaded file from default_storage (MinIO/S3) with local MEDIA_ROOT fallback."""
+    import mimetypes
+    import posixpath
+    from django.http import FileResponse, HttpResponseNotFound
+
+    raw_path = str(request.GET.get("path") or "").strip().lstrip("/")
+    if not raw_path or ".." in raw_path.split("/"):
+        return HttpResponseNotFound("File tidak ditemukan.")
+    clean_path = posixpath.normpath(raw_path).lstrip("/")
+    if clean_path.startswith(".."):
+        return HttpResponseNotFound("File tidak ditemukan.")
+
+    fh = None
+    if default_storage.exists(clean_path):
+        fh = default_storage.open(clean_path, "rb")
+    else:
+        local_path = _resolve_storage_local_path(clean_path)
+        if local_path:
+            fh = open(local_path, "rb")
+
+    if fh is None:
+        if str(request.GET.get("download") or "").strip() == "1":
+            return HttpResponseNotFound("File tidak ditemukan.")
+        return HttpResponse(
+            "<div style='font-family:sans-serif;padding:28px 16px;color:#64748b;text-align:center;font-size:13px;'>File lampiran tidak tersedia di storage.</div>",
+            content_type="text/html; charset=utf-8",
+        )
+
+    content_type, _ = mimetypes.guess_type(clean_path)
+    filename = posixpath.basename(clean_path) or "document"
+    as_attachment = str(request.GET.get("download") or "").strip() == "1"
+    resp = FileResponse(fh, content_type=content_type or "application/octet-stream")
+    disp = "attachment" if as_attachment else "inline"
+    resp["Content-Disposition"] = f'{disp}; filename="{filename}"'
+    return resp
+
+
 def get_file_url(file_info):
     """
     Get a URL for accessing an uploaded file.
@@ -8730,18 +8939,15 @@ def get_file_url(file_info):
     Also handles plain path strings (e.g. from FormSubmission.attachments).
     """
     if isinstance(file_info, dict) and file_info.get("path"):
-        try:
-            return default_storage.url(file_info["path"])
-        except Exception as e:
-            logger.error(f"Failed to get file URL: {e}")
-            return None
+        p = str(file_info["path"]).strip()
+        if p.startswith(("http://", "https://", "/")):
+            return p
+        return _build_storage_proxy_url(p)
     elif isinstance(file_info, str) and "/" in file_info:
-        # Path string (e.g. "media/uploads/18346/supporting_documents_0/file.pdf")
-        try:
-            return default_storage.url(file_info)
-        except Exception as e:
-            logger.error(f"Failed to get file URL for path string: {e}")
-            return None
+        p = str(file_info).strip()
+        if p.startswith(("http://", "https://", "/")):
+            return p
+        return _build_storage_proxy_url(p)
     return None
 
 
@@ -9448,6 +9654,7 @@ def _resolve_form_data_urls(form_data):
             # Single file upload — build a fresh copy with a newly-generated URL
             entry = dict(value)  # shallow copy so we don't mutate the model field
             entry["url"] = get_file_url(value)  # may be None if storage is unavailable
+            entry["file_exists"] = _storage_file_exists(value.get("path"))
             resolved[key] = entry
         elif (
             isinstance(value, list)
@@ -9456,7 +9663,10 @@ def _resolve_form_data_urls(form_data):
             and "path" in value[0]
         ):
             # Multi-file upload — resolve URLs for each file in the list
-            resolved[key] = [{**f, "url": get_file_url(f)} for f in value]
+            resolved[key] = [
+                {**f, "url": get_file_url(f), "file_exists": _storage_file_exists(f.get("path"))}
+                for f in value
+            ]
         else:
             resolved[key] = value
 
@@ -9542,6 +9752,7 @@ def _resolve_form_data_urls(form_data):
                 c["filename"] = filename_val
                 c["path"] = path_val
                 c["url"] = url_val
+                c["file_exists"] = _storage_file_exists(path_val)
                 sanitized_lamp.append(c)
             elif isinstance(item, str) and item.strip():
                 p = item.strip()
@@ -9551,6 +9762,7 @@ def _resolve_form_data_urls(form_data):
                     "filename": fname,
                     "path": p,
                     "url": get_file_url(p) or f"/media/{p}",
+                    "file_exists": _storage_file_exists(p),
                 })
         resolved["lampiran_list"] = sanitized_lamp
     else:
@@ -11171,6 +11383,10 @@ def batch_import_upload(request, slug):
             if form_def.slug == "pengajuan-biaya":
                 submission.form_data = _process_pengajuan_biaya_data(submission.form_data, submission.pk, request)
                 submission.save(update_fields=["form_data"])
+                ok_pic, err_pic = _validate_pengajuan_biaya_single_pic(submission)
+                if not ok_pic:
+                    messages.error(request, err_pic)
+                    return redirect("forms_workflows:form_submit", slug=form_def.slug)
                 ok_lim, err_lim = _validate_pengajuan_biaya_limit(submission)
                 if not ok_lim:
                     messages.error(request, err_lim)

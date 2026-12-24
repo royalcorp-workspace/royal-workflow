@@ -2619,6 +2619,7 @@ class SharedOptionListItemsWidget(forms.Widget):
                 <th style="padding:8px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db);" class="sol-col-1"></th>
                 <th style="padding:8px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db);" class="sol-col-2"></th>
                 <th style="padding:8px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db); display:none;" class="sol-col-3"></th>
+                <th style="padding:8px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db); display:none;" class="sol-col-4"></th>
                 <th style="padding:8px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db); width:90px; text-align:center;">Aksi</th>
               </tr>
             </thead>
@@ -2638,6 +2639,7 @@ class SharedOptionListItemsWidget(forms.Widget):
           var col1 = root.querySelector(".sol-col-1");
           var col2 = root.querySelector(".sol-col-2");
           var col3 = root.querySelector(".sol-col-3");
+          var col4 = root.querySelector(".sol-col-4");
           var addBtn = root.querySelector(".sol-add-btn");
 
           if (mode === "kategori_pic") {{
@@ -2645,6 +2647,8 @@ class SharedOptionListItemsWidget(forms.Widget):
             col2.textContent = "Nama PIC Pusat";
             col3.style.display = "";
             col3.textContent = "Tipe (Barang / Non-Barang)";
+            col4.style.display = "";
+            col4.textContent = "Kode COA";
             addBtn.textContent = "+ Tambah Kategori & PIC";
           }} else if (mode === "plafon_limit") {{
             col1.textContent = "Cabang / Unit Kerja";
@@ -2695,12 +2699,14 @@ class SharedOptionListItemsWidget(forms.Widget):
               var i1 = tr.querySelector(".sol-in-1");
               var i2 = tr.querySelector(".sol-in-2");
               var i3 = tr.querySelector(".sol-in-3");
+              var i4 = tr.querySelector(".sol-in-4");
               var v1 = i1 ? i1.value.trim() : "";
               if (!v1) return;
               if (mode === "kategori_pic") {{
                 var pic = i2 ? i2.value.trim() : "";
                 var tipe = i3 ? i3.value.trim() : "Barang";
-                out.push({{ value: v1, label: v1, pic: pic, tipe: tipe || "Barang" }});
+                var coa = i4 ? i4.value.trim() : "";
+                out.push({{ value: v1, label: v1, pic: pic, tipe: tipe || "Barang", kode_coa: coa }});
               }} else if (mode === "plafon_limit") {{
                 var lim = parseNum(i2 ? i2.value : "0");
                 var per = i3 ? i3.value.trim() : "mingguan";
@@ -2730,7 +2736,7 @@ class SharedOptionListItemsWidget(forms.Widget):
 
           function addRow(item) {{
             var tr = document.createElement("tr");
-            var v1 = "", v2 = "", v3 = "";
+            var v1 = "", v2 = "", v3 = "", v4 = "";
             if (typeof item === "string") {{
               v1 = (mode === "provider_va") ? "ALL" : item;
               if (mode === "provider_va") v2 = item;
@@ -2744,6 +2750,7 @@ class SharedOptionListItemsWidget(forms.Widget):
                 if (mode === "kategori_pic") {{
                   v2 = item.pic || "";
                   v3 = item.tipe || "Barang";
+                  v4 = item.kode_coa || "";
                 }}
                 else if (mode === "plafon_limit") {{
                   v2 = fmtDots(item.limit_anggaran !== undefined ? item.limit_anggaran : (item.limit || 0));
@@ -2775,6 +2782,11 @@ class SharedOptionListItemsWidget(forms.Widget):
                 + '</select></td>';
             }}
 
+            var td4Html = "";
+            if (mode === "kategori_pic") {{
+              td4Html = '<td style="padding:6px 8px; border-bottom:1px solid #e5e7eb;"><input type="text" class="vTextField sol-in-4" style="width:100%; box-sizing:border-box;" value="' + String(v4).replace(/"/g, "&quot;") + '" placeholder="Contoh: 7501"></td>';
+            }}
+
             var td1Html = '';
             if (mode === "provider_va" || mode === "plafon_limit") {{
               var optsHtml = '<option value="">-- Pilih Cabang --</option>';
@@ -2798,11 +2810,13 @@ class SharedOptionListItemsWidget(forms.Widget):
               td1Html +
               td2Html +
               td3Html +
+              td4Html +
               '<td style="padding:6px 8px; border-bottom:1px solid #e5e7eb; text-align:center;"><button type="button" class="button sol-del-btn" style="background:#dc2626; color:#fff; border-color:#dc2626; padding:4px 8px;">Hapus</button></td>';
 
             var in1 = tr.querySelector(".sol-in-1");
             var in2 = tr.querySelector(".sol-in-2");
             var in3 = tr.querySelector(".sol-in-3");
+            var in4 = tr.querySelector(".sol-in-4");
             var delBtn = tr.querySelector(".sol-del-btn");
 
             in1.addEventListener(in1.tagName === "SELECT" ? "change" : "input", syncHidden);
@@ -2816,6 +2830,9 @@ class SharedOptionListItemsWidget(forms.Widget):
             }}
             if (in3) {{
               in3.addEventListener(in3.tagName === "SELECT" ? "change" : "input", syncHidden);
+            }}
+            if (in4) {{
+              in4.addEventListener("input", syncHidden);
             }}
             delBtn.addEventListener("click", function() {{
               tr.remove();
@@ -3955,16 +3972,20 @@ class MasterItemBiayaForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         choices = []
         pic_map = {}
+        coa_map = {}
         sol_kat = SharedOptionList.objects.filter(slug="kategori-barang-pic", is_active=True).first()
         if sol_kat and isinstance(sol_kat.items, list):
             for it in sol_kat.items:
                 if isinstance(it, dict):
                     val = str(it.get("value") or it.get("label") or "").strip()
                     pic = str(it.get("pic") or "").strip()
+                    coa = str(it.get("kode_coa") or "").strip()
                     if val:
                         choices.append((val, val))
                         if pic:
                             pic_map[val] = pic
+                        if coa:
+                            coa_map[val] = coa
         cur_kat = getattr(self.instance, "kategori", "") or ""
         if cur_kat and all(c[0] != cur_kat for c in choices):
             choices.append((cur_kat, cur_kat))
@@ -3976,23 +3997,37 @@ class MasterItemBiayaForm(forms.ModelForm):
             )
         else:
             self.fields["kategori"].widget.attrs["data-pic-map"] = json.dumps(pic_map)
+            self.fields["kategori"].widget.attrs["data-coa-map"] = json.dumps(coa_map)
         self.fields["pic_pusat"].required = False
         self.fields["pic_pusat"].help_text = (
             "Jika dikosongkan, otomatis diisi sesuai mapping Kategori Barang & PIC."
+        )
+        self.fields["kode_coa"].help_text = (
+            "Jika dikosongkan, otomatis diisi sesuai Kode COA Kategori."
         )
 
     def clean(self):
         cleaned = super().clean()
         pic = str(cleaned.get("pic_pusat") or "").strip()
+        coa = str(cleaned.get("kode_coa") or "").strip()
         kat = str(cleaned.get("kategori") or "").strip()
-        if not pic and kat:
+        if (not pic or not coa) and kat:
             sol_kat = SharedOptionList.objects.filter(slug="kategori-barang-pic", is_active=True).first()
             if sol_kat and isinstance(sol_kat.items, list):
                 for it in sol_kat.items:
                     if isinstance(it, dict) and str(it.get("value") or it.get("label") or "").strip() == kat:
-                        pic = str(it.get("pic") or "").strip()
+                        if not pic:
+                            pic = str(it.get("pic") or "").strip()
+                        if not coa:
+                            coa = str(it.get("kode_coa") or "").strip()
                         break
-            cleaned["pic_pusat"] = pic or "Rina Kartika"
+            if not pic:
+                cleaned["pic_pusat"] = "Rina Kartika"
+            else:
+                cleaned["pic_pusat"] = pic
+            if coa:
+                cleaned["kode_coa"] = coa
+        return cleaned
         return cleaned
 
 

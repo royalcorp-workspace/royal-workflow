@@ -611,23 +611,37 @@
                           </div>
                         </div>
                         {% if file_url or file_path %}
-                          <button type="button"
-                                  class="btn btn-sm btn-outline-primary text-nowrap px-2.5 py-1 flex-shrink-0"
-                                  style="font-size: 11px;"
-                                  onclick="openBiayaFullPagePreview('{% if file_url %}{{ file_url }}{% else %}{{ file_path|storage_url }}{% endif %}', '{{ lamp.nama|default:"Dokumen Lampiran"|escapejs }}', '{{ fname|escapejs }}', '{{ ctype|escapejs }}')">
-                            <i class="bi bi-arrows-fullscreen me-1"></i>Perbesar
-                          </button>
+                          {% if lamp.file_exists is False %}
+                            <span class="badge bg-secondary-subtle text-secondary px-2 py-1" style="font-size: 10.5px;">Berkas Tidak Ada</span>
+                          {% else %}
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-primary text-nowrap px-2.5 py-1 flex-shrink-0"
+                                    style="font-size: 11px;"
+                                    onclick="openBiayaFullPagePreview('{% if file_url %}{{ file_url }}{% else %}{{ file_path|storage_url }}{% endif %}', '{{ lamp.nama|default:"Dokumen Lampiran"|escapejs }}', '{{ fname|escapejs }}', '{{ ctype|escapejs }}')">
+                              <i class="bi bi-arrows-fullscreen me-1"></i>Perbesar
+                            </button>
+                          {% endif %}
                         {% else %}
                           <span class="badge bg-secondary-subtle text-secondary px-2 py-1" style="font-size: 10.5px;">Tanpa Berkas</span>
                         {% endif %}
                       </div>
 
                       <div class="p-2 flex-grow-1 d-flex align-items-center justify-content-center" style="min-height: 220px;">
-                        {% if file_url or file_path %}
+                        {% if lamp.file_exists is False %}
+                          <div class="text-center text-muted py-4 px-3">
+                            <i class="bi bi-file-earmark-x fs-2 d-block mb-2 text-secondary opacity-75"></i>
+                            <div class="small fw-semibold text-dark">File lampiran tidak tersedia</div>
+                            <div class="small text-muted" style="font-size: 11px;">Berkas belum terunggah atau tidak ditemukan di storage.</div>
+                          </div>
+                        {% elif file_url or file_path %}
                           {% if '.jpg' in fname or '.jpeg' in fname or '.png' in fname or '.webp' in fname or '.gif' in fname or '.svg' in fname or 'image/' in ctype %}
                             <div class="d-block w-100 text-center" style="cursor: zoom-in;"
                                  onclick="openBiayaFullPagePreview('{% if file_url %}{{ file_url }}{% else %}{{ file_path|storage_url }}{% endif %}', '{{ lamp.nama|default:"Dokumen Lampiran"|escapejs }}', '{{ fname|escapejs }}', '{{ ctype|escapejs }}')">
-                              <img src="{% if file_url %}{{ file_url }}{% else %}{{ file_path|storage_url }}{% endif %}" alt="{{ lamp.nama|default:'Lampiran' }}" class="img-fluid rounded border bg-white" style="max-height: {% if form_data.lampiran_list|length == 1 %}440px{% else %}320px{% endif %}; object-fit: contain;">
+                              <img src="{% if file_url %}{{ file_url }}{% else %}{{ file_path|storage_url }}{% endif %}" alt="{{ lamp.nama|default:'Lampiran' }}" class="img-fluid rounded border bg-white" style="max-height: {% if form_data.lampiran_list|length == 1 %}440px{% else %}320px{% endif %}; object-fit: contain;" onerror="this.style.display='none';this.nextElementSibling.classList.remove('d-none');">
+                              <div class="d-none text-center text-muted py-4 px-3">
+                                <i class="bi bi-file-earmark-x fs-2 d-block mb-2 text-secondary opacity-75"></i>
+                                <div class="small fw-semibold text-dark">File gambar tidak dapat dimuat</div>
+                              </div>
                             </div>
                           {% elif '.pdf' in fname or 'pdf' in ctype %}
                             <iframe src="{% if file_url %}{{ file_url }}{% else %}{{ file_path|storage_url }}{% endif %}#toolbar=1&navpanes=0" class="w-100 rounded border bg-white" style="height: {% if form_data.lampiran_list|length == 1 %}460px{% else %}340px{% endif %}; border: 0;" title="Preview {{ lamp.nama|default:'PDF' }}"></iframe>

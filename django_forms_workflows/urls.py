@@ -218,6 +218,8 @@ urlpatterns = [
     ),
     # User self-service profile & password management
     path("profile/", views.user_profile, name="user_profile"),
+    # Authenticated storage file proxy (handles private MinIO/S3 & local media)
+    path("files/view/", views.serve_storage_file, name="serve_storage_file"),
     # Form submission hub (direct landing from sidebar menu)
     path("<slug:slug>/", views.form_submission_hub, name="form_submission_hub"),
     # Server-side DataTables AJAX endpoints

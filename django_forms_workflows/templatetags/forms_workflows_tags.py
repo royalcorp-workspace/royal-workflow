@@ -569,7 +569,7 @@ def to_json_list(value):
 
 @register.filter(name="storage_url")
 def storage_url(path):
-    """Resolve a stored relative path via default_storage.url() (works for both local media & S3/MinIO)."""
+    """Resolve a stored relative path via authenticated Django storage proxy URL."""
     if not path:
         return ""
     s = str(path).strip()
@@ -577,11 +577,9 @@ def storage_url(path):
         return ""
     if s.startswith(("http://", "https://", "/")):
         return s
-    try:
-        from django.core.files.storage import default_storage
-        return default_storage.url(s)
-    except Exception:
-        return f"/media/{s.lstrip('/')}"
+    from urllib.parse import quote
+
+    return f"/forms/files/view/?path={quote(s.lstrip('/'), safe='/')}"
 
 
 
