@@ -203,7 +203,7 @@
         field.classList.remove('is-invalid');
         delete field.dataset.rwErrorMsg;
         var choicesWrap = field.closest('.choices');
-        var group = field.closest('.input-group');
+        var group = field.closest('.jde-lookup-wrap, .input-group');
         var select2Next = (field.nextElementSibling && field.nextElementSibling.classList.contains('select2')) ? field.nextElementSibling : null;
         var anchor = choicesWrap || select2Next || group || field;
         var next = anchor.nextElementSibling;
@@ -230,7 +230,7 @@
         errDiv.textContent = msgText;
 
         var choicesWrap = field.closest('.choices');
-        var group = field.closest('.input-group');
+        var group = field.closest('.jde-lookup-wrap, .input-group');
         var select2Next = (field.nextElementSibling && field.nextElementSibling.classList.contains('select2')) ? field.nextElementSibling : null;
         var anchor = choicesWrap || select2Next || group || field;
 

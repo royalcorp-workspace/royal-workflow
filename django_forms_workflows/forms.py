@@ -1676,7 +1676,7 @@ class DynamicForm(forms.Form):
             if not selected_brands:
                 self.add_error(
                     "brand",
-                    "Pilih minimal satu Brand Produk yang akan disertakan dalam kontrak.",
+                    "Pilih minimal satu Brand Produk.",
                 )
             else:
                 brand_field_def = self.form_definition.fields.filter(field_name="brand").first()
@@ -1751,7 +1751,7 @@ class DynamicForm(forms.Form):
             if not isinstance(market_list, list) or len(market_list) == 0:
                 self.add_error(
                     "market_share",
-                    "Data Market Share wajib diisi minimal 1 baris lengkap.",
+                    "Tambahkan minimal 1 baris Data Market Share.",
                 )
             else:
                 for row_idx, row in enumerate(market_list, start=1):
@@ -1763,15 +1763,15 @@ class DynamicForm(forms.Form):
                         continue
                     missing_msgs = []
                     if not str(row.get("bulan") or "").strip():
-                        missing_msgs.append("Bulan wajib dipilih")
+                        missing_msgs.append("Bulan (Pilih bulan.)")
                     if _parse_ms_amount(row.get("serenity")) <= 0:
-                        missing_msgs.append(f"{ms_brand_label} wajib > 0")
+                        missing_msgs.append(f"{ms_brand_label} (Masukkan nominal lebih dari Rp 0.)")
                     if _parse_ms_amount(row.get("kompetitor_1")) <= 0:
-                        missing_msgs.append("Kompetitor 1 (Rp) wajib > 0")
+                        missing_msgs.append("Kompetitor 1 (Rp) (Masukkan nominal lebih dari Rp 0.)")
                     if _parse_ms_amount(row.get("kompetitor_2")) <= 0:
-                        missing_msgs.append("Kompetitor 2 (Rp) wajib > 0")
+                        missing_msgs.append("Kompetitor 2 (Rp) (Masukkan nominal lebih dari Rp 0.)")
                     if _parse_ms_amount(row.get("kompetitor_3")) <= 0:
-                        missing_msgs.append("Kompetitor 3 (Rp) wajib > 0")
+                        missing_msgs.append("Kompetitor 3 (Rp) (Masukkan nominal lebih dari Rp 0.)")
                     if missing_msgs:
                         self.add_error(
                             "market_share",

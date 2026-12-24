@@ -2518,6 +2518,29 @@ label[for="id_chk_konfirmasi_preview"] {
     display: block;
 }
 
+#brandMultiSelectError {
+    margin-top: 6px;
+}
+
+.kontrak-grid-table[data-grid="market_share"] tbody td {
+    vertical-align: top;
+}
+
+.market-share-cell-error {
+    font-size: 0.72rem;
+    line-height: 1.25;
+    color: #dc3545;
+    margin-top: 4px;
+    text-align: left;
+    font-weight: 500;
+}
+
+#marketShareError {
+    margin-top: 10px;
+    font-size: 0.82rem;
+    line-height: 1.35;
+}
+
 @media (max-width: 639.98px) {
     .kontrak-brand-grid {
         grid-template-columns: 1fr;
