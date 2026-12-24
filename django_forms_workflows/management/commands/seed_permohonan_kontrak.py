@@ -749,7 +749,7 @@ class Command(BaseCommand):
 
             <table style="width: 100%; border-collapse: collapse; margin-bottom: 8px; margin-left: 15px;">
                 <tr><td style="width: 130px; vertical-align: top;">Nama</td><td style="width: 15px; vertical-align: top;">:</td><td style="font-weight: bold;">{nama_pemilik}</td></tr>
-                <tr><td style="vertical-align: top;">Pemilik Tk.</td><td style="vertical-align: top;">:</td><td style="font-weight: bold;">{nama_toko}</td></tr>
+                <tr><td style="vertical-align: top;">Pemilik Toko</td><td style="vertical-align: top;">:</td><td style="font-weight: bold;">{nama_toko}</td></tr>
                 <tr><td style="vertical-align: top;">Alamat</td><td style="vertical-align: top;">:</td><td>{alamat_toko}</td></tr>
                 <tr><td style="vertical-align: top; width: 130px;">NIK</td><td style="vertical-align: top; width: 15px;">:</td><td>{nomor_nik}</td></tr>
                 <tr><td style="vertical-align: top; width: 130px;">NPWP</td><td style="vertical-align: top; width: 15px;">:</td><td>{nomor_npwp}</td></tr>
@@ -763,7 +763,7 @@ class Command(BaseCommand):
             </p>
 
             <!-- BAB I -->
-            <div style="text-align: center; font-weight: bold; margin-top: 18px; margin-bottom: 8px;">
+            <div style="text-align: center; font-weight: bold; margin-top: 22px; margin-bottom: 8px;">
                 BAB I<br>OBJEK PERJANJIAN
             </div>
             <div style="text-align: center; font-weight: bold; margin-bottom: 4px; text-decoration: underline;">Pasal 1</div>
@@ -777,7 +777,7 @@ class Command(BaseCommand):
             </p>
 
             <!-- BAB II (11 PASAL VERSION) -->
-            <div style="text-align: center; font-weight: bold; margin-top: 18px; margin-bottom: 8px;">
+            <div style="text-align: center; font-weight: bold; margin-top: 22px; margin-bottom: 8px;">
                 BAB II<br>VOLUME PENJUALAN dan PENGHARGAAN – PERIODE KONTRAK - SKEMA DISCOUNT
             </div>
             
@@ -823,7 +823,7 @@ class Command(BaseCommand):
             </p>
 
             <!-- BAB III -->
-            <div style="text-align: center; font-weight: bold; margin-top: 14px; margin-bottom: 6px;">
+            <div style="text-align: center; font-weight: bold; margin-top: 22px; margin-bottom: 8px;">
                 BAB III<br>TATA CARA PEMBAYARAN
             </div>
             
@@ -871,7 +871,7 @@ class Command(BaseCommand):
             </p>
 
             <!-- BAB IV -->
-            <div style="text-align: center; font-weight: bold; margin-top: 14px; margin-bottom: 6px;">
+            <div style="text-align: center; font-weight: bold; margin-top: 22px; margin-bottom: 8px;">
                 BAB IV<br>ITIKAD BAIK DAN PERSELISIHAN
             </div>
             
@@ -891,7 +891,7 @@ class Command(BaseCommand):
 
             <!-- BLOK TANDA TANGAN -->
             <div style="margin-top: 25px;">
-                <div style="text-align: left; margin-bottom: 15px; font-weight: bold;">
+                <div style="text-align: left; margin-bottom: 24px; font-weight: bold;">
                     {kota_penandatanganan}, {tanggal_penandatanganan}
                 </div>
                 <table class="spk-signatures-table" style="width: 100%; border-collapse: collapse; text-align: center;">
@@ -979,7 +979,7 @@ class Command(BaseCommand):
 
             <table style="width: 100%; border-collapse: collapse; margin-bottom: 8px; margin-left: 15px;">
                 <tr><td style="width: 130px; vertical-align: top;">Nama</td><td style="width: 15px; vertical-align: top;">:</td><td style="font-weight: bold;">{nama_pemilik}</td></tr>
-                <tr><td style="vertical-align: top;">Pemilik Tk.</td><td style="vertical-align: top;">:</td><td style="font-weight: bold;">{nama_toko}</td></tr>
+                <tr><td style="vertical-align: top;">Pemilik Toko</td><td style="vertical-align: top;">:</td><td style="font-weight: bold;">{nama_toko}</td></tr>
                 <tr><td style="vertical-align: top;">Alamat</td><td style="vertical-align: top;">:</td><td>{alamat_toko}</td></tr>
                 <tr><td style="vertical-align: top; width: 130px;">NIK</td><td style="vertical-align: top; width: 15px;">:</td><td>{nomor_nik}</td></tr>
                 <tr><td style="vertical-align: top; width: 130px;">NPWP</td><td style="vertical-align: top; width: 15px;">:</td><td>{nomor_npwp}</td></tr>
@@ -993,7 +993,7 @@ class Command(BaseCommand):
             </p>
 
             <!-- BAB I -->
-            <div style="text-align: center; font-weight: bold; margin-top: 18px; margin-bottom: 8px;">
+            <div style="text-align: center; font-weight: bold; margin-top: 22px; margin-bottom: 8px;">
                 BAB I<br>OBJEK PERJANJIAN
             </div>
             <div style="text-align: center; font-weight: bold; margin-bottom: 4px; text-decoration: underline;">Pasal 1</div>
@@ -1007,7 +1007,7 @@ class Command(BaseCommand):
             </p>
 
             <!-- BAB II: KONTRAK + SUPPORT PROMOSI (12 PASAL) -->
-            <div style="text-align: center; font-weight: bold; margin-top: 18px; margin-bottom: 8px;">
+            <div style="text-align: center; font-weight: bold; margin-top: 22px; margin-bottom: 8px;">
                 BAB II<br>VOLUME PENJUALAN dan PENGHARGAAN – PERIODE KONTRAK - SKEMA DISCOUNT
             </div>
             
@@ -1082,7 +1082,7 @@ class Command(BaseCommand):
             <div style="margin: 8px auto; width: 100%; text-align: center;">{tier_support_table}</div>
 
             <!-- BAB III (PASAL 8, 9, 10) -->
-            <div style="text-align: center; font-weight: bold; margin-top: 18px; margin-bottom: 8px;">
+            <div style="text-align: center; font-weight: bold; margin-top: 22px; margin-bottom: 8px;">
                 BAB III<br>TATA CARA PEMBAYARAN
             </div>
             
@@ -1129,7 +1129,7 @@ class Command(BaseCommand):
             </p>
 
             <!-- BAB IV (PASAL 12 & 13) -->
-            <div style="text-align: center; font-weight: bold; margin-top: 18px; margin-bottom: 8px;">
+            <div style="text-align: center; font-weight: bold; margin-top: 22px; margin-bottom: 8px;">
                 BAB IV<br>ITIKAD BAIK DAN PERSELISIHAN
             </div>
             
@@ -1149,7 +1149,7 @@ class Command(BaseCommand):
 
             <!-- BLOK TANDA TANGAN -->
             <div style="margin-top: 25px;">
-                <div style="text-align: left; margin-bottom: 15px; font-weight: bold;">
+                <div style="text-align: left; margin-bottom: 24px; font-weight: bold;">
                     {kota_penandatanganan}, {tanggal_penandatanganan}
                 </div>
                 <table class="spk-signatures-table" style="width: 100%; border-collapse: collapse; text-align: center;">
