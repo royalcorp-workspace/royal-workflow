@@ -401,8 +401,8 @@ class EMeteraiService:
             leading=14,
             alignment=1,  # Center
             textColor=colors.HexColor("#111827"),
-            spaceBefore=7,
-            spaceAfter=2,
+            spaceBefore=16,
+            spaceAfter=5,
             keepWithNext=True,
         )
         pasal_heading_style = ParagraphStyle(
@@ -667,7 +667,9 @@ class EMeteraiService:
         no_email = form_data.get("email") or "—"
         raw_jenis_pajak = str(form_data.get("jenis_pajak") or "").strip()
 
+        from xml.sax.saxutils import escape as _xml_escape
         brand = format_canonical_brand_name(form_data.get("brand") or "LADY")
+        brand_xml = _xml_escape(brand)
         primary_brand = get_primary_brand(form_data.get("brand") or "LADY")
         cabang = form_data.get("cabang") or "TANGERANG"
         tgl_mulai = format_date_indonesia(form_data.get("tanggal_mulai") or "01/10/2026")
@@ -767,14 +769,14 @@ class EMeteraiService:
             ["", Paragraph("Nama", cell_style), Paragraph(":", cell_center_style), Paragraph(f"<b>{pihak_1_nama}</b>", cell_bold_style)],
             ["", Paragraph("Jabatan", cell_style), Paragraph(":", cell_center_style), Paragraph(f"<b>{pihak_1_jabatan}</b>", cell_bold_style)],
             ["", Paragraph("Alamat", cell_style), Paragraph(":", cell_center_style), Paragraph(pihak_1_alamat, cell_style)],
-            [Paragraph(f"Selanjutnya disebut sebagai <b>PIHAK PERTAMA</b> selaku Produsen produk Springbed merk <b>“{brand}”</b>", body_style), "", "", ""],
+            [Paragraph(f"Selanjutnya disebut sebagai <b>PIHAK PERTAMA</b> selaku Produsen produk Springbed merk <b>“{brand_xml}”</b>", body_style), "", "", ""],
             ["", Paragraph("Nama", cell_style), Paragraph(":", cell_center_style), Paragraph(f"<b>{nama_pemilik}</b>", cell_bold_style)],
-            ["", Paragraph("Pemilik Tk.", cell_style), Paragraph(":", cell_center_style), Paragraph(f"<b>{nama_toko}</b>", cell_bold_style)],
+            ["", Paragraph("Pemilik Toko", cell_style), Paragraph(":", cell_center_style), Paragraph(f"<b>{nama_toko}</b>", cell_bold_style)],
             ["", Paragraph("Alamat", cell_style), Paragraph(":", cell_center_style), Paragraph(f"{alamat_toko}, {kota_toko}" if kota_toko not in alamat_toko else alamat_toko, cell_style)],
             ["", Paragraph("NIK", cell_style), Paragraph(":", cell_center_style), Paragraph(nik_val, cell_style)],
             ["", Paragraph("NPWP", cell_style), Paragraph(":", cell_center_style), Paragraph(npwp_val, cell_style)],
             ["", Paragraph("Email", cell_style), Paragraph(":", cell_center_style), Paragraph(no_email, cell_style)],
-            [Paragraph(f"Selanjutnya disebut sebagai <b>PIHAK KEDUA</b> Dealer produk Springbed merk <b>“{brand}”</b>", body_style), "", "", ""],
+            [Paragraph(f"Selanjutnya disebut sebagai <b>PIHAK KEDUA</b> Dealer produk Springbed merk <b>“{brand_xml}”</b>", body_style), "", "", ""],
         ]
         t_parties = Table(parties_data, colWidths=party_table_col_widths)
         t_parties.setStyle(
@@ -797,7 +799,7 @@ class EMeteraiService:
 
         elements.append(
             Paragraph(
-                f"Dalam upaya meningkatkan kerjasama dalam penjualan produk <b>{brand}</b>, kedua belah pihak di atas sepakat untuk "
+                f"Dalam upaya meningkatkan kerjasama dalam penjualan produk <b>{brand_xml}</b>, kedua belah pihak di atas sepakat untuk "
                 f"menandatangani kontrak perjanjian kerja sama dengan mengikuti syarat – syarat dan ketentuan – ketentuan sebagai berikut :",
                 body_style,
             )
@@ -808,7 +810,7 @@ class EMeteraiService:
         elements.append(Paragraph("<u><b>Pasal 1</b></u>", pasal_heading_style))
         elements.append(
             Paragraph(
-                f"<b>Pihak Pertama</b> menitipkan/menjual kepada <b>Pihak Kedua</b> Produk Springbed dengan merk “ <b>{brand}</b> “ untuk dijual oleh <b>Pihak Kedua</b> "
+                f"<b>Pihak Pertama</b> menitipkan/menjual kepada <b>Pihak Kedua</b> Produk Springbed dengan merk “ <b>{brand_xml}</b> “ untuk dijual oleh <b>Pihak Kedua</b> "
                 f"pada tempat yang telah diberitahukan dan disetujui oleh <b>Pihak Pertama</b> dengan mengacu pada ketentuan Volume dan Harga Penjualan yang telah di sepakati.",
                 body_style,
             )
@@ -816,7 +818,7 @@ class EMeteraiService:
         elements.append(Paragraph("<u><b>Pasal 2</b></u>", pasal_heading_style))
         elements.append(
             Paragraph(
-                f"Omzet penjualan <b>{brand}</b> <b>PIHAK KEDUA</b> dihitung berdasarkan harga setelah dikurangi potongan retur, discount dan potongan – potongan lainnya (harga netto), "
+                f"Omzet penjualan <b>{brand_xml}</b> <b>PIHAK KEDUA</b> dihitung berdasarkan harga setelah dikurangi potongan retur, discount dan potongan – potongan lainnya (harga netto), "
                 f"berdasarkan price list yang berlaku mulai tanggal 1 Februari 2023 dan mengikuti perubahannya. (Harga tidak mengikat)",
                 body_style,
             )
@@ -1304,7 +1306,7 @@ class EMeteraiService:
                 f"<b>{kota_ttd}, {tgl_ttd}</b>",
                 body_style,
             ),
-            Spacer(1, 6),
+            Spacer(1, 18),
             t_sig,
         ]
         elements.append(KeepTogether(closing_block))

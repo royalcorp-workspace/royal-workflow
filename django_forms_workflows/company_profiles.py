@@ -137,14 +137,14 @@ def _canonicalize_single_brand(single_brand: str, uppercase: bool = True) -> str
     return res if uppercase else res.title()
 
 
-def format_brand_display(brand_val: Any, uppercase: bool = False) -> str:
-    """Format single or multi-brand value into comma-separated display string."""
+def format_brand_display(brand_val: Any, uppercase: bool = False, separator: str = ", ") -> str:
+    """Format single or multi-brand value into separated display string."""
     brands = parse_brand_list(brand_val)
     if not brands:
         return ""
     if uppercase:
-        return ", ".join(_canonicalize_single_brand(b, uppercase=True) for b in brands)
-    return ", ".join(brands)
+        return separator.join(_canonicalize_single_brand(b, uppercase=True) for b in brands)
+    return separator.join(brands)
 
 
 def format_canonical_brand_name(brand_val: Any) -> str:
@@ -154,9 +154,9 @@ def format_canonical_brand_name(brand_val: Any) -> str:
     - SERENITY
     - ROYAL FOAM
     - CLASSIC
-    Multiple brands are joined with ', ' (e.g. 'LADY AMERICANA, ROYAL FOAM').
+    Multiple brands are joined with ' & ' (e.g. 'LADY AMERICANA & ELITE SPRINGBED').
     """
-    return format_brand_display(brand_val, uppercase=True)
+    return format_brand_display(brand_val, uppercase=True, separator=" & ")
 
 
 def calculate_contract_duration(start_val, end_val) -> str:
@@ -661,8 +661,8 @@ def get_brand_default_discount_rows(brand_name: str) -> list:
 
 
 DISCOUNT_TOP_NOTE = (
-    "Catatan: Discount TOP hanya berlaku jika pembayaran dilakukan sesuai TOP. "
-    "Jika melebihi TOP, maka discount TOP tidak berlaku."
+    "Catatan: Discount TOP berlaku jika pembayaran dilakukan sesuai jangka waktu "
+    "yang ditentukan pada Bab Tata Cara Pembayaran. Jika melebihi maka diskon TOP tidak berlaku."
 )
 
 
