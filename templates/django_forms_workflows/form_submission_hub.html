@@ -727,11 +727,7 @@
         </select>
         {% endif %}
 
-        <select name="sort" id="hubSortSelect" class="form-select filter-status-select" style="height: 36px; border-radius: 8px; font-size: 13px; min-width: 155px;" aria-label="Urutkan data">
-          <option value="newest" {% if not sort_by or sort_by == 'newest' %}selected{% endif %}>Urutkan: Terbaru</option>
-          <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>Urutkan: Terlama</option>
-          <option value="status" {% if sort_by == 'status' %}selected{% endif %}>Urutkan: Status</option>
-        </select>
+        <input type="hidden" name="sort" id="hubSortSelect" value="{{ sort_by|default:'priority' }}">
 
         <button type="button"
                 id="btnAdvancedFilterDrawer"
@@ -742,11 +738,11 @@
                 aria-controls="hubAdvancedFilterDrawer">
           <i class="bi bi-sliders2"></i>
           <span>Filter Lanjutan</span>
-          <span id="drawerFilterBadge" class="badge rounded-pill bg-primary text-white {% if not date_from and not date_to and not cabang_filter and not kategori_filter and not jenis_filter and not pemohon_filter and not tahapan_aktif_filter and not jenis_pengajuan_filter and not metode_filter and not pic_filter and not status_transfer_filter and not gm_mode_filter and not nominal_min and not nominal_max and not brand_filter and not perusahaan_filter and not channel_filter and not jenis_pencairan_filter and not alur_kontrak_filter and not jenis_produk_filter and not jenis_so_filter and not toko_filter %}d-none{% endif %}" style="font-size: 10px; padding: 2px 6px;">Aktif</span>
+          <span id="drawerFilterBadge" class="badge rounded-pill bg-primary text-white {% if not date_from and not date_to and not cabang_filter and not kategori_filter and not jenis_filter and not pemohon_filter and not tahapan_aktif_filter and not jenis_pengajuan_filter and not metode_filter and not pic_filter and not status_transfer_filter and not gm_mode_filter and not nominal_min and not nominal_max and not brand_filter and not perusahaan_filter and not channel_filter and not jenis_pencairan_filter and not alur_kontrak_filter and not jenis_produk_filter and not jenis_so_filter and not toko_filter and not sort_by or sort_by == 'priority' and not date_from and not date_to and not cabang_filter and not kategori_filter and not jenis_filter and not pemohon_filter and not tahapan_aktif_filter and not jenis_pengajuan_filter and not metode_filter and not pic_filter and not status_transfer_filter and not gm_mode_filter and not nominal_min and not nominal_max and not brand_filter and not perusahaan_filter and not channel_filter and not jenis_pencairan_filter and not alur_kontrak_filter and not jenis_produk_filter and not jenis_so_filter and not toko_filter %}d-none{% endif %}" style="font-size: 10px; padding: 2px 6px;">Aktif</span>
         </button>
 
         <a href="?" id="hubResetFilterBtn"
-           class="btn-filter-reset {% if not search_query and not stage_filter and not date_from and not date_to and not cabang_filter and not kategori_filter and not jenis_filter and not pemohon_filter and not tahapan_aktif_filter and not jenis_pengajuan_filter and not metode_filter and not pic_filter and not status_transfer_filter and not gm_mode_filter and not nominal_min and not nominal_max and not brand_filter and not perusahaan_filter and not channel_filter and not jenis_pencairan_filter and not alur_kontrak_filter and not jenis_produk_filter and not jenis_so_filter and not toko_filter and status_filter == 'all' or not search_query and not stage_filter and not date_from and not date_to and not cabang_filter and not kategori_filter and not jenis_filter and not pemohon_filter and not tahapan_aktif_filter and not jenis_pengajuan_filter and not metode_filter and not pic_filter and not status_transfer_filter and not gm_mode_filter and not nominal_min and not nominal_max and not brand_filter and not perusahaan_filter and not channel_filter and not jenis_pencairan_filter and not alur_kontrak_filter and not jenis_produk_filter and not jenis_so_filter and not toko_filter and not status_filter %}{% if not sort_by or sort_by == 'newest' %}d-none{% endif %}{% endif %}"
+           class="btn-filter-reset {% if not search_query and not stage_filter and not date_from and not date_to and not cabang_filter and not kategori_filter and not jenis_filter and not pemohon_filter and not tahapan_aktif_filter and not jenis_pengajuan_filter and not metode_filter and not pic_filter and not status_transfer_filter and not gm_mode_filter and not nominal_min and not nominal_max and not brand_filter and not perusahaan_filter and not channel_filter and not jenis_pencairan_filter and not alur_kontrak_filter and not jenis_produk_filter and not jenis_so_filter and not toko_filter and status_filter == 'all' or not search_query and not stage_filter and not date_from and not date_to and not cabang_filter and not kategori_filter and not jenis_filter and not pemohon_filter and not tahapan_aktif_filter and not jenis_pengajuan_filter and not metode_filter and not pic_filter and not status_transfer_filter and not gm_mode_filter and not nominal_min and not nominal_max and not brand_filter and not perusahaan_filter and not channel_filter and not jenis_pencairan_filter and not alur_kontrak_filter and not jenis_produk_filter and not jenis_so_filter and not toko_filter and not status_filter %}{% if not sort_by or sort_by == 'priority' %}d-none{% endif %}{% endif %}"
            style="height: 36px; border-radius: 8px; font-size: 12.5px; white-space: nowrap;">
           <i class="bi bi-arrow-counterclockwise"></i>
           <span>Reset Filter</span>
@@ -1063,6 +1059,18 @@
     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup"></button>
   </div>
   <div class="offcanvas-body px-4 py-3 d-flex flex-column gap-3">
+    <div class="text-uppercase text-muted fw-bold" style="font-size: 10.5px; letter-spacing: 0.06em;">Urutan Data</div>
+    <div>
+      <label class="form-label small fw-semibold text-dark mb-1" for="drawerSortSelect">Urutkan Berdasarkan</label>
+      <select id="drawerSortSelect" class="form-select form-select-sm">
+        <option value="priority" {% if not sort_by or sort_by == 'priority' %}selected{% endif %}>Prioritas Aksi (Revisi → Menunggu → Selesai)</option>
+        <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Terbaru Dibuat</option>
+        <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>Terlama Dibuat</option>
+        <option value="status" {% if sort_by == 'status' %}selected{% endif %}>Status (A–Z)</option>
+      </select>
+    </div>
+
+    <hr class="my-1 border-light">
     <div class="text-uppercase text-muted fw-bold" style="font-size: 10.5px; letter-spacing: 0.06em;">Unit & Pemohon</div>
 
     <div>
@@ -1407,7 +1415,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (statusSelect && statusSelect.value) {
             params.set('status', statusSelect.value);
         }
-        if (sortSelect && sortSelect.value && sortSelect.value !== 'newest') {
+        if (sortSelect && sortSelect.value && sortSelect.value !== 'priority') {
             params.set('sort', sortSelect.value);
         }
         const drawerParamPairs = [
@@ -1562,6 +1570,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Right Drawer (Filter Lanjutan Lengkap - Per Workflow + Rentang Tanggal) sync & actions
     if (drawerEl) {
         const drawerBindings = [
+            ['drawerSortSelect', sortSelect],
             ['drawerCabangSelect', cabangInput],
             ['drawerKategoriSelect', kategoriInput],
             ['drawerJenisSelect', jenisInput],
@@ -1638,8 +1647,9 @@ document.addEventListener('DOMContentLoaded', function() {
             btnResetDrawer.addEventListener('click', function() {
                 drawerBindings.forEach(function(pair) {
                     const dEl = document.getElementById(pair[0]);
-                    if (dEl) dEl.value = '';
-                    if (pair[1]) pair[1].value = '';
+                    const defVal = pair[0] === 'drawerSortSelect' ? 'priority' : '';
+                    if (dEl) dEl.value = defVal;
+                    if (pair[1]) pair[1].value = defVal;
                 });
 
                 if (window.bootstrap && window.bootstrap.Offcanvas) {
