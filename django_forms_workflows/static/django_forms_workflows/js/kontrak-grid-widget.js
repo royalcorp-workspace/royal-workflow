@@ -2010,7 +2010,7 @@
                 `).join('')}
             </div>
             <div class="kontrak-brand-help">Pilih minimal satu Brand Produk yang akan disertakan dalam kontrak.</div>
-            <div class="kontrak-brand-error" id="brandMultiSelectError">Pilih minimal satu Brand Produk yang akan disertakan dalam kontrak.</div>
+            <div class="kontrak-brand-error" id="brandMultiSelectError">Pilih minimal satu Brand Produk.</div>
         `;
         wrap.appendChild(widget);
 
@@ -2881,9 +2881,7 @@
             let msgEl = td.querySelector('.market-share-cell-error');
             if (!msgEl) {
                 msgEl = document.createElement('div');
-                msgEl.className = 'market-share-cell-error text-danger small mt-1';
-                msgEl.style.fontSize = '0.72rem';
-                msgEl.style.lineHeight = '1.2';
+                msgEl.className = 'market-share-cell-error';
                 td.appendChild(msgEl);
             }
             msgEl.textContent = message;
@@ -2891,13 +2889,12 @@
 
         function validateMarketShare(showWarning = true) {
             const curRows = getRows();
-            const brandHeader = getMarketShareBrandHeader(getCurrentBrand());
             const requiredFields = [
-                { key: 'bulan', type: 'month', msg: 'Bulan wajib dipilih.' },
-                { key: 'serenity', type: 'amount', msg: `${brandHeader} wajib > 0.` },
-                { key: 'kompetitor_1', type: 'amount', msg: 'Kompetitor 1 wajib > 0.' },
-                { key: 'kompetitor_2', type: 'amount', msg: 'Kompetitor 2 wajib > 0.' },
-                { key: 'kompetitor_3', type: 'amount', msg: 'Kompetitor 3 wajib > 0.' },
+                { key: 'bulan', type: 'month', msg: 'Pilih bulan.' },
+                { key: 'serenity', type: 'amount', msg: 'Masukkan nominal lebih dari Rp 0.' },
+                { key: 'kompetitor_1', type: 'amount', msg: 'Masukkan nominal lebih dari Rp 0.' },
+                { key: 'kompetitor_2', type: 'amount', msg: 'Masukkan nominal lebih dari Rp 0.' },
+                { key: 'kompetitor_3', type: 'amount', msg: 'Masukkan nominal lebih dari Rp 0.' },
             ];
 
             // Clear previous error states
@@ -2910,10 +2907,10 @@
                     if (!errBox) {
                         errBox = document.createElement('div');
                         errBox.id = 'marketShareError';
-                        errBox.className = 'alert alert-danger py-2 px-3 small mt-2 d-flex align-items-center mb-0';
+                        errBox.className = 'alert alert-danger py-2 px-3 small d-flex align-items-center mb-0';
                         container.appendChild(errBox);
                     }
-                    errBox.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2 fs-6"></i> <span><strong>Wajib Diisi:</strong> Data Market Share wajib memiliki minimal 1 baris lengkap.</span>';
+                    errBox.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2 fs-6"></i> <span>Tambahkan minimal 1 baris Data Market Share.</span>';
                 }
                 return false;
             }
@@ -2949,10 +2946,10 @@
                     if (!errBox) {
                         errBox = document.createElement('div');
                         errBox.id = 'marketShareError';
-                        errBox.className = 'alert alert-danger py-2 px-3 small mt-2 d-flex align-items-center mb-0';
+                        errBox.className = 'alert alert-danger py-2 px-3 small d-flex align-items-center mb-0';
                         container.appendChild(errBox);
                     }
-                    errBox.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-2 fs-6"></i> <span><strong>Wajib Diisi:</strong> Lengkapi seluruh kolom bertanda (*) pada ${invalidRowCount} baris Data Market Share (nominal harus &gt; 0).</span>`;
+                    errBox.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-2 fs-6"></i> <span>Terdapat ${invalidRowCount} baris data yang perlu dilengkapi.</span>`;
                 }
                 return false;
             }
@@ -5521,24 +5518,28 @@
             }
         }
 
-        function showWizardValidationAlert(formElement, errorMessages, targetPane) {
-            // Remove previous summary validation alerts (errors are embedded directly on each field)
+        function showWizardValidationAlert(formElement, fieldErrors, targetPane) {
+            // Remove previous summary validation alerts & inline errors before re-rendering explicitly
             formElement.querySelectorAll('.wizard-validation-alert, .validation-alert, .rw-inline-field-error').forEach(el => el.remove());
             const globalErr = document.getElementById('form-error-summary');
             if (globalErr) globalErr.style.display = 'none';
 
-            const scope = targetPane || formElement;
-            const invalidFields = Array.from(scope.querySelectorAll('.is-invalid'));
-            const plainMsgs = Array.isArray(errorMessages)
-                ? errorMessages.map(m => String(m).replace(/<[^>]*>/g, '').trim())
-                : [];
-
-            invalidFields.forEach((field, idx) => {
-                const msg = plainMsgs[idx] || 'Field ini wajib diisi atau diperbaiki.';
-                if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.showFieldError === 'function') {
-                    window.RoyalWorkflowUI.showFieldError(field, msg);
-                }
-            });
+            // Explicit { field, message, skipInline } mapping — NEVER match two arrays by index
+            if (Array.isArray(fieldErrors)) {
+                fieldErrors.forEach(item => {
+                    if (!item || !item.field || item.skipInline) return;
+                    const plainMsg = String(item.message || '')
+                        .replace(/<[^>]*>/g, '')
+                        .replace(/&gt;/g, '>')
+                        .replace(/&lt;/g, '<')
+                        .replace(/&amp;/g, '&')
+                        .trim();
+                    if (!plainMsg) return;
+                    if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.showFieldError === 'function') {
+                        window.RoyalWorkflowUI.showFieldError(item.field, plainMsg);
+                    }
+                });
+            }
 
             if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.showWarning === 'function') {
                 window.RoyalWorkflowUI.showWarning(
@@ -5546,6 +5547,40 @@
                     'Periksa Kembali Form'
                 );
             }
+        }
+
+        function bindStep1FieldAutoClear(formEl) {
+            if (!formEl) return;
+            const fieldNames = ['cabang', 'channel', 'kode_customer_jde', 'email', 'nomor_npwp', 'nomor_nik'];
+            fieldNames.forEach(fname => {
+                const el = formEl.querySelector(`[name="${fname}"]`);
+                if (!el || el.dataset.rwAutoClearBound === '1') return;
+                el.dataset.rwAutoClearBound = '1';
+                const clearThis = () => {
+                    let isReady = false;
+                    const val = (el.value || '').trim();
+                    if (fname === 'cabang' || fname === 'channel' || fname === 'kode_customer_jde') {
+                        isReady = val.length > 0 && !val.startsWith('--');
+                    } else if (fname === 'email') {
+                        const EMAIL_RX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
+                        isReady = Boolean(val && EMAIL_RX.test(val));
+                    } else if (fname === 'nomor_npwp') {
+                        const d = val.replace(/\D/g, '');
+                        isReady = (d.length === 15 || d.length === 16);
+                    } else if (fname === 'nomor_nik') {
+                        const d = val.replace(/\D/g, '');
+                        isReady = (d.length === 16);
+                    }
+                    if (isReady) {
+                        el.classList.remove('is-invalid');
+                        if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.clearFieldError === 'function') {
+                            window.RoyalWorkflowUI.clearFieldError(el);
+                        }
+                    }
+                };
+                el.addEventListener('input', clearThis);
+                el.addEventListener('change', clearThis);
+            });
         }
 
         // Setup Step 3 Warning Banner & Checkbox Layout
@@ -5645,13 +5680,15 @@
 
                 let hasError = false;
                 let firstInvalid = null;
-                const errorDetails = [];
+                const fieldErrors = [];
                 const currentPane = panes[currentStep] || form.querySelector(`.wizard-step-pane[data-step="${currentStep}"]`) || form.querySelector('.wizard-step-pane.active') || document.getElementById(`wizardStepPane${currentStep + 1}`);
+
+                bindStep1FieldAutoClear(form);
 
                 if (currentStep === 0) {
                     console.log("[Wizard Navigation] Memulai evaluasi field wajib Step 1 (Strict Whitelist Mode)...");
 
-                    // 1. Brand validation (Wajib minimal 1 brand)
+                    // 1. Brand validation (Wajib minimal 1 brand — error ditampilkan di #brandMultiSelectError)
                     const brandInputEl = form.querySelector('[name="brand"]');
                     const selectedBrands = parseBrandList(brandInputEl?.value || '');
                     const isBrandValid = (typeof form._validateBrandMultiSelect === 'function')
@@ -5662,7 +5699,11 @@
                         if (brandWidget) brandWidget.classList.add('is-invalid');
                         hasError = true;
                         if (!firstInvalid) firstInvalid = brandWidget;
-                        errorDetails.push('<strong>Brand Produk</strong>: pilih minimal satu brand.');
+                        fieldErrors.push({
+                            field: brandWidget,
+                            message: 'Pilih minimal satu Brand Produk.',
+                            skipInline: true,
+                        });
                         console.warn("[Wizard Navigation] Validation: Brand Produk KOSONG");
                     } else {
                         const brandWidget = form.querySelector('.kontrak-brand-multiselect');
@@ -5679,10 +5720,13 @@
                             cabangSelect.classList.add('is-invalid');
                             hasError = true;
                             if (!firstInvalid) firstInvalid = cabangSelect;
-                            errorDetails.push('<strong>Cabang / Area</strong> wajib dipilih.');
+                            fieldErrors.push({ field: cabangSelect, message: 'Cabang / Area wajib dipilih.' });
                             console.warn("[Wizard Navigation] Validation: Cabang KOSONG");
                         } else {
                             cabangSelect.classList.remove('is-invalid');
+                            if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.clearFieldError === 'function') {
+                                window.RoyalWorkflowUI.clearFieldError(cabangSelect);
+                            }
                             console.log(`[Wizard Navigation] Validation: Cabang OK ('${cabangVal}')`);
                         }
                     }
@@ -5694,10 +5738,13 @@
                         if (channelSelect) channelSelect.classList.add('is-invalid');
                         hasError = true;
                         if (!firstInvalid) firstInvalid = channelSelect;
-                        errorDetails.push('<strong>Channel Distribusi</strong> wajib dipilih.');
+                        fieldErrors.push({ field: channelSelect, message: 'Channel Distribusi wajib dipilih.' });
                         console.warn("[Wizard Navigation] Validation: Channel KOSONG");
                     } else {
                         if (channelSelect) channelSelect.classList.remove('is-invalid');
+                        if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.clearFieldError === 'function') {
+                            window.RoyalWorkflowUI.clearFieldError(channelSelect);
+                        }
                         console.log(`[Wizard Navigation] Validation: Channel OK ('${channelVal}')`);
                     }
 
@@ -5708,10 +5755,13 @@
                         if (jdeInput) jdeInput.classList.add('is-invalid');
                         hasError = true;
                         if (!firstInvalid) firstInvalid = jdeInput;
-                        errorDetails.push('<strong>Kode Customer JDE</strong> wajib diisi.');
+                        fieldErrors.push({ field: jdeInput, message: 'Kode Customer JDE wajib diisi.' });
                         console.warn("[Wizard Navigation] Validation: Kode Customer JDE KOSONG");
                     } else {
                         if (jdeInput) jdeInput.classList.remove('is-invalid');
+                        if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.clearFieldError === 'function') {
+                            window.RoyalWorkflowUI.clearFieldError(jdeInput);
+                        }
                         console.log(`[Wizard Navigation] Validation: Kode Customer JDE OK ('${jdeVal}')`);
                     }
 
@@ -5722,7 +5772,7 @@
                         if (emailInput) emailInput.classList.add('is-invalid');
                         hasError = true;
                         if (!firstInvalid) firstInvalid = emailInput;
-                        errorDetails.push('<strong>Email Toko / Pemilik</strong> wajib diisi.');
+                        fieldErrors.push({ field: emailInput, message: 'Email Toko / Pemilik wajib diisi.' });
                         console.warn("[Wizard Navigation] Validation: Email KOSONG");
                     } else {
                         let isEmailValid = false;
@@ -5736,12 +5786,15 @@
                             if (emailInput) emailInput.classList.add('is-invalid');
                             hasError = true;
                             if (!firstInvalid) firstInvalid = emailInput;
-                            errorDetails.push('<strong>Format Email</strong> tidak valid (contoh: toko@gmail.com).');
+                            fieldErrors.push({ field: emailInput, message: 'Format email tidak valid (contoh: toko@gmail.com).' });
                             console.warn(`[Wizard Navigation] Validation: Format Email '${emailVal}' TIDAK VALID`);
                         } else {
                             if (emailInput) {
                                 emailInput.classList.remove('is-invalid');
                                 emailInput.classList.add('is-valid');
+                            }
+                            if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.clearFieldError === 'function') {
+                                window.RoyalWorkflowUI.clearFieldError(emailInput);
                             }
                             console.log(`[Wizard Navigation] Validation: Email OK ('${emailVal}')`);
                         }
@@ -5754,18 +5807,21 @@
                         if (npwpInput) npwpInput.classList.add('is-invalid');
                         hasError = true;
                         if (!firstInvalid) firstInvalid = npwpInput;
-                        errorDetails.push('<strong>Nomor NPWP Toko / Pemilik</strong> wajib diisi.');
+                        fieldErrors.push({ field: npwpInput, message: 'Nomor NPWP Toko / Pemilik wajib diisi.' });
                         console.warn("[Wizard Navigation] Validation: Nomor NPWP KOSONG");
                     } else if (npwpDigits.length !== 15 && npwpDigits.length !== 16) {
                         if (npwpInput) npwpInput.classList.add('is-invalid');
                         hasError = true;
                         if (!firstInvalid) firstInvalid = npwpInput;
-                        errorDetails.push(`<strong>Nomor NPWP</strong> harus 15 atau 16 digit angka (saat ini: ${npwpDigits.length} digit).`);
+                        fieldErrors.push({ field: npwpInput, message: `Nomor NPWP harus 15 atau 16 digit angka (saat ini: ${npwpDigits.length} digit).` });
                         console.warn(`[Wizard Navigation] Validation: Nomor NPWP '${npwpDigits}' panjang ${npwpDigits.length} bukan 15/16 digit`);
                     } else {
                         if (npwpInput) {
                             npwpInput.classList.remove('is-invalid');
                             npwpInput.classList.add('is-valid');
+                        }
+                        if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.clearFieldError === 'function') {
+                            window.RoyalWorkflowUI.clearFieldError(npwpInput);
                         }
                         console.log(`[Wizard Navigation] Validation: Nomor NPWP OK ('${npwpDigits}')`);
                     }
@@ -5777,29 +5833,36 @@
                         if (nikInput) nikInput.classList.add('is-invalid');
                         hasError = true;
                         if (!firstInvalid) firstInvalid = nikInput;
-                        errorDetails.push('<strong>Nomor NIK (KTP)</strong> wajib diisi (tepat 16 digit).');
+                        fieldErrors.push({ field: nikInput, message: 'Nomor NIK (KTP) wajib diisi (tepat 16 digit).' });
                         console.warn("[Wizard Navigation] Validation: Nomor NIK KOSONG");
                     } else if (nikDigits.length !== 16) {
                         if (nikInput) nikInput.classList.add('is-invalid');
                         hasError = true;
                         if (!firstInvalid) firstInvalid = nikInput;
-                        errorDetails.push(`<strong>Nomor NIK</strong> harus tepat 16 digit angka (saat ini: ${nikDigits.length} digit).`);
+                        fieldErrors.push({ field: nikInput, message: `Nomor NIK harus tepat 16 digit angka (saat ini: ${nikDigits.length} digit).` });
                         console.warn(`[Wizard Navigation] Validation: Nomor NIK '${nikDigits}' bukan 16 digit`);
                     } else {
                         if (nikInput) {
                             nikInput.classList.remove('is-invalid');
                             nikInput.classList.add('is-valid');
                         }
+                        if (window.RoyalWorkflowUI && typeof window.RoyalWorkflowUI.clearFieldError === 'function') {
+                            window.RoyalWorkflowUI.clearFieldError(nikInput);
+                        }
                         console.log(`[Wizard Navigation] Validation: Nomor NIK OK ('${nikDigits}')`);
                     }
 
-                    // Validasi Wajib Minimal 1 Baris Valid pada Data Market Share (Asset Toko tetap opsional)
+                    // Validasi Wajib Per Baris/Kolom Data Market Share (error sudah ditampilkan langsung di section Data Market Share)
                     if (typeof form._validateMarketShare === 'function') {
                         const isMarketValid = form._validateMarketShare(true);
                         if (!isMarketValid) {
                             hasError = true;
-                            errorDetails.push('<strong>Data Market Share</strong> wajib diisi minimal 1 periode bulan beserta data omzet (&gt; 0).');
                             const marketContainer = form.querySelector('.table-market-share') || form.querySelector('[data-grid="market_share"]');
+                            fieldErrors.push({
+                                field: marketContainer,
+                                message: 'Data Market Share wajib dilengkapi (> 0).',
+                                skipInline: true,
+                            });
                             if (marketContainer && !firstInvalid) {
                                 firstInvalid = marketContainer.querySelector('[data-key="bulan"]') || marketContainer;
                             }
@@ -5819,7 +5882,10 @@
                                 hasError = true;
                                 if (!firstInvalid) firstInvalid = input;
                                 const lbl = input.closest('.field-wrapper, .mb-3')?.querySelector('label');
-                                errorDetails.push(`<strong>${lbl ? lbl.textContent.replace('*', '').trim() : input.name}</strong> wajib diisi.`);
+                                fieldErrors.push({
+                                    field: input,
+                                    message: `${lbl ? lbl.textContent.replace('*', '').trim() : input.name} wajib diisi.`,
+                                });
                             }
                         });
                     }
@@ -5829,8 +5895,11 @@
                         const areDatesValid = form._validateContractDates(true);
                         if (!areDatesValid) {
                             hasError = true;
-                            errorDetails.push('<strong>Tanggal Berakhir</strong> tidak boleh lebih awal dari <strong>Tanggal Mulai</strong>.');
                             const endInp = form.querySelector('[name="tanggal_berakhir"]');
+                            fieldErrors.push({
+                                field: endInp,
+                                message: 'Tanggal Berakhir tidak boleh lebih awal dari Tanggal Mulai.',
+                            });
                             if (endInp && !firstInvalid) firstInvalid = endInp;
                         }
                     }
@@ -5840,8 +5909,12 @@
                         const isTierValid = form._validateTargetTierScheme(true);
                         if (!isTierValid) {
                             hasError = true;
-                            errorDetails.push('<strong>Target & Incentive Scheme (Pasal 3)</strong> wajib diisi minimal 1 baris.');
                             const targetContainer = form.querySelector('.kontrak-target-incentive-wrapper') || form.querySelector('[data-grid="target_incentive"]');
+                            fieldErrors.push({
+                                field: targetContainer,
+                                message: 'Target & Incentive Scheme (Pasal 3) wajib diisi minimal 1 baris.',
+                                skipInline: true,
+                            });
                             if (targetContainer && !firstInvalid) {
                                 firstInvalid = targetContainer.querySelector('[data-key="target_bulanan"]') || targetContainer;
                             }
@@ -5850,12 +5923,12 @@
                 }
 
                 if (hasError) {
-                    console.warn("[Wizard Navigation] Validasi memblokir navigasi. Field bermasalah:", errorDetails);
+                    console.warn("[Wizard Navigation] Validasi memblokir navigasi. Field bermasalah:", fieldErrors.map(e => e.message));
                     if (firstInvalid) {
                         firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
                         firstInvalid.focus();
                     }
-                    showWizardValidationAlert(form, errorDetails, currentPane);
+                    showWizardValidationAlert(form, fieldErrors, currentPane);
                     return false;
                 }
 
