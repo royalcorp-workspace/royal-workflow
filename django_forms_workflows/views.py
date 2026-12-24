@@ -1740,6 +1740,13 @@ def form_submit(request, slug):
             submission.submitted_at = timezone.now()
             submission.save()
 
+            if form_def.slug == "permohonan-kontrak" and submission.submitter:
+                FormSubmission.objects.filter(
+                    form_definition=form_def,
+                    submitter=submission.submitter,
+                    status="draft",
+                ).exclude(id=submission.id).delete()
+
             AuditLog.objects.create(
                 action="submit",
                 object_type="FormSubmission",
@@ -2095,6 +2102,13 @@ def form_embed(request, slug):
             submission.submitted_at = timezone.now()
             submission.save()
 
+            if form_def.slug == "permohonan-kontrak" and submission.submitter:
+                FormSubmission.objects.filter(
+                    form_definition=form_def,
+                    submitter=submission.submitter,
+                    status="draft",
+                ).exclude(id=submission.id).delete()
+
             AuditLog.objects.create(
                 action="submit",
                 object_type="FormSubmission",
@@ -2264,6 +2278,13 @@ def form_auto_save(request, slug):
                 ).first()
             except (ValueError, TypeError):
                 draft = None
+            if not draft:
+                return JsonResponse({
+                    "success": True,
+                    "draft_id": None,
+                    "ignored": True,
+                    "message": "Draft sudah tidak aktif.",
+                })
         elif form_def.slug != "release-credit-limit":
             draft = FormSubmission.objects.filter(
                 form_definition=form_def,
@@ -11185,6 +11206,13 @@ def batch_import_upload(request, slug):
             submission.status = "submitted"
             submission.submitted_at = timezone.now()
             submission.save()
+
+            if form_def.slug == "permohonan-kontrak" and submission.submitter:
+                FormSubmission.objects.filter(
+                    form_definition=form_def,
+                    submitter=submission.submitter,
+                    status="draft",
+                ).exclude(id=submission.id).delete()
 
             AuditLog.objects.create(
                 action="submit",

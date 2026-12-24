@@ -48,8 +48,14 @@
         form.dataset.isRevision = isRevision ? 'true' : 'false';
 
         const isPageReload = Boolean(window.performance && window.performance.getEntriesByType && window.performance.getEntriesByType('navigation')[0]?.type === 'reload');
-        const hasExistingLocalDraft = Boolean(localStorage.getItem(STORAGE_KEY));
         const hasExistingServerDraft = Boolean(document.getElementById('activeServerDraftMeta') || document.getElementById('active_server_draft_data'));
+        if (!isExplicitDraftUrl && !isRevision && !hasExistingServerDraft) {
+            try {
+                localStorage.removeItem(STORAGE_KEY);
+            } catch (e) {}
+            clearWizardStepStorage(form);
+        }
+        const hasExistingLocalDraft = Boolean(localStorage.getItem(STORAGE_KEY));
 
         // Immediately hide draft action buttons if in revision mode
         if (isRevision) {
@@ -394,18 +400,32 @@
                 } catch (e) {}
             }
 
-            // Check for local draft data in localStorage
+            // Check for local draft data in localStorage (only valid if matching or backed by active server draft on fresh load)
             let localDraftData = null;
             try {
                 const rawDraft = localStorage.getItem(STORAGE_KEY);
                 if (rawDraft) {
-                    localDraftData = JSON.parse(rawDraft);
+                    const parsedLocal = JSON.parse(rawDraft);
+                    const serverId = serverDraftMeta?.dataset?.draftId ? String(serverDraftMeta.dataset.draftId) : '';
+                    const localId = parsedLocal?.draft_id ? String(parsedLocal.draft_id) : '';
+                    if (!isExplicitDraftUrl && !serverDraftMeta) {
+                        // Server has no active draft -> purge stale browser storage
+                        localStorage.removeItem(STORAGE_KEY);
+                        clearWizardStepStorage(form);
+                    } else if (serverId && localId && serverId !== localId) {
+                        // Local storage belongs to an older/deleted draft -> discard it in favor of serverDraftData
+                        localStorage.removeItem(STORAGE_KEY);
+                    } else {
+                        localDraftData = parsedLocal;
+                    }
                 }
             } catch (e) {}
 
-            const candidateDraftData = (localDraftData && hasMeaningfulData(localDraftData)) ? localDraftData : (serverDraftData && hasMeaningfulData(serverDraftData) ? serverDraftData : null);
+            const candidateDraftData = (localDraftData && hasMeaningfulData(localDraftData))
+                ? localDraftData
+                : ((serverDraftData && hasMeaningfulData(serverDraftData)) ? serverDraftData : null);
 
-            if (candidateDraftData) {
+            if (candidateDraftData && (isExplicitDraftUrl || Boolean(serverDraftMeta))) {
                 if (isExplicitDraftUrl || isPageReload) {
                     // User explicitly clicked "Lanjutkan Draft" from hub or refreshed the page (F5)
                     applyDraftData(candidateDraftData);
@@ -704,7 +724,9 @@
             if (assignedPane === pane1) {
                 child.style.removeProperty('display');
                 child.querySelectorAll('.field-wrapper, .fields-aligned-row, .mb-3').forEach(el => {
-                    if (el.tagName !== 'INPUT') el.style.removeProperty('display');
+                    if (el.tagName !== 'INPUT' && el.id !== 'div_id_brand') {
+                        el.style.removeProperty('display');
+                    }
                 });
             }
 
@@ -1985,13 +2007,30 @@
         wrap.classList.remove('col-md-4', 'col-md-6', 'col-lg-4');
         wrap.classList.add('col-12');
 
+        // Detect if server-side POST re-render returned a validation error on brand
+        const nativeBrandWrap = document.getElementById('div_id_brand') || wrap.querySelector('#div_id_brand');
+        const hasInitialServerBrandError = Boolean(
+            brandField.classList.contains('is-invalid') ||
+            (nativeBrandWrap && nativeBrandWrap.querySelector('#id_brand_error, .invalid-feedback'))
+        );
+
         // Hide original field label, help text, and native control (kept in DOM for form submission)
         const origLabel = wrap.querySelector('label[for="' + brandField.id + '"]') || wrap.querySelector('label.form-label');
-        if (origLabel) origLabel.style.display = 'none';
-        wrap.querySelectorAll('.form-text, .text-muted, small.text-muted').forEach(el => {
-            if (!el.closest('.kontrak-brand-multiselect')) el.style.display = 'none';
-        });
-        brandField.style.display = 'none';
+        if (origLabel) origLabel.style.setProperty('display', 'none', 'important');
+        if (nativeBrandWrap && nativeBrandWrap !== wrap) {
+            nativeBrandWrap.querySelectorAll('#id_brand_helptext, #id_brand_error, .form-text, .text-muted, small.text-muted, .invalid-feedback').forEach(el => {
+                if (!el.closest('.kontrak-brand-multiselect')) el.remove();
+            });
+            nativeBrandWrap.classList.remove('mb-3');
+            nativeBrandWrap.classList.add('d-none', 'mb-0');
+            nativeBrandWrap.style.setProperty('display', 'none', 'important');
+        } else {
+            wrap.querySelectorAll('#id_brand_helptext, #id_brand_error, .form-text, .text-muted, small.text-muted, .invalid-feedback').forEach(el => {
+                if (!el.closest('.kontrak-brand-multiselect')) el.remove();
+            });
+        }
+        brandField.classList.remove('is-invalid');
+        brandField.style.setProperty('display', 'none', 'important');
         brandField.removeAttribute('required');
 
         const widget = document.createElement('div');
@@ -2036,7 +2075,6 @@
             updateCounter(count);
             if (count > 0) {
                 widget.classList.remove('is-invalid');
-                brandField.classList.remove('is-invalid');
             }
         }
 
@@ -2050,7 +2088,6 @@
             updateCounter(picked.length);
             if (picked.length > 0) {
                 widget.classList.remove('is-invalid');
-                brandField.classList.remove('is-invalid');
             }
             brandField.dispatchEvent(new Event('change', { bubbles: true }));
             brandField.dispatchEvent(new Event('input', { bubbles: true }));
@@ -2065,15 +2102,16 @@
             const picked = parseBrandList(brandField.value);
             if (!picked.length) {
                 widget.classList.add('is-invalid');
-                brandField.classList.add('is-invalid');
                 return false;
             }
             widget.classList.remove('is-invalid');
-            brandField.classList.remove('is-invalid');
             return true;
         };
 
         syncUIFromFieldValue();
+        if (hasInitialServerBrandError && !parseBrandList(brandField.value).length) {
+            widget.classList.add('is-invalid');
+        }
     }
 
     function setupSPKAutoNumber(form) {
@@ -2992,7 +3030,7 @@
         }
 
         field.style.display = 'none';
-        const container = createGridContainer(field, 'Target & Incentive Scheme (Pasal 3)', 'Skema tier target penjualan bulanan dan reward insentif.', 'target_incentive');
+        const container = createGridContainer(field, 'Target & Incentive Scheme (Pasal 3) <span class="text-danger">*</span>', 'Skema tier target penjualan bulanan dan reward insentif.', 'target_incentive');
 
         function getRows() {
             try {
@@ -3054,9 +3092,9 @@
                     <table class="table table-bordered kontrak-grid-table" data-grid="target_incentive">
                         <thead>
                             <tr>
-                                <th>Target Bulanan (Rp)</th>
+                                <th>Target Bulanan (Rp) <span class="text-danger">*</span></th>
                                 <th style="width: 130px;" class="text-center">Exclude PPN</th>
-                                <th style="width: 130px;">Incentive (%)</th>
+                                <th style="width: 130px;">Incentive (%) <span class="text-danger">*</span></th>
                                 <th>Keterangan</th>
                                 <th style="width: 50px;" class="text-center">Aksi</th>
                             </tr>
@@ -3164,55 +3202,121 @@
                 }
             });
 
+            function parseTierAmount(val) {
+                if (typeof val === 'boolean' || val === null || val === undefined) return 0;
+                if (typeof val === 'number') return isFinite(val) ? Math.round(val) : 0;
+                const digits = String(val).replace(/[^\d]/g, '');
+                return digits ? parseInt(digits, 10) : 0;
+            }
+
+            function parseTierPct(val) {
+                if (typeof val === 'boolean' || val === null || val === undefined) return NaN;
+                if (typeof val === 'number') return isFinite(val) ? val : NaN;
+                const s = String(val).trim().replace(/[^0-9.,-]/g, '').replace(',', '.');
+                if (!s) return NaN;
+                const n = parseFloat(s);
+                return isFinite(n) ? n : NaN;
+            }
+
+            function setTierCellError(inputEl, message) {
+                if (!inputEl) return;
+                inputEl.classList.add('is-invalid');
+                const td = inputEl.closest('td');
+                if (!td) return;
+                let cellErr = td.querySelector('.target-tier-cell-error');
+                if (!cellErr) {
+                    cellErr = document.createElement('div');
+                    cellErr.className = 'target-tier-cell-error';
+                    td.appendChild(cellErr);
+                }
+                cellErr.textContent = message;
+            }
+
             function validateTargetTierScheme(showWarning = true) {
                 const curRows = getRows();
-                let hasFilledRow = false;
-
-                if (Array.isArray(curRows) && curRows.length > 0) {
-                    for (let i = 0; i < curRows.length; i++) {
-                        const r = curRows[i];
-                        if (!r) continue;
-                        const tbStr = String(r.target_bulanan !== undefined && r.target_bulanan !== null ? r.target_bulanan : '').trim();
-                        const incStr = String(r.incentive_pct !== undefined && r.incentive_pct !== null ? r.incentive_pct : '').trim();
-
-                        // Presence check: pastikan kolom target bulanan dan insentif tidak kosong
-                        if (tbStr !== '' && incStr !== '') {
-                            hasFilledRow = true;
-                            break;
-                        }
-                    }
-                }
+                container.querySelectorAll('.target-tier-cell-error').forEach(el => el.remove());
+                container.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
 
                 let errBox = container.querySelector('#targetTierError');
-                const firstTr = container.querySelector('tbody tr');
-                const firstTbInput = firstTr ? firstTr.querySelector('[data-key="target_bulanan"]') : null;
-                const firstIncInput = firstTr ? firstTr.querySelector('[data-key="incentive_pct"]') : null;
+                const tbodyRows = Array.from(container.querySelectorAll('tbody tr'));
+                let invalidRowCount = 0;
+                let firstInvalidInput = null;
 
-                if (!hasFilledRow) {
+                if (!Array.isArray(curRows) || curRows.length === 0) {
                     if (showWarning) {
                         if (!errBox) {
                             errBox = document.createElement('div');
                             errBox.id = 'targetTierError';
-                            errBox.className = 'alert alert-danger py-2 px-3 small mt-2 d-flex align-items-center mb-0';
-                            errBox.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2 fs-6"></i> <span><strong>Wajib Diisi:</strong> Target & Incentive Scheme (Pasal 3) wajib diisi minimal 1 baris.</span>';
+                            errBox.className = 'alert alert-danger py-2 px-3 small d-flex align-items-center mb-0';
                             container.appendChild(errBox);
                         }
-                        if (firstTbInput) firstTbInput.classList.add('is-invalid');
-                        if (firstIncInput) firstIncInput.classList.add('is-invalid');
+                        errBox.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2 fs-6"></i> <span>Tambahkan minimal 1 tier Target &amp; Incentive Scheme.</span>';
                     }
                     return false;
-                } else {
-                    if (errBox) errBox.remove();
-                    container.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
-                    return true;
                 }
+
+                for (let i = 0; i < curRows.length; i++) {
+                    const r = curRows[i] || {};
+                    const tr = tbodyRows[i] || null;
+                    const tbInput = tr ? tr.querySelector('[data-key="target_bulanan"]') : null;
+                    const incInput = tr ? tr.querySelector('[data-key="incentive_pct"]') : null;
+
+                    const tbRaw = tbInput ? tbInput.value : r.target_bulanan;
+                    const incRaw = incInput ? incInput.value : r.incentive_pct;
+                    const tbVal = parseTierAmount(tbRaw);
+                    const incVal = parseTierPct(incRaw);
+
+                    let rowInvalid = false;
+
+                    if (tbVal <= 0) {
+                        rowInvalid = true;
+                        if (showWarning && tbInput) {
+                            setTierCellError(tbInput, 'Masukkan nominal lebih dari Rp 0.');
+                            if (!firstInvalidInput) firstInvalidInput = tbInput;
+                        }
+                    }
+
+                    if (isNaN(incVal) || incVal <= 0) {
+                        rowInvalid = true;
+                        if (showWarning && incInput) {
+                            setTierCellError(incInput, 'Masukkan persentase lebih dari 0%.');
+                            if (!firstInvalidInput) firstInvalidInput = incInput;
+                        }
+                    } else if (incVal > 100) {
+                        rowInvalid = true;
+                        if (showWarning && incInput) {
+                            setTierCellError(incInput, 'Maksimal 100%.');
+                            if (!firstInvalidInput) firstInvalidInput = incInput;
+                        }
+                    }
+
+                    if (rowInvalid) invalidRowCount++;
+                }
+
+                if (invalidRowCount > 0) {
+                    if (showWarning) {
+                        if (!errBox) {
+                            errBox = document.createElement('div');
+                            errBox.id = 'targetTierError';
+                            errBox.className = 'alert alert-danger py-2 px-3 small d-flex align-items-center mb-0';
+                            container.appendChild(errBox);
+                        }
+                        errBox.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-2 fs-6"></i> <span>Terdapat ${invalidRowCount} tier yang perlu dilengkapi.</span>`;
+                    }
+                    form._firstInvalidTargetTierInput = firstInvalidInput;
+                    return false;
+                }
+
+                if (errBox) errBox.remove();
+                form._firstInvalidTargetTierInput = null;
+                return true;
             }
             form._validateTargetTierScheme = validateTargetTierScheme;
 
-            // Trigger real-time re-validation if warning is active
+            // Trigger real-time re-validation only if error state is already active
             container.querySelectorAll('input').forEach(inp => {
                 inp.addEventListener('input', () => {
-                    if (container.querySelector('#targetTierError')) {
+                    if (container.querySelector('#targetTierError') || container.querySelector('.target-tier-cell-error')) {
                         validateTargetTierScheme(true);
                     }
                 });
@@ -3220,21 +3324,23 @@
 
             container.querySelectorAll('.btn-delete-row').forEach(btn => {
                 btn.addEventListener('click', () => {
+                    const hadError = Boolean(container.querySelector('#targetTierError') || container.querySelector('.target-tier-cell-error'));
                     const idx = parseInt(btn.closest('tr').dataset.index);
                     rows.splice(idx, 1);
                     saveRows(rows);
                     render();
-                    if (container.querySelector('#targetTierError') || (typeof form._validateTargetTierScheme === 'function')) {
+                    if (hadError && typeof form._validateTargetTierScheme === 'function') {
                         form._validateTargetTierScheme(true);
                     }
                 });
             });
 
             container.querySelector('.btn-add-row').addEventListener('click', () => {
+                const hadError = Boolean(container.querySelector('#targetTierError') || container.querySelector('.target-tier-cell-error'));
                 rows.push({ target_bulanan: 0, exclude_ppn: true, incentive_pct: 0, keterangan: '' });
                 saveRows(rows);
                 render();
-                if (container.querySelector('#targetTierError') || (typeof form._validateTargetTierScheme === 'function')) {
+                if (hadError && typeof form._validateTargetTierScheme === 'function') {
                     form._validateTargetTierScheme(true);
                 }
             });
@@ -5904,19 +6010,22 @@
                         }
                     }
 
-                    // Validasi Wajib Minimal 1 Tier Valid pada Target & Incentive Scheme (Pasal 3)
+                    // Validasi Wajib Per Baris/Kolom pada Target & Incentive Scheme (Pasal 3)
                     if (typeof form._validateTargetTierScheme === 'function') {
                         const isTierValid = form._validateTargetTierScheme(true);
                         if (!isTierValid) {
                             hasError = true;
-                            const targetContainer = form.querySelector('.kontrak-target-incentive-wrapper') || form.querySelector('[data-grid="target_incentive"]');
+                            const targetContainer = form.querySelector('.table-target-incentive') || form.querySelector('[data-grid="target_incentive"]');
                             fieldErrors.push({
                                 field: targetContainer,
-                                message: 'Target & Incentive Scheme (Pasal 3) wajib diisi minimal 1 baris.',
+                                message: 'Target & Incentive Scheme (Pasal 3) wajib dilengkapi.',
                                 skipInline: true,
                             });
-                            if (targetContainer && !firstInvalid) {
-                                firstInvalid = targetContainer.querySelector('[data-key="target_bulanan"]') || targetContainer;
+                            const badTierInput = form._firstInvalidTargetTierInput || (targetContainer ? targetContainer.querySelector('[data-key="target_bulanan"]') : null);
+                            if (badTierInput && !firstInvalid) {
+                                firstInvalid = badTierInput;
+                            } else if (targetContainer && !firstInvalid) {
+                                firstInvalid = targetContainer;
                             }
                         }
                     }
@@ -5943,11 +6052,11 @@
                     pane.style.removeProperty('display');
                     pane.style.setProperty('display', 'block', 'important');
 
-                    // Ensure all field elements inside active pane are visible (except support facility if unchecked)
+                    // Ensure all field elements inside active pane are visible (except support facility if unchecked & hidden native #div_id_brand)
                     pane.querySelectorAll('.field-wrapper, .fields-aligned-row, .mb-3').forEach(el => {
                         if (el.tagName !== 'INPUT') {
-                            if (el.id === 'kontrak-support-facility-wrapper' || el.closest('#kontrak-support-facility-wrapper')) {
-                                return; // Do not touch support facility elements in this loop
+                            if (el.id === 'div_id_brand' || el.id === 'kontrak-support-facility-wrapper' || el.closest('#kontrak-support-facility-wrapper')) {
+                                return; // Keep native #div_id_brand hidden and do not touch support facility elements
                             }
                             el.style.removeProperty('display');
                         }
@@ -5960,8 +6069,9 @@
 
                     // Reset errors on the newly activated pane so it opens clean and neutral
                     pane.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+                    pane.querySelectorAll('.rw-inline-field-error').forEach(el => el.remove());
                     pane.querySelectorAll('.invalid-feedback').forEach(el => {
-                        el.style.display = 'none';
+                        el.style.setProperty('display', 'none', 'important');
                         el.textContent = '';
                     });
                 } else {
@@ -5982,9 +6092,11 @@
                     p.classList.add('active');
                     p.style.removeProperty('display');
                     p.style.setProperty('display', 'block', 'important');
-                    // Unhide any fields or aligned rows inside the active pane
+                    // Unhide any fields or aligned rows inside the active pane (except native #div_id_brand)
                     p.querySelectorAll('.field-wrapper, .fields-aligned-row, .mb-3').forEach(el => {
-                        if (el.tagName !== 'INPUT') el.style.removeProperty('display');
+                        if (el.tagName !== 'INPUT' && el.id !== 'div_id_brand') {
+                            el.style.removeProperty('display');
+                        }
                     });
                     if (targetStep === 0) {
                         try { setupStep1Layout(form); } catch (e) {}
@@ -6166,13 +6278,13 @@
                         if (window.switchWizardStep) {
                             window.switchWizardStep(1, false);
                         }
-                        const targetContainer = form.querySelector('.kontrak-target-incentive-wrapper') || form.querySelector('[data-grid="target_incentive"]');
-                        if (targetContainer) {
-                            const firstTb = targetContainer.querySelector('[data-key="target_bulanan"]');
-                            if (firstTb) {
-                                firstTb.focus();
-                                firstTb.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                            }
+                        const targetContainer = form.querySelector('.table-target-incentive') || form.querySelector('[data-grid="target_incentive"]');
+                        const badTierInput = form._firstInvalidTargetTierInput || (targetContainer ? targetContainer.querySelector('[data-key="target_bulanan"]') : null);
+                        if (badTierInput) {
+                            badTierInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            if (typeof badTierInput.focus === 'function') badTierInput.focus();
+                        } else if (targetContainer) {
+                            targetContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
                         }
                         return;
                     }
@@ -6533,13 +6645,14 @@
 
     async function discardDraft(form, skipConfirm) {
         if (skipConfirm || confirm('Apakah Anda yakin ingin membuang draft dan mengosongkan seluruh formulir?')) {
-            clearWizardStepStorage(form);
-            try {
-                localStorage.removeItem(STORAGE_KEY);
-            } catch (e) {}
+            const prevLock = form.dataset.draftLocked || '';
+            form.dataset.draftLocked = 'discarding';
+            if (typeof form._cancelPendingAutoSave === 'function') {
+                form._cancelPendingAutoSave();
+            }
 
             const serverDraftMeta = document.getElementById('activeServerDraftMeta');
-            const serverDraftId = form.dataset.currentDraftId 
+            const serverDraftId = form.dataset.currentDraftId
                 || form.querySelector('input[name="draft_id"]')?.value
                 || serverDraftMeta?.dataset?.draftId;
 
@@ -6553,17 +6666,42 @@
                         ?.split('=')[1] || '';
                 }
                 try {
-                    await fetch(`/forms/submissions/${serverDraftId}/discard/`, {
+                    const res = await fetch(`/forms/submissions/${serverDraftId}/discard/`, {
                         method: 'POST',
                         headers: {
                             'X-CSRFToken': csrfToken,
                             'X-Requested-With': 'XMLHttpRequest'
                         }
                     });
+                    if (!res.ok && res.status !== 404) {
+                        throw new Error(`HTTP ${res.status}`);
+                    }
                 } catch (e) {
                     console.warn('[KontrakDraft] Failed to discard server draft:', e);
+                    if (prevLock) form.dataset.draftLocked = prevLock;
+                    else delete form.dataset.draftLocked;
+                    const modalEl = document.getElementById('kontrakDraftDetectedModal');
+                    if (modalEl) {
+                        const bDisc = modalEl.querySelector('#btnModalDiscardDraft');
+                        const bCont = modalEl.querySelector('#btnModalContinueDraft');
+                        if (bDisc) {
+                            bDisc.disabled = false;
+                            bDisc.innerHTML = '<i class="bi bi-trash me-1"></i> Buat Pengajuan Baru';
+                        }
+                        if (bCont) bCont.disabled = false;
+                    }
+                    alert('Gagal menghapus draf di server. Silakan coba lagi.');
+                    return;
                 }
             }
+
+            clearWizardStepStorage(form);
+            try {
+                localStorage.removeItem(STORAGE_KEY);
+            } catch (e) {}
+
+            delete form.dataset.currentDraftId;
+            form.querySelectorAll('input[name="draft_id"]').forEach(inp => inp.remove());
 
             if (serverDraftMeta) {
                 serverDraftMeta.remove();
@@ -6585,9 +6723,34 @@
 
         let autoSaveTimeout = null;
         let serverSaveTimeout = null;
+        let autoSaveAbortController = null;
+
+        function cancelPendingAutoSave() {
+            if (autoSaveTimeout) {
+                clearTimeout(autoSaveTimeout);
+                autoSaveTimeout = null;
+            }
+            if (serverSaveTimeout) {
+                clearTimeout(serverSaveTimeout);
+                serverSaveTimeout = null;
+            }
+            if (autoSaveAbortController) {
+                try {
+                    autoSaveAbortController.abort();
+                } catch (e) {}
+                autoSaveAbortController = null;
+            }
+        }
+        form._cancelPendingAutoSave = cancelPendingAutoSave;
 
         function saveDraftToServer(data) {
-            if (form.dataset.isRevision === 'true') return;
+            if (
+                form.dataset.isRevision === 'true' ||
+                form.dataset.draftLocked === 'discarding' ||
+                form.dataset.draftLocked === 'submitting'
+            ) {
+                return;
+            }
             const autoSaveUrl = '/forms/permohonan-kontrak/auto-save/';
             const tokenInput = form.querySelector('[name="csrfmiddlewaretoken"]');
             let csrfToken = tokenInput ? tokenInput.value : '';
@@ -6598,6 +6761,23 @@
                     ?.split('=')[1] || '';
             }
 
+            const activeDraftId = form.dataset.currentDraftId
+                || form.querySelector('input[name="draft_id"]')?.value
+                || document.getElementById('activeServerDraftMeta')?.dataset?.draftId
+                || '';
+            const payload = { ...data };
+            if (activeDraftId) {
+                payload.draft_id = activeDraftId;
+            }
+
+            if (autoSaveAbortController) {
+                try {
+                    autoSaveAbortController.abort();
+                } catch (e) {}
+            }
+            const myController = new AbortController();
+            autoSaveAbortController = myController;
+
             fetch(autoSaveUrl, {
                 method: 'POST',
                 headers: {
@@ -6605,13 +6785,23 @@
                     'X-CSRFToken': csrfToken,
                     'X-Requested-With': 'XMLHttpRequest'
                 },
-                body: JSON.stringify(data)
+                body: JSON.stringify(payload),
+                signal: myController.signal
             })
             .then(res => {
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 return res.json();
             })
             .then(resData => {
+                if (autoSaveAbortController === myController) {
+                    autoSaveAbortController = null;
+                }
+                if (
+                    form.dataset.draftLocked === 'discarding' ||
+                    form.dataset.draftLocked === 'submitting'
+                ) {
+                    return;
+                }
                 if (resData.success) {
                     if (resData.ignored) {
                         updateAutoSaveStatus('idle');
@@ -6634,13 +6824,25 @@
                 }
             })
             .catch(err => {
+                if (autoSaveAbortController === myController) {
+                    autoSaveAbortController = null;
+                }
+                if (err && err.name === 'AbortError') {
+                    return;
+                }
                 console.warn('[KontrakDraft] Server auto-save failed, saved in browser:', err);
                 updateAutoSaveStatus('saved_local');
             });
         }
 
         function scheduleSave(e) {
-            if (form.dataset.isRevision === 'true') return;
+            if (
+                form.dataset.isRevision === 'true' ||
+                form.dataset.draftLocked === 'discarding' ||
+                form.dataset.draftLocked === 'submitting'
+            ) {
+                return;
+            }
             // Ignore Step 3 confirmation checkbox toggles to avoid unnecessary background draft writes or re-renders
             if (e && e.target && (e.target.name === 'chk_konfirmasi_data' || e.target.name === 'chk_konfirmasi_preview')) {
                 return;
@@ -6662,8 +6864,21 @@
             updateAutoSaveStatus('saving');
 
             autoSaveTimeout = setTimeout(() => {
+                if (
+                    form.dataset.draftLocked === 'discarding' ||
+                    form.dataset.draftLocked === 'submitting'
+                ) {
+                    return;
+                }
                 try {
                     const data = collectFormData(form);
+                    const activeId = form.dataset.currentDraftId
+                        || form.querySelector('input[name="draft_id"]')?.value
+                        || document.getElementById('activeServerDraftMeta')?.dataset?.draftId
+                        || '';
+                    if (activeId) {
+                        data.draft_id = activeId;
+                    }
                     const meaningfulNow = hasMeaningfulData(data);
                     if (meaningfulNow || hasExistingDraftId) {
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -6830,10 +7045,15 @@
                 }
             }
             if (!e.defaultPrevented && form.dataset.isRevision !== 'true') {
+                form.dataset.draftLocked = 'submitting';
+                if (typeof form._cancelPendingAutoSave === 'function') {
+                    form._cancelPendingAutoSave();
+                }
                 try {
                     localStorage.removeItem(STORAGE_KEY);
                 } catch (err) {}
                 clearWizardStepStorage(form);
+                delete form.dataset.currentDraftId;
             }
         });
 

@@ -1641,8 +1641,9 @@ class DynamicForm(forms.Form):
                 if not re.match(strict_email_regex, email_val):
                     self.add_error("email", "Format email tidak valid (harus menyertakan domain lengkap, contoh: nama@domain.com).")
 
-            # Validasi Wajib Minimal 1 Tier pada Target & Incentive Scheme (Pasal 3)
-            # Cukup memastikan kolom target bulanan dan insentif telah terisi (presence check)
+            # Validasi Wajib Per Baris pada Target & Incentive Scheme (Pasal 3)
+            # Required: target_bulanan (> 0), incentive_pct (0 < x <= 100)
+            # Optional: keterangan; Exclude PPN boolean (default True)
             raw_target = cleaned_data.get("target_incentive") or self.data.get("target_incentive") or ""
             tier_list = []
             if isinstance(raw_target, str):
@@ -1653,21 +1654,65 @@ class DynamicForm(forms.Form):
             elif isinstance(raw_target, list):
                 tier_list = raw_target
 
-            has_filled_tier = False
-            if isinstance(tier_list, list) and len(tier_list) > 0:
-                for t in tier_list:
-                    if isinstance(t, dict):
-                        tb = str(t.get("target_bulanan") if t.get("target_bulanan") is not None else (t.get("target") or "")).strip()
-                        inc = str(t.get("incentive_pct") if t.get("incentive_pct") is not None else (t.get("incentive") or "")).strip()
-                        if tb != "" and inc != "":
-                            has_filled_tier = True
-                            break
+            def _parse_tier_amount(val):
+                if isinstance(val, bool) or val is None:
+                    return 0
+                if isinstance(val, (int, float)):
+                    try:
+                        return int(round(val))
+                    except (ValueError, OverflowError):
+                        return 0
+                digits = re.sub(r"[^\d]", "", str(val))
+                return int(digits) if digits else 0
 
-            if not has_filled_tier:
+            def _parse_tier_pct(val):
+                if isinstance(val, bool) or val is None:
+                    return None
+                if isinstance(val, (int, float)):
+                    try:
+                        f = float(val)
+                        return f if f == f else None
+                    except (ValueError, OverflowError):
+                        return None
+                s = str(val).strip()
+                if not s:
+                    return None
+                s = re.sub(r"[^0-9.,-]", "", s).replace(",", ".")
+                if not s:
+                    return None
+                try:
+                    f = float(s)
+                    return f if f == f else None
+                except ValueError:
+                    return None
+
+            if not isinstance(tier_list, list) or len(tier_list) == 0:
                 self.add_error(
                     "target_incentive",
-                    "Target & Incentive Scheme (Pasal 3) wajib diisi minimal 1 baris.",
+                    "Tambahkan minimal 1 tier Target & Incentive Scheme.",
                 )
+            else:
+                for row_idx, t in enumerate(tier_list, start=1):
+                    if not isinstance(t, dict):
+                        self.add_error(
+                            "target_incentive",
+                            f"Tier {row_idx}: format data Target & Incentive Scheme tidak valid.",
+                        )
+                        continue
+                    missing_msgs = []
+                    tb_raw = t.get("target_bulanan") if "target_bulanan" in t else t.get("target")
+                    inc_raw = t.get("incentive_pct") if "incentive_pct" in t else t.get("incentive")
+                    tb_val = _parse_tier_amount(tb_raw)
+                    inc_val = _parse_tier_pct(inc_raw)
+                    if tb_val <= 0:
+                        missing_msgs.append("Target Bulanan (Rp) (Masukkan nominal lebih dari Rp 0.)")
+                    if inc_val is None or inc_val <= 0 or inc_val > 100:
+                        missing_msgs.append("Incentive (%) (Masukkan persentase lebih dari 0% s.d. 100%.)")
+                    if missing_msgs:
+                        self.add_error(
+                            "target_incentive",
+                            f"Tier {row_idx}: {', '.join(missing_msgs)}.",
+                        )
 
             # Validasi Wajib Minimal 1 Brand Produk (multi-select comma-separated)
             from .company_profiles import parse_brand_list
