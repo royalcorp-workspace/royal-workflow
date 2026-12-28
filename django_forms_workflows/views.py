@@ -4340,6 +4340,20 @@ def release_credit_limit_review_action(request, submission_id):
             messages.error(request, "Keputusan ini hanya untuk tahap ASM / NSM / GM.")
             return redirect("forms_workflows:submission_detail", submission_id=submission.id)
 
+        fd = sync_rcl_total_so_from_nested(submission.form_data)
+        matrix = evaluate_rcl_approval_matrix(fd)
+        desired_meta = {
+            "rcl_target_final_level": matrix["target_final_level"],
+            "rcl_target_final_label": matrix["target_final_label"],
+            "rcl_product_category": matrix["product_category_label"],
+            "rcl_matrix_reason": matrix["matrix_reason"],
+        }
+        orig_fd = submission.form_data or {}
+        if any(fd.get(k) != v for k, v in desired_meta.items()) or fd.get("total_so") != orig_fd.get("total_so"):
+            fd.update(desired_meta)
+            submission.form_data = fd
+            submission.save(update_fields=["form_data"])
+
         pending_task.status = "approved"
         pending_task.completed_by = request.user
         pending_task.completed_at = timezone.now()
@@ -6512,6 +6526,11 @@ def approve_submission(request, task_id):
     workflow_mode = "none"
     current_stage_number = task.stage_number or 1
     workflow = form_def.workflow
+    rcl_ctx = None
+    if form_def and form_def.slug == "release-credit-limit":
+        from .services.release_credit_limit_workflow import get_rcl_review_context
+
+        rcl_ctx = get_rcl_review_context(request.user, submission)
 
     if workflow:
         stages = list(workflow.stages.order_by("order"))
@@ -6527,7 +6546,11 @@ def approve_submission(request, task_id):
             if form_def and form_def.slug == "release-credit-limit":
                 from .services.release_credit_limit_workflow import build_rcl_approval_stages
 
-                rcl_target_level = str((submission.form_data or {}).get("rcl_target_final_level") or "").strip().upper()
+                rcl_target_level = str(
+                    (rcl_ctx or {}).get("matrix", {}).get("target_final_level")
+                    or (submission.form_data or {}).get("rcl_target_final_level")
+                    or ""
+                ).strip().upper()
                 approval_stages, current_stage_number = build_rcl_approval_stages(
                     submission,
                     stages,
@@ -6757,6 +6780,7 @@ def approve_submission(request, task_id):
             "form_data": form_data,
             "form_data_ordered": form_data_ordered,
             "resolved_attachments": resolved_attachments,
+            "rcl_ctx": rcl_ctx,
             # prior approval step responses
             "approval_step_sections": approval_step_sections,
             # custom button label

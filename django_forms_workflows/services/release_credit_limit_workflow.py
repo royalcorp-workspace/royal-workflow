@@ -300,12 +300,12 @@ def evaluate_rcl_approval_matrix(form_data: Optional[dict]) -> dict:
         if total_so <= 30_000_000:
             target_level = "ASM"
             reason = "C1 Foam / Non Woven dengan Total SO <= Rp 30.000.000 berhenti di ASM / BM."
-        elif total_so < 100_000_000:
+        elif total_so <= 100_000_000:
             target_level = "NSM"
-            reason = "C1 Foam / Non Woven dengan Total SO > Rp 30.000.000 s.d. < Rp 100.000.000 sampai NSM."
+            reason = "C1 Foam / Non Woven dengan Total SO > Rp 30.000.000 s.d. <= Rp 100.000.000 sampai NSM."
         else:
             target_level = "GM"
-            reason = "C1 Foam / Non Woven dengan Total SO >= Rp 100.000.000 wajib hingga GM."
+            reason = "C1 Foam / Non Woven dengan Total SO > Rp 100.000.000 wajib hingga GM."
     else:
         # NON_FOAM_SPRINGBED
         if omzet <= 30_000_000:
@@ -461,12 +461,19 @@ def get_rcl_review_context(user, submission, form_data: Optional[dict] = None) -
         )
     )
 
-    # Use stored matrix result if already evaluated by Accounting; otherwise evaluate live if omzet present
+    # Evaluate matrix live for active submissions; preserve stored snapshot only for finalized submissions
+    fd_synced = sync_rcl_total_so_from_nested(fd)
     stored_target = str(fd.get("rcl_target_final_level") or "").strip().upper()
-    matrix = evaluate_rcl_approval_matrix(fd)
-    if stored_target in LEVEL_LABELS:
+    matrix = evaluate_rcl_approval_matrix(fd_synced)
+    if submission.status in ("approved", "rejected", "withdrawn") and stored_target in LEVEL_LABELS:
         matrix["target_final_level"] = stored_target
         matrix["target_final_label"] = fd.get("rcl_target_final_label") or LEVEL_LABELS[stored_target]
+        if stored_target == "ASM":
+            matrix["required_levels"] = ["ACCOUNTING", "ASM"]
+        elif stored_target == "NSM":
+            matrix["required_levels"] = ["ACCOUNTING", "ASM", "NSM"]
+        else:
+            matrix["required_levels"] = ["ACCOUNTING", "ASM", "NSM", "GM"]
         if fd.get("rcl_matrix_reason"):
             matrix["matrix_reason"] = fd.get("rcl_matrix_reason")
 
