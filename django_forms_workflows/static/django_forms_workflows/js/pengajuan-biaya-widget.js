@@ -1216,8 +1216,7 @@
                     return (
                         String(it.nama_item || '').toLowerCase().indexOf(qLow) !== -1 ||
                         String(it.kategori || '').toLowerCase().indexOf(qLow) !== -1 ||
-                        String(it.pic_pusat || '').toLowerCase().indexOf(qLow) !== -1 ||
-                        String(it.kode_coa || '').toLowerCase().indexOf(qLow) !== -1
+                        String(it.pic_pusat || '').toLowerCase().indexOf(qLow) !== -1
                     );
                 }).slice(0, 20);
                 renderSearchResults(localMatches);
@@ -1246,7 +1245,6 @@
         function selectMasterItem(master) {
             var katInfo = getActiveKatInfo(master.kategori);
             var itemPic = master.pic_pusat || (katInfo && katInfo.pic) || 'Rina Kartika';
-            var itemCoa = master.kode_coa || (katInfo && katInfo.kode_coa) || '';
             var existingRows = document.querySelectorAll('#tbody_daftar_barang tr.pb-data-row, #tbody_daftar_jasa tr.pb-data-row');
             if (existingRows.length > 0) {
                 var lockedPic = existingRows[0].dataset.pic || '';
@@ -1267,7 +1265,6 @@
                 nama: master.nama_item || '',
                 kategori: master.kategori || 'ATK',
                 pic: itemPic,
-                kode_coa: itemCoa,
                 deskripsi: '',
                 qty: 1,
                 satuan: master.default_satuan || (master.tipe === 'Jasa' ? 'Kegiatan' : 'Unit'),
