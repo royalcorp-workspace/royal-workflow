@@ -249,17 +249,17 @@ DEFAULT_FROM_EMAIL={{ form_data.default_from_email|default:"Royal Workflow <noti
       </h6>
       <div>
         {% if form_data.test_status == 'Verified' or 'Berhasil' in form_data.test_status %}
-          <span class="badge bg-success text-white px-2.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1 font-monospace" style="font-size: 11.5px;">
+          <span class="badge bg-success text-white px-2 py-1 fw-semibold d-inline-flex align-items-center gap-1 font-monospace" style="font-size: 11.5px;">
             <i class="bi bi-check-circle-fill"></i>
             <span>Koneksi Terverifikasi</span>
           </span>
         {% elif form_data.test_status == 'Pending' or 'Menunggu' in form_data.test_status %}
-          <span class="badge bg-warning text-dark px-2.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1 font-monospace" style="font-size: 11.5px;">
+          <span class="badge bg-warning text-dark px-2 py-1 fw-semibold d-inline-flex align-items-center gap-1 font-monospace" style="font-size: 11.5px;">
             <i class="bi bi-clock-history"></i>
             <span>Menunggu Pengujian</span>
           </span>
         {% else %}
-          <span class="badge bg-danger text-white px-2.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1 font-monospace" style="font-size: 11.5px;">
+          <span class="badge bg-danger text-white px-2 py-1 fw-semibold d-inline-flex align-items-center gap-1 font-monospace" style="font-size: 11.5px;">
             <i class="bi bi-x-circle-fill"></i>
             <span>Gagal / Terkendala</span>
           </span>
@@ -270,16 +270,16 @@ DEFAULT_FROM_EMAIL={{ form_data.default_from_email|default:"Royal Workflow <noti
       <div class="row g-3">
         <div class="col-12 col-md-5">
           <div class="p-3 bg-light rounded border h-100">
-            <div class="smtp-kv-item mb-2.5">
+            <div class="smtp-kv-item mb-3">
               <span class="smtp-kv-label">Status Handshake &amp; Auth</span>
-              <div class="fw-bold text-success d-flex align-items-center gap-1.5 mt-0.5">
+              <div class="fw-bold text-success d-flex align-items-center gap-1 mt-1">
                 <i class="bi bi-patch-check-fill fs-5"></i>
                 <span>{{ form_data.test_status|default:"Berhasil Terverifikasi (Connection Verified)" }}</span>
               </div>
             </div>
             <div class="smtp-kv-item pt-2 border-top">
               <span class="smtp-kv-label">Email Penerima Uji Coba</span>
-              <div class="smtp-kv-value font-monospace fw-semibold text-dark mt-0.5">
+              <div class="smtp-kv-value font-monospace fw-semibold text-dark mt-1">
                 <i class="bi bi-send text-primary me-1"></i>{{ form_data.test_recipient_email|default:"admin@royalcorp.co.id" }}
               </div>
             </div>

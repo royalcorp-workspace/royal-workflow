@@ -47,7 +47,7 @@
                 <ul class="nav flex-column ps-2 mt-1">
                     {% for form_item in cat_data.forms %}
                     <li class="nav-item">
-                        <a class="sidebar-link sidebar-nested-link {% if request.path == form_item.hub_url or form_item.slug in request.path and 'analytics' not in request.path and 'approvals' not in request.path and 'my-submissions' not in request.path %}active{% endif %}"
+                        <a class="sidebar-link sidebar-nested-link {% if request.path == form_item.hub_url or form_item.slug in request.path and 'analytics' not in request.path and 'approvals' not in request.path and 'my-submissions' not in request.path or submission and submission.form_definition.slug == form_item.slug and 'approvals' not in request.path or form_def and form_def.slug == form_item.slug and 'approvals' not in request.path %}active{% endif %}"
                             href="{{ form_item.hub_url }}" title="{{ form_item.name }}">
                             <i class="bi bi-file-earmark-text"></i>
                             <span>{{ form_item.name }}</span>

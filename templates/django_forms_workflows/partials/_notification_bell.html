@@ -10,7 +10,7 @@
     </button>
     <ul class="dropdown-menu dropdown-menu-end shadow-sm border border-light-subtle p-0 mt-2" aria-labelledby="notificationBellDropdown" style="width: 320px; font-size: 13px;">
         <!-- Header -->
-        <li class="d-flex align-items-center justify-content-between px-3 py-2.5 border-bottom bg-light rounded-top">
+        <li class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom bg-light rounded-top">
             <span class="fw-semibold text-dark">Notifications</span>
             {% if unread_notifications_count > 0 %}
                 <span class="badge bg-secondary-subtle text-secondary border fw-medium">{{ unread_notifications_count }} unread</span>
@@ -21,8 +21,8 @@
         <li class="notification-list-body" style="max-height: 280px; overflow-y: auto;">
             {% if recent_notifications %}
                 {% for item in recent_notifications %}
-                <a href="{{ item.url }}" class="dropdown-item px-3 py-2.5 border-bottom text-wrap d-flex align-items-start gap-2">
-                    <i class="bi {{ item.icon }} fs-6 mt-0.5"></i>
+                <a href="{{ item.url }}" class="dropdown-item px-3 py-2 border-bottom text-wrap d-flex align-items-start gap-2">
+                    <i class="bi {{ item.icon }} fs-6 mt-1"></i>
                     <div class="flex-grow-1">
                         <div class="fw-semibold text-dark small">{{ item.title }}</div>
                         <div class="text-secondary small" style="font-size: 11.5px;">{{ item.text }}</div>

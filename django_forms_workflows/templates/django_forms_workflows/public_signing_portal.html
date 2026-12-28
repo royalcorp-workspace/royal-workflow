@@ -365,7 +365,7 @@
                     <span class="text-secondary d-none d-sm-inline" style="opacity: 0.4;">|</span>
                     <span class="text-muted font-monospace d-none d-sm-inline" style="font-size: 12.5px;">{{ nomor_spk }}</span>
                 </div>
-                <div class="d-inline-flex d-sm-none align-items-center gap-1.5">
+                <div class="d-inline-flex d-sm-none align-items-center gap-1">
                     <span class="text-secondary font-monospace" style="font-size: 11px;">
                         Exp: {{ token_obj.token_expiry|date:"d M Y" }}
                     </span>
@@ -390,11 +390,11 @@
     <!-- Main Contract Document Body (Paper Style with Dynamic Auto-Fit Viewport) -->
     <main class="contract-paper-wrapper" style="overflow-x: hidden; width: 100%; padding: 12px 4px calc(90px + var(--sab, 0px));">
         <div class="d-flex align-items-center justify-content-between mx-auto mb-2 px-2" style="max-width: 800px; width: 100%;">
-            <div class="d-flex align-items-center gap-1.5 text-muted small" style="font-size: 11.5px;">
+            <div class="d-flex align-items-center gap-1 text-muted small" style="font-size: 11.5px;">
                 <i class="bi bi-file-earmark-check text-primary"></i>
                 <span>Draf Surat Perjanjian Kerjasama (SPK)</span>
             </div>
-            <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 px-2.5 py-1" onclick="openSpkFullscreen()" style="font-size: 12px;">
+            <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 px-2 py-1" onclick="openSpkFullscreen()" style="font-size: 12px;">
                 <i class="bi bi-arrows-fullscreen"></i>
                 <span>Layar Penuh</span>
             </button>
@@ -430,12 +430,12 @@
     <div class="bottom-action-bar">
         <div class="bottom-action-container">
             <div>
-                <button type="button" class="btn btn-sm btn-subtle-secondary px-3 py-1.5 fw-medium" data-bs-toggle="modal" data-bs-target="#rejectModal">
+                <button type="button" class="btn btn-sm btn-subtle-secondary px-3 py-1 fw-medium" data-bs-toggle="modal" data-bs-target="#rejectModal">
                     Minta Revisi
                 </button>
             </div>
             <div>
-                <button type="button" class="btn btn-sm btn-slate-primary px-4 py-1.5 fw-semibold" onclick="openSignatureModal()">
+                <button type="button" class="btn btn-sm btn-slate-primary px-4 py-1 fw-semibold" onclick="openSignatureModal()">
                     Tanda Tangani SPK
                 </button>
             </div>
@@ -489,7 +489,7 @@
                         <div id="signErrorMessage" class="text-danger small mt-2 d-none" style="font-size: 12px;"></div>
                     </div>
 
-                    <div class="modal-footer border-top px-4 py-2.5 bg-light justify-content-end gap-2">
+                    <div class="modal-footer border-top px-4 py-2 bg-light justify-content-end gap-2">
                         <button type="button" class="btn btn-sm btn-link text-secondary text-decoration-none px-2" data-bs-dismiss="modal">
                             Batal
                         </button>
@@ -532,7 +532,7 @@
                         </div>
                     </div>
 
-                    <div class="modal-footer border-top px-4 py-2.5 bg-light justify-content-end gap-2">
+                    <div class="modal-footer border-top px-4 py-2 bg-light justify-content-end gap-2">
                         <button type="button" class="btn btn-sm btn-link text-secondary text-decoration-none px-2" data-bs-dismiss="modal">
                             Kembali
                         </button>

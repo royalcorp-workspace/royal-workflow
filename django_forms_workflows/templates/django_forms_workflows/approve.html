@@ -109,7 +109,7 @@
 
   {# ── Permission / Informational Alerts ── #}
   {% if is_completed_task %}
-    <div class="alert alert-info border-info d-flex align-items-center gap-2 mb-3 py-2.5 shadow-sm">
+    <div class="alert alert-info border-info d-flex align-items-center gap-2 mb-3 py-2 shadow-sm">
       <i class="bi bi-info-circle-fill text-info fs-5 flex-shrink-0"></i>
       <div class="small">
         <strong>Mode Tinjau (Dokumen Selesai):</strong>
@@ -117,7 +117,7 @@
       </div>
     </div>
   {% elif read_only %}
-    <div class="alert alert-secondary d-flex align-items-center gap-2 mb-3 py-2.5">
+    <div class="alert alert-secondary d-flex align-items-center gap-2 mb-3 py-2">
       <i class="bi bi-eye text-secondary fs-5"></i>
       <div class="small">
         <strong>View-only mode:</strong> You have reviewer permissions on this form. You can examine the submission data and audit history, but decision actions are reserved for assigned approvers.
@@ -126,7 +126,7 @@
   {% endif %}
 
   {% if acting_on_behalf %}
-    <div class="alert alert-warning d-flex align-items-center gap-2 mb-3 py-2.5">
+    <div class="alert alert-warning d-flex align-items-center gap-2 mb-3 py-2">
       <i class="bi bi-shield-check text-warning fs-5"></i>
       <div class="small">
         <strong>Acting on behalf of {{ assignee_display|default:"the assignee" }}:</strong> Your decision will be recorded under your account, with the original assignee logged in the audit trail.
@@ -188,7 +188,7 @@
 
   {% if completed_delegation %}
     <div class="card border-success shadow-sm mb-3">
-      <div class="card-header bg-success-subtle text-success py-2.5 px-3 d-flex align-items-center justify-content-between">
+      <div class="card-header bg-success-subtle text-success py-2 px-3 d-flex align-items-center justify-content-between">
         <div class="fw-bold d-flex align-items-center gap-2">
           <i class="bi bi-check2-circle fs-5"></i> Hasil Telaah &amp; Rekomendasi Staf Delegasi
         </div>
@@ -222,7 +222,7 @@
   {% endif %}
 
   {% if sub_workflow_instance %}
-    <div class="alert alert-info d-flex align-items-center gap-2 mb-3 py-2.5">
+    <div class="alert alert-info d-flex align-items-center gap-2 mb-3 py-2">
       <i class="bi bi-diagram-2 text-info fs-5"></i>
       <div class="small">
         <strong>{{ sub_workflow_instance.label }}:</strong> Approval requested for parent
@@ -479,7 +479,7 @@
   {# ── Public Signing Link Panel for Sales Support Monitoring (Hidden for Direksi Stage 4) ── #}
   {% if signing_token and signing_url and task.workflow_stage.order != 4 %}
     <div class="signing-link-card mb-4">
-      <div class="card-header py-2.5 bg-white border-bottom">
+      <div class="card-header py-2 bg-white border-bottom">
         <div class="d-flex align-items-center justify-content-between w-100 flex-wrap gap-2">
           <div class="d-flex align-items-center gap-2">
             <span class="d-inline-flex align-items-center justify-content-center bg-primary-subtle text-primary rounded-circle" style="width: 28px; height: 28px;">
@@ -494,19 +494,19 @@
           </div>
           <div>
             {% if signing_token.status == 'signed' %}
-              <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 fw-medium" style="font-size: 11.5px;">
+              <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 fw-medium" style="font-size: 11.5px;">
                 <i class="bi bi-check2-circle me-1"></i> Customer Telah Menandatangani
               </span>
             {% elif signing_token.status == 'rejected' %}
-              <span class="badge bg-warning-subtle text-dark border border-warning-subtle px-2.5 py-1.5 fw-medium" style="font-size: 11.5px;">
+              <span class="badge bg-warning-subtle text-dark border border-warning-subtle px-2 py-1 fw-medium" style="font-size: 11.5px;">
                 <i class="bi bi-arrow-return-left me-1"></i> Revisi Diminta Toko
               </span>
             {% elif signing_token.is_expired %}
-              <span class="badge bg-secondary-subtle text-secondary border px-2.5 py-1.5 fw-medium" style="font-size: 11.5px;">
+              <span class="badge bg-secondary-subtle text-secondary border px-2 py-1 fw-medium" style="font-size: 11.5px;">
                 <i class="bi bi-clock-history me-1"></i> Tautan Kedaluwarsa
               </span>
             {% else %}
-              <span class="badge bg-light text-secondary border px-2.5 py-1.5 fw-medium" style="font-size: 11.5px;">
+              <span class="badge bg-light text-secondary border px-2 py-1 fw-medium" style="font-size: 11.5px;">
                 <i class="bi bi-clock me-1"></i> Menunggu Tanda Tangan
               </span>
             {% endif %}
@@ -567,7 +567,7 @@
             </div>
           </div>
         {% else %}
-          <div class="text-muted mt-2 d-flex align-items-center gap-1.5" style="font-size: 11.5px;">
+          <div class="text-muted mt-2 d-flex align-items-center gap-1" style="font-size: 11.5px;">
             <i class="bi bi-info-circle text-primary"></i>
             <span>Tautan di atas wajib dikirimkan ke mitra toko. Setelah mitra membubuhkan tanda tangan digital, status akan terverifikasi dan tombol <strong>Approve</strong> akan aktif.</span>
           </div>
@@ -579,14 +579,14 @@
   {# ── Reference Download Card ONLY for Manual Upload Stage (hides initial inline preview) ── #}
   {% if task.workflow_stage.name == "Menunggu Upload Kontrak Ditandatangani" %}
     <div class="doc-card mb-3" id="manualContractReferenceCard">
-      <div class="doc-card-body py-2.5 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <div class="doc-card-body py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
         <div class="min-w-0">
           <div class="fw-semibold text-dark small">Dokumen Kontrak Awal (Referensi)</div>
           <div class="text-muted" style="font-size: 11.5px;">Unduh draf SPK awal untuk dicetak/ditandatangani sebelum mengunggah salinan final di bawah.</div>
         </div>
         <a href="{% url 'forms_workflows:submission_pdf' submission.id %}?download=1"
            download="SPK_Awal_{{ submission.id }}.pdf"
-           class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1.5 flex-shrink-0"
+           class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 flex-shrink-0"
            id="btnDownloadInitialContract"
            data-no-loading="true">
           <i class="bi bi-download"></i>
@@ -606,7 +606,7 @@
         </div>
         <div class="d-flex align-items-center gap-2">
           {% if signing_token and signing_token.status == 'signed' %}
-            <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 fw-medium" style="font-size: 11px;">
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 fw-medium" style="font-size: 11px;">
               <i class="bi bi-check2-circle me-1"></i> Tanda Tangan Toko Sah
             </span>
           {% endif %}
@@ -678,7 +678,7 @@
           {% if submission.form_definition.slug == 'pengajuan-biaya' and task.workflow_stage and task.workflow_stage.order == 6 %}
             <div class="p-3 mb-4 rounded border border-primary-subtle bg-primary bg-opacity-10">
               <div class="d-flex align-items-center justify-content-between mb-2">
-                <h6 class="fw-bold text-primary mb-0 d-flex align-items-center gap-1.5 small text-uppercase">
+                <h6 class="fw-bold text-primary mb-0 d-flex align-items-center gap-1 small text-uppercase">
                   <i class="bi bi-file-earmark-check-fill"></i>
                   <span>Data Penyandingan Dokumen PWVM (JDE)</span>
                 </h6>
@@ -688,21 +688,21 @@
                 <div class="col-12 col-md-6">
                   <div class="p-2 rounded bg-white border h-100">
                     <div class="text-muted" style="font-size: 11px;">No. Dokumen PWVM (JDE) dari Kasir Cabang</div>
-                    <div class="fw-bold text-primary font-monospace fs-6 mt-0.5">
+                    <div class="fw-bold text-primary font-monospace fs-6 mt-1">
                       {{ submission.form_data.nomor_pwvm|default:submission.form_data.nomor_ppvm|default:"-" }}
                     </div>
                     {% if submission.form_data.realisasi_submitted_at %}
-                      <div class="text-muted mt-0.5" style="font-size: 11px;">Diserahkan: {{ submission.form_data.realisasi_submitted_at }}</div>
+                      <div class="text-muted mt-1" style="font-size: 11px;">Diserahkan: {{ submission.form_data.realisasi_submitted_at }}</div>
                     {% endif %}
                   </div>
                 </div>
                 <div class="col-12 col-md-6">
                   <div class="p-2 rounded bg-white border h-100">
                     <div class="text-muted" style="font-size: 11px;">Nominal Transfer &amp; Referensi Pencairan (Finance)</div>
-                    <div class="fw-bold text-success font-monospace fs-6 mt-0.5">
+                    <div class="fw-bold text-success font-monospace fs-6 mt-1">
                       {% if submission.form_data.nominal_transfer %}{{ submission.form_data.nominal_transfer|rupiah_format }}{% else %}{{ submission.form_data.total_nominal|default:0|rupiah_format }}{% endif %}
                     </div>
-                    <div class="text-muted mt-0.5" style="font-size: 11px;">
+                    <div class="text-muted mt-1" style="font-size: 11px;">
                       Tgl Transfer: <strong>{{ submission.form_data.tanggal_transfer_dana|default:"-" }}</strong>
                       {% if submission.form_data.nomor_referensi_transfer %} &bull; Ref: <span class="font-monospace">{{ submission.form_data.nomor_referensi_transfer }}</span>{% endif %}
                     </div>
@@ -817,7 +817,7 @@
                     <i class="bi bi-file-earmark-pdf-fill text-danger fs-1 d-block mb-2"></i>
                     <div class="fw-semibold text-dark small mb-1" id="contractMobilePdfName" style="overflow-wrap: anywhere; word-break: break-word;">-</div>
                     <div class="text-muted mb-3" style="font-size: 11.5px;" id="contractMobilePdfMeta">Dokumen PDF siap diunggah</div>
-                    <a href="#" target="_blank" rel="noopener" class="btn btn-primary btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-1.5" id="btnOpenMobilePdfPreview" data-no-loading="true">
+                    <a href="#" target="_blank" rel="noopener" class="btn btn-primary btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-1" id="btnOpenMobilePdfPreview" data-no-loading="true">
                       <i class="bi bi-box-arrow-up-right"></i>
                       <span>Buka Pratinjau PDF</span>
                     </a>
@@ -1111,7 +1111,7 @@
           {% if task.workflow_stage and task.workflow_stage.order == 2 and signing_token %}
             {% if signing_token.status != 'signed' %}
               <div class="alert alert-warning p-3 mb-3 d-flex align-items-start gap-3 rounded-2 border border-warning-subtle shadow-sm" style="font-size: 13px; line-height: 1.5; background-color: #fffbeb; color: #92400e;">
-                <div class="flex-shrink-0 mt-0.5">
+                <div class="flex-shrink-0 mt-1">
                   <i class="bi bi-shield-lock-fill fs-5 text-warning"></i>
                 </div>
                 <div class="flex-grow-1">
@@ -1121,7 +1121,7 @@
               </div>
             {% else %}
               <div class="alert alert-success p-3 mb-3 d-flex align-items-start gap-3 rounded-2 border border-success-subtle shadow-sm" style="font-size: 13px; line-height: 1.5; background-color: #f0fdf4; color: #166534;">
-                <div class="flex-shrink-0 mt-0.5">
+                <div class="flex-shrink-0 mt-1">
                   <i class="bi bi-check-circle-fill fs-5 text-success"></i>
                 </div>
                 <div class="flex-grow-1">
@@ -1166,7 +1166,7 @@
                     type="submit"
                     name="decision"
                     value="complete_delegation"
-                    class="btn btn-sm btn-warning text-dark fw-bold px-3 py-2 shadow-sm d-inline-flex align-items-center gap-1.5">
+                    class="btn btn-sm btn-warning text-dark fw-bold px-3 py-2 shadow-sm d-inline-flex align-items-center gap-1">
                     <i class="bi bi-send-check"></i>
                     <span>Selesaikan Telaah &amp; Kirim ke Atasan</span>
                   </button>
@@ -1182,7 +1182,7 @@
                 </a>
               </div>
 
-              <div class="decision-actions-right d-flex align-items-center gap-2.5 flex-grow-1 flex-md-grow-0 justify-content-end flex-wrap">
+              <div class="decision-actions-right d-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0 justify-content-end flex-wrap">
                 {% if not active_delegation and can_act and not read_only %}
                   <button
                     type="button"
@@ -1248,12 +1248,12 @@
   {# ── Catatan Review Tahap Sebelumnya (Dipindahkan ke Bawah Panel Keputusan) ── #}
   {% if approval_step_sections %}
     <div class="doc-card mb-3 shadow-sm border">
-      <div class="doc-card-header bg-light py-2.5 px-3 d-flex align-items-center justify-content-between border-bottom">
+      <div class="doc-card-header bg-light py-2 px-3 d-flex align-items-center justify-content-between border-bottom">
         <div class="d-flex align-items-center gap-2">
           <i class="bi bi-clock-history text-primary fs-5"></i>
           <span class="doc-card-title fw-bold text-dark mb-0" style="font-size: 15px;">Catatan Review Tahap Sebelumnya</span>
         </div>
-        <span class="badge bg-secondary-subtle text-secondary border px-2.5 py-1 font-monospace" style="font-size: 11.5px;">
+        <span class="badge bg-secondary-subtle text-secondary border px-2 py-1 font-monospace" style="font-size: 11.5px;">
           <i class="bi bi-check2-all me-1"></i>{{ approval_step_sections|length }} Tahap Selesai
         </span>
       </div>
@@ -1262,12 +1262,12 @@
           <table class="table table-bordered table-hover table-striped align-middle mb-0" style="font-size: 13px;">
             <thead class="table-light text-secondary border-bottom" style="font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em;">
               <tr>
-                <th class="text-center py-2.5 px-2" style="width: 45px;">#</th>
-                <th class="py-2.5 px-3" style="min-width: 170px;">Tahapan Persetujuan</th>
-                <th class="py-2.5 px-3" style="min-width: 180px;">Reviewer / Approver</th>
-                <th class="text-center py-2.5 px-3" style="width: 130px;">Status</th>
-                <th class="py-2.5 px-3" style="width: 160px;">Waktu Respon</th>
-                <th class="py-2.5 px-3" style="min-width: 250px;">Catatan &amp; Respon</th>
+                <th class="text-center py-2 px-2" style="width: 45px;">#</th>
+                <th class="py-2 px-3" style="min-width: 170px;">Tahapan Persetujuan</th>
+                <th class="py-2 px-3" style="min-width: 180px;">Reviewer / Approver</th>
+                <th class="text-center py-2 px-3" style="width: 130px;">Status</th>
+                <th class="py-2 px-3" style="width: 160px;">Waktu Respon</th>
+                <th class="py-2 px-3" style="min-width: 250px;">Catatan &amp; Respon</th>
               </tr>
             </thead>
             <tbody>
@@ -1353,7 +1353,7 @@
                 <h5 class="modal-title h6 fw-bold text-dark mb-0" id="direkturSignModalLabel">
                   <i class="bi bi-pen me-1 text-primary"></i> Pengesahan SPK &mdash; Tanda Tangan Direktur
                 </h5>
-                <div class="text-muted small mt-0.5" style="font-size: 11.5px;">
+                <div class="text-muted small mt-1" style="font-size: 11.5px;">
                   PIHAK PERTAMA: PT Cemerlang Abadi Mulia (Alvin Steven &mdash; Direktur)
                 </div>
               </div>
@@ -1383,13 +1383,13 @@
                 </button>
               </div>
 
-              <div class="text-muted small mt-2 d-flex align-items-center gap-1.5" style="font-size: 11.5px;">
+              <div class="text-muted small mt-2 d-flex align-items-center gap-1" style="font-size: 11.5px;">
                 <i class="bi bi-shield-check text-success"></i>
                 <span>Setelah menekan Approve, sistem akan langsung memproses approval dan pembubuhan e-Meterai resmi. Mohon tunggu sejenak dan jangan menutup peramban.</span>
               </div>
             </div>
 
-            <div class="modal-footer bg-light border-top d-flex justify-content-between py-2.5">
+            <div class="modal-footer bg-light border-top d-flex justify-content-between py-2">
               <button type="button" class="btn btn-sm btn-outline-secondary rw-btn" data-bs-dismiss="modal">Batal</button>
               <button type="button" id="btnConfirmDirekturSig" class="btn btn-sm btn-primary btn-decision-approve rw-btn">
                 <i class="bi bi-check2-circle"></i>
@@ -1514,7 +1514,7 @@
 
             <!-- Pratinjau Catatan Reviewer (Jika Ada) -->
             <div id="approveModalNoteSection" class="rounded-2 small d-none" style="background: #eff6ff; border-left: 3px solid #3b82f6; color: #1e40af; padding: 10px 14px; margin-top: 14px;">
-              <div class="fw-semibold mb-1 d-flex align-items-center gap-1.5" style="font-size: 11.5px; color: #1d4ed8;">
+              <div class="fw-semibold mb-1 d-flex align-items-center gap-1" style="font-size: 11.5px; color: #1d4ed8;">
                 <i class="bi bi-chat-left-quote-fill"></i>
                 <span>Catatan Reviewer:</span>
               </div>
@@ -1553,8 +1553,8 @@
             </div>
 
             <div class="modal-body p-3 p-md-4">
-              <div class="alert alert-warning py-2.5 px-3 small d-flex align-items-start gap-2 mb-3 rounded-2">
-                <i class="bi bi-info-circle-fill mt-0.5 flex-shrink-0 text-warning fs-6"></i>
+              <div class="alert alert-warning py-2 px-3 small d-flex align-items-start gap-2 mb-3 rounded-2">
+                <i class="bi bi-info-circle-fill mt-1 flex-shrink-0 text-warning fs-6"></i>
                 <div style="font-size: 13px; line-height: 1.45;">
                   Pengajuan akan dialirkan mundur ke <strong>Admin Sales Cabang ({% if submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}Pemohon{% endif %})</strong>. Tiket <strong>tidak dihapus</strong> melainkan dibuka kembali untuk diperbaiki sebelum masuk kembali ke Tahap 1.
                 </div>
@@ -1580,7 +1580,7 @@
               </div>
             </div>
 
-            <div class="modal-footer bg-light border-top py-2.5 px-3 d-flex justify-content-between">
+            <div class="modal-footer bg-light border-top py-2 px-3 d-flex justify-content-between">
               <button type="button" class="btn btn-sm btn-outline-secondary rw-btn" data-bs-dismiss="modal">
                 Batal
               </button>
@@ -1613,8 +1613,8 @@
             </div>
 
             <div class="modal-body p-3 p-md-4">
-              <div class="alert alert-danger py-2.5 px-3 small d-flex align-items-start gap-2 mb-3 rounded-2">
-                <i class="bi bi-exclamation-octagon-fill mt-0.5 flex-shrink-0 text-danger fs-6"></i>
+              <div class="alert alert-danger py-2 px-3 small d-flex align-items-start gap-2 mb-3 rounded-2">
+                <i class="bi bi-exclamation-octagon-fill mt-1 flex-shrink-0 text-danger fs-6"></i>
                 <div style="font-size: 13px; line-height: 1.45;">
                   <strong>Perhatian:</strong> Penolakan bersifat <strong>final</strong>. Status pengajuan akan berubah menjadi <strong>Ditolak</strong>, proses approval dihentikan, dan tidak dapat dilanjutkan kembali pada alur ini. Gunakan <em>Kembalikan Revisi</em> jika pengajuan masih dapat diperbaiki.
                 </div>
@@ -1640,9 +1640,9 @@
               </div>
             </div>
 
-            <div class="modal-footer bg-light border-top py-2.5 px-3 d-flex justify-content-between">
+            <div class="modal-footer bg-light border-top py-2 px-3 d-flex justify-content-between">
               <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-dismiss="modal">Batal</button>
-              <button type="submit" id="btnConfirmFinalReject" class="btn btn-sm btn-danger px-3.5 fw-semibold d-inline-flex align-items-center gap-1.5" disabled>
+              <button type="submit" id="btnConfirmFinalReject" class="btn btn-sm btn-danger px-3 fw-semibold d-inline-flex align-items-center gap-1" disabled>
                 <i class="bi bi-x-circle"></i>
                 <span>Ya, Tolak Pengajuan</span>
               </button>
@@ -1668,8 +1668,8 @@
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
             <div class="modal-body p-3 p-md-4">
-              <div class="alert alert-info py-2.5 px-3 small d-flex align-items-start gap-2 mb-3 rounded-2">
-                <i class="bi bi-info-circle-fill mt-0.5 flex-shrink-0 text-info fs-6"></i>
+              <div class="alert alert-info py-2 px-3 small d-flex align-items-start gap-2 mb-3 rounded-2">
+                <i class="bi bi-info-circle-fill mt-1 flex-shrink-0 text-info fs-6"></i>
                 <div style="font-size: 13px; line-height: 1.45;">
                   Tugas akan masuk ke inbox staf terpilih untuk telaah awal / verifikasi berkas. Setelah staf menyelesaikan telaah, tugas akan kembali ke Anda untuk persetujuan akhir &amp; E-Signature.
                 </div>
@@ -1700,9 +1700,9 @@
                   placeholder="Contoh: Mohon verifikasi kelengkapan nota belanja kantor, rincian biaya, dan kesesuaian plafon anggaran sebelum saya approve..."></textarea>
               </div>
             </div>
-            <div class="modal-footer bg-light border-top py-2.5 px-3 d-flex justify-content-between">
+            <div class="modal-footer bg-light border-top py-2 px-3 d-flex justify-content-between">
               <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-dismiss="modal">Batal</button>
-              <button type="submit" class="btn btn-sm btn-primary px-3.5 fw-semibold d-inline-flex align-items-center gap-1.5">
+              <button type="submit" class="btn btn-sm btn-primary px-3 fw-semibold d-inline-flex align-items-center gap-1">
                 <i class="bi bi-send-fill"></i>
                 <span>Kirim Delegasi ke Staf</span>
               </button>

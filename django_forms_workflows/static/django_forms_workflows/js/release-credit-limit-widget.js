@@ -339,7 +339,7 @@
 
             const statusEl = document.createElement('div');
             statusEl.id = 'rclJdeStatus';
-            statusEl.className = 'jde-lookup-alert alert small mt-2 mb-0 py-1.5 px-2.5';
+            statusEl.className = 'jde-lookup-alert alert small mt-2 mb-0 py-1 px-2';
             statusEl.style.display = 'none';
             ig.parentNode.appendChild(statusEl);
 
@@ -389,7 +389,7 @@
                 if (!code) {
                     if (force) {
                         statusEl.style.display = 'block';
-                        statusEl.className = 'jde-lookup-alert alert alert-warning small mt-2 mb-0 py-1.5 px-2.5';
+                        statusEl.className = 'jde-lookup-alert alert alert-warning small mt-2 mb-0 py-1 px-2';
                         statusEl.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i> Silakan masukkan Kode Customer JDE (contoh: 100228).';
                     }
                     return;
@@ -413,7 +413,7 @@
                 lookupBtn.disabled = true;
                 lookupBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mencari...';
                 statusEl.style.display = 'block';
-                statusEl.className = 'jde-lookup-alert alert alert-light border small mt-2 mb-0 py-1.5 px-2.5 text-muted';
+                statusEl.className = 'jde-lookup-alert alert alert-light border small mt-2 mb-0 py-1 px-2 text-muted';
                 statusEl.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mencari data customer di JDE...';
 
                 try {
@@ -436,14 +436,14 @@
                         if (c.no_telepon) {
                             setFieldVal('no_telepon', formatIndonesianMobile(c.no_telepon));
                         }
-                        statusEl.className = 'jde-lookup-alert alert alert-success small mt-2 mb-0 py-1.5 px-2.5';
+                        statusEl.className = 'jde-lookup-alert alert alert-success small mt-2 mb-0 py-1 px-2';
                         statusEl.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> Data JDE ditemukan: <strong>${c.nama_toko || code}</strong>${c.kota ? ' (' + c.kota + ')' : ''}`;
                         clearJdeFieldValidationError();
                         refreshClNumberPreview(true);
                     } else {
                         if (addrInputEl) addrInputEl.value = '';
                         resetClNumberPreview(noPengajuanInput);
-                        statusEl.className = 'jde-lookup-alert alert alert-warning small mt-2 mb-0 py-1.5 px-2.5';
+                        statusEl.className = 'jde-lookup-alert alert alert-warning small mt-2 mb-0 py-1 px-2';
                         statusEl.innerHTML = `<i class="bi bi-info-circle me-1"></i> ${data.message || 'Customer tidak ditemukan di JDE, silakan isi manual.'}`;
                     }
                 } catch (err) {
@@ -452,7 +452,7 @@
                     if (activeJdeAbort !== myJdeController || seq !== latestJdeSeq) return;
                     if (addrInputEl) addrInputEl.value = '';
                     resetClNumberPreview(noPengajuanInput);
-                    statusEl.className = 'jde-lookup-alert alert alert-danger small mt-2 mb-0 py-1.5 px-2.5';
+                    statusEl.className = 'jde-lookup-alert alert alert-danger small mt-2 mb-0 py-1 px-2';
                     statusEl.innerHTML = timedOut
                         ? '<i class="bi bi-clock-history me-1"></i> Permintaan ke layanan JDE timeout (&gt; 15 detik). Silakan coba lagi atau isi manual.'
                         : '<i class="bi bi-x-circle me-1"></i> Gagal menghubungi layanan JDE. Silakan isi manual.';
@@ -491,7 +491,7 @@
                 onBlocked: function () {
                     clearTimeout(jdeBlockedTimer);
                     statusEl.style.display = 'block';
-                    statusEl.className = 'jde-lookup-alert alert alert-warning small mt-2 mb-0 py-1.5 px-2.5';
+                    statusEl.className = 'jde-lookup-alert alert alert-warning small mt-2 mb-0 py-1 px-2';
                     statusEl.innerHTML = '<i class="bi bi-shield-exclamation me-1"></i> Kode Customer (JDE) hanya boleh diisi angka (0-9).';
                     jdeBlockedTimer = setTimeout(() => {
                         if (statusEl.classList.contains('alert-warning') && statusEl.textContent.includes('hanya boleh diisi angka')) {

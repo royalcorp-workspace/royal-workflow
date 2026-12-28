@@ -213,10 +213,10 @@
             const badgeStatus = form.querySelector('#badgeSupportStatus');
             if (badgeStatus) {
                 if (isSupport) {
-                    badgeStatus.className = 'badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1.5 small fw-semibold';
+                    badgeStatus.className = 'badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 small fw-semibold';
                     badgeStatus.innerHTML = '<i class="bi bi-stars me-1"></i> Sales Support (13 Pasal: Pasal 4 Aktif)';
                 } else {
-                    badgeStatus.className = 'badge bg-light text-secondary border px-2.5 py-1.5 small fw-medium';
+                    badgeStatus.className = 'badge bg-light text-secondary border px-2 py-1 small fw-medium';
                     badgeStatus.innerHTML = '<i class="bi bi-shield-check me-1 text-success"></i> Standar (12 Pasal Baku)';
                 }
             }
@@ -615,7 +615,7 @@
             progressContainer.innerHTML = `
                 <div class="stepper-top-bar d-flex align-items-center justify-content-between mb-2">
                     <span class="text-muted small fw-medium" id="stepperStepCounter">Langkah 1 dari 3</span>
-                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1 small fw-semibold" id="stepperStepTitle">Informasi Toko & Partner</span>
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 small fw-semibold" id="stepperStepTitle">Informasi Toko & Partner</span>
                 </div>
                 <div class="progress" style="height: 8px; border-radius: 4px; background-color: #f1f5f9; overflow: hidden;">
                     <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar"
@@ -4466,7 +4466,7 @@
                         </label>
                     </div>
                     <div>
-                        <span class="badge bg-light text-secondary border px-2.5 py-1.5 small fw-medium" id="badgeSupportStatus">
+                        <span class="badge bg-light text-secondary border px-2 py-1 small fw-medium" id="badgeSupportStatus">
                             <i class="bi bi-shield-check me-1 text-success"></i> Standar (12 Pasal Baku)
                         </span>
                     </div>
@@ -4872,10 +4872,10 @@
             const badgeStatus = card0.querySelector('#badgeSupportStatus');
             if (badgeStatus) {
                 if (isSupport) {
-                    badgeStatus.className = 'badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1.5 small fw-semibold';
+                    badgeStatus.className = 'badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 small fw-semibold';
                     badgeStatus.innerHTML = '<i class="bi bi-stars me-1"></i> Sales Support (13 Pasal: Pasal 4 Aktif)';
                 } else {
-                    badgeStatus.className = 'badge bg-light text-secondary border px-2.5 py-1.5 small fw-medium';
+                    badgeStatus.className = 'badge bg-light text-secondary border px-2 py-1 small fw-medium';
                     badgeStatus.innerHTML = '<i class="bi bi-shield-check me-1 text-success"></i> Standar (12 Pasal Baku)';
                 }
             }

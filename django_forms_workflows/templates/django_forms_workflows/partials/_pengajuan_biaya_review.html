@@ -249,9 +249,9 @@
           </div>
         </div>
         <div class="col-12 col-md-5 text-md-end">
-          <div class="d-flex flex-wrap gap-1.5 justify-content-md-end">
+          <div class="d-flex flex-wrap gap-1 justify-content-md-end">
             {% if can_view_pwvm_section and form_data.nomor_ppvm %}
-              <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 fw-bold font-monospace" style="font-size: 12px;">
+              <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 fw-bold font-monospace" style="font-size: 12px;">
                 <i class="bi bi-receipt me-1"></i>PWVM: {{ form_data.nomor_ppvm }}
               </span>
             {% endif %}
@@ -291,7 +291,7 @@
               <div class="biaya-kv-item">
                 <span class="biaya-kv-label">Tanggal Pengajuan</span>
                 <div class="biaya-kv-value font-monospace fw-semibold text-dark">
-                  <i class="bi bi-calendar-event text-primary me-1"></i>{{ form_data.tanggal_pengajuan|default:submission.created_at|date:"Y-m-d" }}
+                  {{ form_data.tanggal_pengajuan|default:submission.created_at|date:"Y-m-d" }}
                 </div>
               </div>
             </div>
@@ -299,7 +299,7 @@
               <div class="biaya-kv-item">
                 <span class="biaya-kv-label">Cabang</span>
                 <div class="biaya-kv-value fw-semibold text-dark">
-                  <i class="bi bi-geo-alt-fill text-danger me-1"></i>{{ form_data.cabang|default:"Kantor Pusat / Holding" }}
+                  {{ form_data.cabang|default:"Kantor Pusat / Holding" }}
                 </div>
               </div>
             </div>
@@ -316,7 +316,7 @@
             </div>
             <div class="col-sm-6 col-lg-4">
               <div class="biaya-kv-item">
-                <span class="biaya-kv-label">PIC (Mapping Sistem)</span>
+                <span class="biaya-kv-label">PIC Pusat</span>
                 <div class="biaya-kv-value fw-semibold text-dark">
                   <i class="bi bi-person-badge-fill text-success me-1"></i>{{ form_data.pic|default:"Operasional & Umum" }}
                 </div>
@@ -535,7 +535,7 @@
             <div class="{% if 'virtual account' in metode_low or 'va' in metode_low or 'cash' in metode_low or 'kas kecil' in metode_low or 'tunai' in metode_low %}col-md-6{% else %}col-md-4{% endif %}">
               <div class="biaya-kv-item">
                 <span class="biaya-kv-label">Metode Pembayaran</span>
-                <div class="fw-bold text-dark mt-0.5">
+                <div class="fw-bold text-dark mt-1">
                   <i class="bi bi-cash-stack text-success me-1"></i>{{ form_data.metode_pembayaran|default:"Transfer Rekening Bank" }}
                 </div>
               </div>
@@ -544,7 +544,7 @@
             <div class="col-md-6">
               <div class="biaya-kv-item">
                 <span class="biaya-kv-label">Nomor Virtual Account</span>
-                <div class="fw-semibold text-dark mt-0.5 font-monospace">
+                <div class="fw-semibold text-dark mt-1 font-monospace">
                   <i class="bi bi-credit-card text-secondary me-1"></i>{{ form_data.nama_bank|default:form_data.nomor_rekening|default:"-" }}
                 </div>
               </div>
@@ -553,7 +553,7 @@
             <div class="col-md-4">
               <div class="biaya-kv-item">
                 <span class="biaya-kv-label">Nama Bank</span>
-                <div class="fw-semibold text-dark mt-0.5">
+                <div class="fw-semibold text-dark mt-1">
                   <i class="bi bi-building text-secondary me-1"></i>{{ form_data.nama_bank|default:"-" }}
                 </div>
               </div>
@@ -561,7 +561,7 @@
             <div class="col-md-4">
               <div class="biaya-kv-item">
                 <span class="biaya-kv-label">Nomor Rekening Tujuan</span>
-                <div class="biaya-code-badge mt-0.5">
+                <div class="biaya-code-badge mt-1">
                   <i class="bi bi-credit-card text-secondary"></i>
                   <span>{{ form_data.nomor_rekening|default:"(Opsional / Tidak diisi)" }}</span>
                 </div>
@@ -615,7 +615,7 @@
                             <span class="badge bg-secondary-subtle text-secondary px-2 py-1" style="font-size: 10.5px;">Berkas Tidak Ada</span>
                           {% else %}
                             <button type="button"
-                                    class="btn btn-sm btn-outline-primary text-nowrap px-2.5 py-1 flex-shrink-0"
+                                    class="btn btn-sm btn-outline-primary text-nowrap px-2 py-1 flex-shrink-0"
                                     style="font-size: 11px;"
                                     onclick="openBiayaFullPagePreview('{% if file_url %}{{ file_url }}{% else %}{{ file_path|storage_url }}{% endif %}', '{{ lamp.nama|default:"Dokumen Lampiran"|escapejs }}', '{{ fname|escapejs }}', '{{ ctype|escapejs }}')">
                               <i class="bi bi-arrows-fullscreen me-1"></i>Perbesar
@@ -649,7 +649,7 @@
                             <div class="text-center text-muted py-4 px-2">
                               <i class="bi bi-file-earmark-arrow-down fs-2 d-block mb-1 text-secondary"></i>
                               <div class="small fw-semibold text-dark">{{ lamp.filename|default:lamp.path }}</div>
-                              <div class="small" style="font-size: 11px;">Preview inline tidak tersedia untuk format ini. Klik <strong>Buka</strong> untuk melihat atau mengunduh file.</div>
+                              <div class="small" style="font-size: 11px;">Preview tidak tersedia untuk format ini. Klik <strong>Perbesar</strong> untuk melihat atau mengunduh file.</div>
                             </div>
                           {% endif %}
                         {% else %}
@@ -672,7 +672,7 @@
                       <span class="text-muted" style="font-size: 11px;">Berkas Terlampir</span>
                     </div>
                   </div>
-                  <a href="{{ form_data.dokumen_pendukung|storage_url }}" download class="btn btn-sm btn-outline-secondary px-2.5 py-1 text-nowrap" style="font-size: 11px;">
+                  <a href="{{ form_data.dokumen_pendukung|storage_url }}" download class="btn btn-sm btn-outline-secondary px-2 py-1 text-nowrap" style="font-size: 11px;">
                     <i class="bi bi-download me-1"></i>Unduh
                   </a>
                 </div>
@@ -682,7 +682,7 @@
                   {% elif '.pdf' in dok_low %}
                     <iframe src="{{ form_data.dokumen_pendukung|storage_url }}#toolbar=1&navpanes=0" class="w-100 rounded border bg-white" style="height: 460px; border: 0;" title="Preview Lampiran PDF"></iframe>
                   {% else %}
-                    <div class="text-muted small py-3">Klik <strong>Buka</strong> untuk melihat atau mengunduh berkas.</div>
+                    <div class="text-muted small py-3">Klik <strong>Unduh</strong> untuk melihat berkas.</div>
                   {% endif %}
                 </div>
               </div>
@@ -720,23 +720,23 @@
                 <div class="d-flex align-items-center justify-content-between mb-2">
                   <span class="biaya-kv-label"><i class="bi bi-send-check text-success me-1"></i>Status Pencairan Dana (Finance)</span>
                   {% if form_data.status_transfer_dana == 'Berhasil' or form_data.status_transfer_dana == 'Sudah Ditransfer' or submission.current_stage_order > 4 or submission.status == 'approved' %}
-                    <span class="badge bg-success text-white font-monospace" style="font-size: 10px;">BERHASIL / CAIR</span>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 11px;">Sudah Ditransfer</span>
                   {% elif form_data.status_transfer_dana == 'Gagal' %}
-                    <span class="badge bg-danger text-white font-monospace" style="font-size: 10px;">PENCAIRAN GAGAL / ULANG</span>
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 11px;">Pencairan Gagal</span>
                   {% else %}
-                    <span class="badge bg-secondary font-monospace" style="font-size: 10px;">PENDING PENCAIRAN</span>
+                    <span class="badge bg-light text-secondary border" style="font-size: 11px;">Menunggu Pencairan</span>
                   {% endif %}
                 </div>
                 <div class="small text-dark mt-1">
                   Metode Pencairan: <strong>{{ form_data.metode_pembayaran|default:"-" }}</strong>
                 </div>
-                <div class="small text-dark mt-0.5">
+                <div class="small text-dark mt-1">
                   Tanggal Pencairan: <strong>{{ form_data.tanggal_transfer_dana|default:"-" }}</strong>
                 </div>
-                <div class="small text-dark mt-0.5">
+                <div class="small text-dark mt-1">
                   Nominal Transfer: <strong class="font-monospace text-success">{% if form_data.nominal_transfer %}{{ form_data.nominal_transfer|rupiah_format }}{% else %}-{% endif %}</strong>
                 </div>
-                <div class="small text-dark mt-0.5">
+                <div class="small text-dark mt-1">
                   {% with metode_low=form_data.metode_pembayaran|default:""|lower %}
                     {% if 'kas kecil' in metode_low or 'petty cash' in metode_low or 'tunai' in metode_low or 'cash' in metode_low %}
                       No. Bukti Kas / Cash:
@@ -757,11 +757,11 @@
                 <div class="d-flex align-items-center justify-content-between mb-2">
                   <span class="biaya-kv-label"><i class="bi bi-receipt text-primary me-1"></i>Dokumen PWVM (JDE) &amp; Realisasi</span>
                   {% if submission.status == 'approved' %}
-                    <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace" style="font-size: 10px;">PWVM TERCOCOKKAN SAH</span>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 11px;">PWVM Terverifikasi</span>
                   {% elif submission.current_stage_order >= 5 %}
-                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace" style="font-size: 10px;">TAHAP REALISASI / CLOSING</span>
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 11px;">Tahap Realisasi</span>
                   {% else %}
-                    <span class="badge bg-light text-muted border font-monospace" style="font-size: 10px;">MENUNGGU PENCAIRAN</span>
+                    <span class="badge bg-light text-muted border" style="font-size: 11px;">Menunggu Pencairan</span>
                   {% endif %}
                 </div>
                 {% if not form_data.nomor_ppvm and submission.current_stage_order == 5 and submission.submitter == user or not form_data.nomor_ppvm and submission.current_stage_order == 5 and user.is_superuser %}
@@ -776,7 +776,7 @@
                       </label>
                       <input type="text" name="nomor_ppvm" id="id_nomor_ppvm" class="form-control form-control-sm font-monospace fw-semibold" placeholder="Contoh: PWVM-2026-00123" value="{{ form_data.nomor_ppvm|default:'' }}" required>
                     </div>
-                    <button type="submit" class="btn btn-primary btn-sm fw-semibold w-100 d-inline-flex align-items-center justify-content-center gap-1.5 shadow-sm">
+                    <button type="submit" class="btn btn-primary btn-sm fw-semibold w-100 d-inline-flex align-items-center justify-content-center gap-1 shadow-sm">
                       <i class="bi bi-send-check"></i>
                       <span>Submit</span>
                     </button>
@@ -804,7 +804,7 @@
                   <div class="mt-2 pt-2 border-top">
                     <div class="d-flex align-items-center justify-content-between mb-1.5">
                       <span class="text-muted small"><i class="bi bi-paperclip me-1"></i>Bukti Nota Closing:</span>
-                      <a href="{{ form_data.lampiran_realisasi|storage_url }}" download class="btn btn-xs btn-outline-secondary py-0.5 px-2" style="font-size: 11px;">
+                      <a href="{{ form_data.lampiran_realisasi|storage_url }}" download class="btn btn-xs btn-outline-secondary py-1 px-2" style="font-size: 11px;">
                         <i class="bi bi-download me-1"></i>Unduh Nota
                       </a>
                     </div>
@@ -824,7 +824,7 @@
   {% if form_data.delegation_history %}
     <div class="card border rounded-3 mb-3 p-3 bg-white">
       <div class="w-100">
-              <h6 class="fw-bold text-dark small mb-2 d-flex align-items-center gap-1.5">
+              <h6 class="fw-bold text-dark small mb-2 d-flex align-items-center gap-1">
                 <i class="bi bi-person-gear text-primary"></i>
                 <span>Riwayat Telaah Delegasi Staf (HRMS Sub-Review):</span>
               </h6>
