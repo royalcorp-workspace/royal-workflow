@@ -1,73 +1,80 @@
 {% extends 'django_forms_workflows/base.html' %}
+{% load static %}
 
-{% block title %}Resubmit – {{ submission.form_definition.name }} - {{ site_name }}{% endblock %}
+{% block title %}Confirm Resubmission #{{ submission.id }} — {{ submission.form_definition.name }} - {{ site_name }}{% endblock %}
 
-{% block content %}
-<div class="row">
-    <div class="col-lg-6 mx-auto">
-        <div class="card">
-            <div class="card-header bg-info text-white">
-                <h5 class="mb-0">
-                    <i class="bi bi-arrow-repeat"></i> Resubmit Form
-                </h5>
-            </div>
-            <div class="card-body">
-                <p>
-                    Would you like to start a new submission for
-                    <strong>{{ submission.form_definition.name }}</strong>
-                    pre-filled with the data from your previous
-                    {% if submission.status == 'rejected' %}
-                        <span class="badge bg-danger">Rejected</span>
-                    {% else %}
-                        <span class="badge bg-secondary">Withdrawn</span>
-                    {% endif %}
-                    submission?
-                </p>
-
-                <div class="alert alert-secondary">
-                    <strong>Original submission:</strong> #{{ submission.id }}<br>
-                    {% if submission.submitted_at %}
-                        <strong>Submitted:</strong> {{ submission.submitted_at|date:"Y-m-d H:i" }}<br>
-                    {% endif %}
-                    <strong>Status:</strong> {{ submission.get_status_display }}
-                </div>
-
-                {% if existing_draft %}
-                <div class="alert alert-warning">
-                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                    <strong>Heads up:</strong> You already have a draft in progress for this
-                    form. Confirming will <strong>replace that draft</strong> with the data
-                    from submission #{{ submission.id }}.
-                </div>
-                {% endif %}
-
-                <p class="text-muted small">
-                    <i class="bi bi-info-circle me-1"></i>
-                    Your previous answers will be pre-filled so you only need to correct
-                    what was wrong. File attachments are not carried over and must be
-                    re-uploaded. You can still edit any field before submitting.
-                </p>
-
-                <form method="post">
-                    {% csrf_token %}
-                    <div class="d-grid gap-2 d-md-block">
-                        <button type="submit" class="btn btn-info text-white">
-                            <i class="bi bi-arrow-repeat"></i>
-                            {% if existing_draft %}
-                                Yes, Replace Draft &amp; Pre-fill
-                            {% else %}
-                                Yes, Create Pre-filled Draft
-                            {% endif %}
-                        </button>
-                        <a href="{% url 'forms_workflows:submission_detail' submission.id %}"
-                           class="btn btn-outline-secondary">
-                            <i class="bi bi-arrow-left"></i> Cancel
-                        </a>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
+{% block topbar_title %}
+  <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="text-decoration-none text-muted">{{ submission.form_definition.name }}</a>
+  <span class="crumb-sep">/</span>
+  <a href="{% url 'forms_workflows:submission_detail' submission.id %}" class="text-decoration-none text-muted">#{{ submission.id }}</a>
+  <span class="crumb-sep">/</span>
+  <span class="crumb-current">Resubmit</span>
 {% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/confirmation-dialogs.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="confirm-dialog-wrapper max-w-lg mx-auto w-100 px-3">
+  <div class="confirm-card p-4 p-md-5 my-4">
+    {# Dialog Header #}
+    <div class="mb-3">
+      <h1 class="h5 fw-bold text-dark mb-1" style="font-size: 1.25rem;">Confirm Resubmission</h1>
+      <p class="text-secondary small mb-0">Create a pre-filled submission draft from #{{ submission.id }}</p>
+    </div>
+
+    {# Body Content: Summary & Consequences #}
+    <div class="confirm-details-box">
+      <div class="confirm-kv-row">
+        <span class="confirm-kv-label">Form Definition</span>
+        <span class="confirm-kv-value">{{ submission.form_definition.name }}</span>
+      </div>
+      <div class="confirm-kv-row">
+        <span class="confirm-kv-label">Original Reference</span>
+        <span class="confirm-kv-value">#{{ submission.id }}</span>
+      </div>
+      <div class="confirm-kv-row">
+        <span class="confirm-kv-label">Current Status</span>
+        <span class="confirm-kv-value">{{ submission.get_status_display }}</span>
+      </div>
+      {% if submission.submitted_at %}
+      <div class="confirm-kv-row">
+        <span class="confirm-kv-label">Date Submitted</span>
+        <span class="confirm-kv-value">{{ submission.submitted_at|date:"Y-m-d H:i" }}</span>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if existing_draft %}
+    <div class="confirm-warning-note mb-3">
+      <div class="fw-semibold mb-1 text-dark">Active Draft Exists</div>
+      <div>
+        You currently have an existing draft in progress for this form. Confirming will overwrite that draft with pre-filled values from submission <strong>#{{ submission.id }}</strong>.
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="confirm-info-note mb-4">
+      <div class="fw-semibold mb-1 text-dark">Pre-filled Workflow</div>
+      <div>
+        A new draft will be initialized with your previous responses so you can quickly amend the requested changes. Please note that file attachments must be re-uploaded.
+      </div>
+    </div>
+
+    {# Unified Action Bar #}
+    <form method="post">
+      {% csrf_token %}
+      <div class="confirm-actions-bar d-flex flex-column-reverse flex-sm-row align-items-stretch align-items-sm-center justify-content-between gap-2 mt-4 pt-3 border-top">
+        <a href="{% url 'forms_workflows:submission_detail' submission.id %}" class="btn btn-outline-secondary btn-sm">
+          Cancel
+        </a>
+        <button type="submit" class="btn btn-dark btn-sm d-inline-flex align-items-center justify-content-center gap-1" style="background-color: #0f172a; border-color: #0f172a;">
+          <i class="bi bi-arrow-repeat"></i>
+          <span>{% if existing_draft %}Replace Draft &amp; Pre-fill{% else %}Create Pre-filled Draft{% endif %}</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

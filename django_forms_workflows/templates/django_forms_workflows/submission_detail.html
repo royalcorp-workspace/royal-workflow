@@ -391,12 +391,12 @@
             {% if pdf and pdf != 'none' and submission.form_definition.slug != 'release-credit-limit' %}
               {% if pdf == 'anytime' and submission.status != 'draft' or pdf == 'post_approval' and submission.status == 'approved' or can_approve_pdf and submission.status != 'draft' %}
                 {% if submission.form_definition.slug == 'pengajuan-biaya' %}
-                  <a href="{% url 'forms_workflows:submission_pdf' submission.id %}Pengajuan_Biaya_{{ submission.id }}.pdf" target="_blank" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center justify-content-center gap-1.5 flex-grow-1 flex-md-grow-0" style="white-space: nowrap;" title="Cetak Dokumen Pengajuan Biaya (PDF)">
+                  <a href="{% url 'forms_workflows:submission_pdf' submission.id %}Pengajuan_Biaya_{{ submission.id }}.pdf" target="_blank" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center justify-content-center gap-1 flex-grow-1 flex-md-grow-0" style="white-space: nowrap;" title="Cetak Dokumen Pengajuan Biaya (PDF)">
                     <i class="bi bi-printer-fill text-danger"></i>
                     <span>Cetak Dokumen (PDF)</span>
                   </a>
                 {% else %}
-                  <a href="{% url 'forms_workflows:submission_pdf' submission.id %}SPK_Submission_{{ submission.id }}.pdf" target="_blank" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center justify-content-center gap-1.5 flex-grow-1 flex-md-grow-0" style="white-space: nowrap;" title="Cetak Dokumen (PDF)">
+                  <a href="{% url 'forms_workflows:submission_pdf' submission.id %}SPK_Submission_{{ submission.id }}.pdf" target="_blank" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center justify-content-center gap-1 flex-grow-1 flex-md-grow-0" style="white-space: nowrap;" title="Cetak Dokumen (PDF)">
                     <i class="bi bi-printer-fill text-danger"></i>
                     <span>Cetak Dokumen (PDF)</span>
                   </a>
@@ -407,7 +407,7 @@
           {% if can_push_notification %}
             <button type="button" 
                     id="btnPushNotifTrigger"
-                    class="btn btn-sm btn-outline-warning text-dark d-inline-flex align-items-center justify-content-center gap-1.5 flex-grow-1 flex-md-grow-0"
+                    class="btn btn-sm btn-outline-warning text-dark d-inline-flex align-items-center justify-content-center gap-1 flex-grow-1 flex-md-grow-0"
                     data-bs-toggle="modal" 
                     data-bs-target="#pushNotificationModal"
                     data-cooldown-remaining="{{ push_cooldown_remaining|default:0 }}"
@@ -420,16 +420,16 @@
             </button>
           {% endif %}
           {% if is_approver_user %}
-            <a href="{% url 'forms_workflows:approval_inbox' %}" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center gap-1.5 flex-grow-1 flex-md-grow-0" style="white-space: nowrap;">
+            <a href="{% url 'forms_workflows:approval_inbox' %}" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center gap-1 flex-grow-1 flex-md-grow-0" style="white-space: nowrap;">
               <i class="bi bi-inbox-fill"></i>
               <span>Inbox Approval</span>
             </a>
-            <a href="{% url 'forms_workflows:completed_approvals' %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1.5 flex-grow-1 flex-md-grow-0" style="white-space: nowrap;">
+            <a href="{% url 'forms_workflows:completed_approvals' %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1 flex-grow-1 flex-md-grow-0" style="white-space: nowrap;">
               <i class="bi bi-clock-history"></i>
               <span>Riwayat Approval</span>
             </a>
           {% else %}
-            <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1.5 flex-grow-1 flex-md-grow-0" style="white-space: nowrap;">
+            <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1 flex-grow-1 flex-md-grow-0" style="white-space: nowrap;">
               <i class="bi bi-arrow-left"></i>
               <span>Kembali</span>
             </a>
@@ -515,7 +515,7 @@
   {# ── Public Signing Link Panel for Store Partner (Sales Support & Admin Tracking) ── #}
   {% if signing_token and signing_url and submission.form_definition.slug == 'permohonan-kontrak' %}
     <div class="signing-link-card mb-3">
-      <div class="card-header py-2.5 bg-white border-bottom">
+      <div class="card-header py-2 bg-white border-bottom">
         <div class="d-flex align-items-center justify-content-between w-100 flex-wrap gap-2">
           <div class="d-flex align-items-center gap-2">
             <span class="d-inline-flex align-items-center justify-content-center bg-primary-subtle text-primary rounded-circle" style="width: 28px; height: 28px;">
@@ -530,19 +530,19 @@
           </div>
           <div>
             {% if signing_token.status == 'signed' %}
-              <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 fw-medium" style="font-size: 11.5px;">
+              <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 fw-medium" style="font-size: 11.5px;">
                 <i class="bi bi-check2-circle me-1"></i> Customer Telah Menandatangani
               </span>
             {% elif signing_token.status == 'rejected' %}
-              <span class="badge bg-warning-subtle text-dark border border-warning-subtle px-2.5 py-1.5 fw-medium" style="font-size: 11.5px;">
+              <span class="badge bg-warning-subtle text-dark border border-warning-subtle px-2 py-1 fw-medium" style="font-size: 11.5px;">
                 <i class="bi bi-arrow-return-left me-1"></i> Revisi Diminta Toko
               </span>
             {% elif signing_token.is_expired %}
-              <span class="badge bg-secondary-subtle text-secondary border px-2.5 py-1.5 fw-medium" style="font-size: 11.5px;">
+              <span class="badge bg-secondary-subtle text-secondary border px-2 py-1 fw-medium" style="font-size: 11.5px;">
                 <i class="bi bi-clock-history me-1"></i> Tautan Kedaluwarsa
               </span>
             {% else %}
-              <span class="badge bg-light text-secondary border px-2.5 py-1.5 fw-medium" style="font-size: 11.5px;">
+              <span class="badge bg-light text-secondary border px-2 py-1 fw-medium" style="font-size: 11.5px;">
                 <i class="bi bi-clock me-1"></i> Menunggu Tanda Tangan
               </span>
             {% endif %}
@@ -603,7 +603,7 @@
             </div>
           </div>
         {% else %}
-          <div class="text-muted mt-2 d-flex align-items-center gap-1.5" style="font-size: 11.5px;">
+          <div class="text-muted mt-2 d-flex align-items-center gap-1" style="font-size: 11.5px;">
             <i class="bi bi-info-circle text-primary"></i>
             <span>Tautan tanda tangan publik ini diterbitkan secara otomatis setelah tahap persetujuan RSOM.</span>
           </div>
@@ -740,13 +740,13 @@
           {% if mf.metadata.is_contract_document %}
             {% with fname=mf.original_filename|lower mtype=mf.mime_type|lower %}
               <div class="doc-card mb-3 overflow-hidden">
-                <div class="doc-card-header py-2.5 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div class="doc-card-header py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
                   <div class="min-w-0">
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                       <span class="doc-card-title mb-0">Dokumen Kontrak Ditandatangani</span>
                       <span class="text-dark fw-semibold small text-truncate">{{ mf.original_filename }}</span>
                     </div>
-                    <div class="text-muted mt-0.5" style="font-size: 11.5px;">
+                    <div class="text-muted mt-1" style="font-size: 11.5px;">
                       <span>{{ mf.file_size|filesizeformat }}</span>
                       <span class="mx-1.5">&bull;</span>
                       <span>{{ mf.uploaded_at|date:"d M Y, H:i" }} WIB</span>
@@ -804,7 +804,7 @@
         {% endfor %}
       {% elif submission.status != 'draft' %}
         <div class="doc-card mb-3 overflow-hidden">
-          <div class="doc-card-header py-2.5 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div class="doc-card-header py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
             <div class="min-w-0">
               <div class="d-flex align-items-center gap-2 flex-wrap">
                 <span class="doc-card-title mb-0">Dokumen Kontrak (SPK)</span>
@@ -812,7 +812,7 @@
                   <span class="text-dark fw-semibold small font-monospace">{{ submission.form_data.nomor_spk }}</span>
                 {% endif %}
               </div>
-              <div class="text-muted mt-0.5" style="font-size: 11.5px;">
+              <div class="text-muted mt-1" style="font-size: 11.5px;">
                 Surat Perjanjian Kerjasama (PDF)
               </div>
             </div>
@@ -939,14 +939,14 @@
         {# Privacy mode for submitter #}
         <div class="text-center py-4 p-3">
           {% if submission.status == 'approved' %}
-            <span class="badge-status-pill badge-status-approved fs-6 px-3 py-1.5 mb-2">Approved</span>
-            <p class="text-muted small mb-0">Authorized on {{ submission.completed_at|date:"Y-m-d H:i" }}</p>
+            <span class="badge-status-pill badge-status-approved fs-6 px-3 py-1 mb-2">Disetujui</span>
+            <p class="text-muted small mb-0">Disetujui pada {{ submission.completed_at|date:"Y-m-d H:i" }}</p>
           {% elif submission.status == 'rejected' %}
-            <span class="badge-status-pill badge-status-rejected fs-6 px-3 py-1.5 mb-2">Rejected</span>
-            <p class="text-muted small mb-0">Rejected on {{ submission.completed_at|date:"Y-m-d H:i" }}</p>
+            <span class="badge-status-pill badge-status-rejected fs-6 px-3 py-1 mb-2">Ditolak</span>
+            <p class="text-muted small mb-0">Ditolak pada {{ submission.completed_at|date:"Y-m-d H:i" }}</p>
           {% else %}
-            <span class="badge-status-pill badge-status-pending fs-6 px-3 py-1.5 mb-2">Under Review</span>
-            <p class="text-muted small mb-0">Your submission is currently progressing through authorization stages.</p>
+            <span class="badge-status-pill badge-status-pending fs-6 px-3 py-1 mb-2">Dalam Proses Persetujuan</span>
+            <p class="text-muted small mb-0">Pengajuan Anda sedang diproses pada tahapan persetujuan.</p>
           {% endif %}
         </div>
       {% else %}
@@ -955,12 +955,12 @@
           <table class="table table-hover align-middle mb-0" id="auditLogTable" style="font-size: 12.5px;">
             <thead class="table-light text-secondary border-bottom" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;">
               <tr>
-                <th class="text-center py-2.5 px-2" style="width: 45px;">#</th>
-                <th class="py-2.5 px-3" style="width: 155px;">WAKTU</th>
-                <th class="py-2.5 px-3" style="width: 190px;">TAHAP</th>
-                <th class="py-2.5 px-3" style="width: 210px;">APPROVER / USER</th>
-                <th class="text-center py-2.5 px-3" style="width: 135px;">STATUS</th>
-                <th class="py-2.5 px-3" style="min-width: 280px;">CATATAN</th>
+                <th class="text-center py-2 px-2" style="width: 45px;">#</th>
+                <th class="py-2 px-3" style="width: 155px;">WAKTU</th>
+                <th class="py-2 px-3" style="width: 190px;">TAHAP</th>
+                <th class="py-2 px-3" style="width: 210px;">APPROVER / USER</th>
+                <th class="text-center py-2 px-3" style="width: 135px;">STATUS</th>
+                <th class="py-2 px-3" style="min-width: 280px;">CATATAN</th>
               </tr>
             </thead>
             <tbody>
@@ -972,14 +972,14 @@
                     <div class="fw-semibold text-dark" style="font-size: 12px;">
                       {{ submission.submitted_at|date:"d M Y" }}
                     </div>
-                    <div class="text-muted font-monospace mt-0.5" style="font-size: 11px;">
+                    <div class="text-muted font-monospace mt-1" style="font-size: 11px;">
                       {{ submission.submitted_at|date:"H:i:s" }} WIB
                     </div>
                   {% elif submission.created_at %}
                     <div class="fw-semibold text-dark" style="font-size: 12px;">
                       {{ submission.created_at|date:"d M Y" }}
                     </div>
-                    <div class="text-muted font-monospace mt-0.5" style="font-size: 11px;">
+                    <div class="text-muted font-monospace mt-1" style="font-size: 11px;">
                       {{ submission.created_at|date:"H:i:s" }} WIB
                     </div>
                   {% else %}
@@ -988,7 +988,7 @@
                 </td>
                 <td class="px-3">
                   <div class="fw-semibold text-dark" style="font-size: 12.5px; line-height: 1.35;">Pengajuan Dibuat</div>
-                  <div class="text-muted small mt-0.5" style="font-size: 11px;">
+                  <div class="text-muted small mt-1" style="font-size: 11px;">
                     {{ submission.form_definition.name }}{% if submission.form_data.cabang %} · {{ submission.form_data.cabang }}{% endif %}
                   </div>
                 </td>
@@ -997,7 +997,7 @@
                     <div class="fw-semibold text-dark" style="font-size: 12.5px;">
                       {{ submission.submitter.get_full_name|default:submission.submitter.username }}
                     </div>
-                    <div class="text-secondary small mt-0.5" style="font-size: 11px;">
+                    <div class="text-secondary small mt-1" style="font-size: 11px;">
                       {{ submission.submitter.employee_profile.position|default:"Pemohon (Inisiator)" }}
                     </div>
                   {% else %}
@@ -1036,14 +1036,14 @@
                     <div class="fw-semibold text-dark" style="font-size: 12px;">
                       {{ task.completed_at|date:"d M Y" }}
                     </div>
-                    <div class="text-muted font-monospace mt-0.5" style="font-size: 11px;">
+                    <div class="text-muted font-monospace mt-1" style="font-size: 11px;">
                       {{ task.completed_at|date:"H:i:s" }} WIB
                     </div>
                   {% else %}
                     <div class="fw-semibold text-secondary" style="font-size: 12px;">
                       {{ task.created_at|date:"d M Y" }}
                     </div>
-                    <div class="text-muted font-monospace mt-0.5" style="font-size: 11px;">
+                    <div class="text-muted font-monospace mt-1" style="font-size: 11px;">
                       {{ task.created_at|date:"H:i:s" }} (Menunggu)
                     </div>
                   {% endif %}
@@ -1051,7 +1051,7 @@
                 <td class="px-3">
                   <div class="fw-semibold text-dark" style="font-size: 12.5px; line-height: 1.35;">{{ task.display_label }}</div>
                   {% if task.workflow_stage and task.workflow_stage.name != task.display_label %}
-                    <div class="text-muted small mt-0.5" style="font-size: 11px;">{{ task.workflow_stage.name }}</div>
+                    <div class="text-muted small mt-1" style="font-size: 11px;">{{ task.workflow_stage.name }}</div>
                   {% endif %}
                 </td>
                 <td class="px-3">
@@ -1060,15 +1060,15 @@
                       {{ task.completed_by.get_full_name|default:task.completed_by.username }}
                     </div>
                     {% if task.completed_by.employee_profile.position %}
-                      <div class="text-secondary small mt-0.5" style="font-size: 11px;">
+                      <div class="text-secondary small mt-1" style="font-size: 11px;">
                         {{ task.completed_by.employee_profile.position }}
                       </div>
                     {% elif task.assigned_group %}
-                      <div class="text-secondary small mt-0.5" style="font-size: 11px;">
+                      <div class="text-secondary small mt-1" style="font-size: 11px;">
                         {{ task.assigned_group.name }}
                       </div>
                     {% else %}
-                      <div class="text-secondary small mt-0.5" style="font-size: 11px;">Approver</div>
+                      <div class="text-secondary small mt-1" style="font-size: 11px;">Approver</div>
                     {% endif %}
                   {% elif task.status == 'skipped' %}
                     <span class="audit-status-pill audit-status-skipped" style="font-size: 11px;">
@@ -1078,21 +1078,21 @@
                     <div class="fw-semibold text-secondary" style="font-size: 12.5px;">
                       {{ row.pending_actors_text }}
                     </div>
-                    <div class="text-muted small mt-0.5" style="font-size: 11px;">
+                    <div class="text-muted small mt-1" style="font-size: 11px;">
                       {% if row.is_multi_group %}Menunggu persetujuan salah satu grup{% else %}Menunggu Review Group{% endif %}
                     </div>
                   {% elif task.assigned_to %}
                     <div class="fw-semibold text-secondary" style="font-size: 12.5px;">
                       {{ task.assigned_to.get_full_name|default:task.assigned_to.username }}
                     </div>
-                    <div class="text-muted small mt-0.5" style="font-size: 11px;">
+                    <div class="text-muted small mt-1" style="font-size: 11px;">
                       Menunggu: {% if task.assigned_to.employee_profile.position %}{{ task.assigned_to.employee_profile.position }}{% else %}Approver{% endif %}
                     </div>
                   {% elif task.assigned_group %}
                     <div class="fw-semibold text-secondary" style="font-size: 12.5px;">
                       {{ task.assigned_group.name }}
                     </div>
-                    <div class="text-muted small mt-0.5" style="font-size: 11px;">
+                    <div class="text-muted small mt-1" style="font-size: 11px;">
                       Menunggu Review Group
                     </div>
                   {% else %}
@@ -1206,16 +1206,16 @@
     <div>
       {% if submission.form_definition.slug != 'release-credit-limit' %}
         {% if is_approver_user %}
-          <a href="{% url 'forms_workflows:approval_inbox' %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5 me-2">
+          <a href="{% url 'forms_workflows:approval_inbox' %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 me-2">
             <i class="bi bi-inbox"></i>
             <span>Inbox Approval</span>
           </a>
-          <a href="{% url 'forms_workflows:completed_approvals' %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5">
+          <a href="{% url 'forms_workflows:completed_approvals' %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
             <i class="bi bi-clock-history"></i>
             <span>Riwayat Approval</span>
           </a>
         {% else %}
-          <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5">
+          <a href="{% url 'forms_workflows:form_submission_hub' submission.form_definition.slug %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
             <i class="bi bi-arrow-left"></i>
             <span>Kembali</span>
           </a>
@@ -1299,11 +1299,11 @@
               </div>
             </div>
 
-            <div class="modal-footer bg-light border-top py-2.5 px-3 d-flex justify-content-between">
+            <div class="modal-footer bg-light border-top py-2 px-3 d-flex justify-content-between">
               <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-dismiss="modal">
                 Batal
               </button>
-              <button type="submit" class="btn btn-sm btn-danger px-3.5 fw-semibold d-inline-flex align-items-center gap-1.5">
+              <button type="submit" class="btn btn-sm btn-danger px-3 fw-semibold d-inline-flex align-items-center gap-1">
                 <i class="bi bi-x-circle"></i>
                 <span>Ya, Tarik Pengajuan</span>
               </button>
@@ -1341,7 +1341,7 @@
                 </div>
                 
                 <div class="text-muted small mt-2" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Target Penerima Notifikasi</div>
-                <div class="fw-semibold text-dark small mt-0.5">
+                <div class="fw-semibold text-dark small mt-1">
                   {% if push_target_info.recipient_names %}
                     {{ push_target_info.recipient_names|join:", " }}
                   {% else %}
@@ -1367,7 +1367,7 @@
               <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">
                 Batal
               </button>
-              <button type="submit" class="btn btn-warning btn-sm px-3.5 fw-semibold d-inline-flex align-items-center gap-1.5" id="btnConfirmPushNotif" {% if push_cooldown_remaining > 0 %}disabled{% endif %}>
+              <button type="submit" class="btn btn-warning btn-sm px-3 fw-semibold d-inline-flex align-items-center gap-1" id="btnConfirmPushNotif" {% if push_cooldown_remaining > 0 %}disabled{% endif %}>
                 <i class="bi bi-send-fill"></i>
                 <span id="btnConfirmPushNotifLabel">{% if push_cooldown_remaining > 0 %}Tunggu {{ push_cooldown_remaining }}s{% else %}Kirim Pengingat Sekarang{% endif %}</span>
               </button>
@@ -1506,7 +1506,7 @@
       if (existing) existing.remove();
       const alertEl = document.createElement('div');
       alertEl.id = 'pushNotifFeedbackAlert';
-      alertEl.className = 'alert alert-' + (variant || 'success') + ' alert-dismissible fade show py-2.5 px-3 small mb-3 shadow-sm';
+      alertEl.className = 'alert alert-' + (variant || 'success') + ' alert-dismissible fade show py-2 px-3 small mb-3 shadow-sm';
       alertEl.setAttribute('role', 'alert');
       const iconCls = variant === 'warning' ? 'bi-exclamation-triangle-fill' : 'bi-check-circle-fill';
       const icon = document.createElement('i');

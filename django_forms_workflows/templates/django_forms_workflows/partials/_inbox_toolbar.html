@@ -22,7 +22,7 @@
       {% if can_export_pengajuan_biaya %}
       <button type="button"
               id="btnFinanceExportBiayaInbox"
-              class="btn btn-sm btn-outline-secondary fw-semibold d-inline-flex align-items-center gap-1.5"
+              class="btn btn-sm btn-outline-secondary fw-semibold d-inline-flex align-items-center gap-1"
               style="min-height: 36px; border-radius: 10px;"
               data-bs-toggle="modal"
               data-bs-target="#financeExportBiayaModal">
@@ -30,19 +30,19 @@
         <span>Export Data</span>
       </button>
       {% elif any_exportable %}
-      <button type="submit" form="bulkExportForm" class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1.5" style="min-height: 36px; border-radius: 10px;" id="exportBtn" disabled>
+      <button type="submit" form="bulkExportForm" class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1" style="min-height: 36px; border-radius: 10px;" id="exportBtn" disabled>
         <i class="bi bi-file-earmark-spreadsheet"></i>
         <span>Export Excel</span>
       </button>
       {% endif %}
       {% if active_tab == 'pending' and can_push_notifications %}
-      <button type="button" class="btn btn-sm btn-warning text-dark fw-semibold d-inline-flex align-items-center gap-1.5 d-none" style="min-height: 36px; border-radius: 10px;" id="headerPushNotifBtn">
+      <button type="button" class="btn btn-sm btn-warning text-dark fw-semibold d-inline-flex align-items-center gap-1 d-none" style="min-height: 36px; border-radius: 10px;" id="headerPushNotifBtn">
         <i class="bi bi-bell-fill"></i>
         <span>Push Notifikasi</span>
       </button>
       {% endif %}
       {% if any_pdf_exportable %}
-      <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1.5" style="min-height: 36px; border-radius: 10px;" id="pdfExportBtn" disabled data-bs-toggle="modal" data-bs-target="#bulkPdfModeModal">
+      <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" style="min-height: 36px; border-radius: 10px;" id="pdfExportBtn" disabled data-bs-toggle="modal" data-bs-target="#bulkPdfModeModal">
         <i class="bi bi-file-earmark-pdf"></i>
         <span>Export PDF</span>
       </button>
@@ -68,10 +68,23 @@
         </button>
       </div>
 
+      {% if category_counts %}
+      <select id="inboxCategorySelect" class="form-select filter-status-select" style="width: auto; min-width: 170px; height: 36px; border-radius: 10px; font-size: 13px;" aria-label="Filter kategori"
+              onchange="if(this.value) window.location.href=this.value;">
+        <option value="?{% if role_qs %}{{ role_qs }}{% elif status_filter %}status={{ status_filter }}{% endif %}" {% if not category_slug %}selected{% endif %}>
+          Kategori: Semua ({% if active_tab == 'history' %}{{ total_count|default:0 }}{% else %}{{ total_tasks_count|default:0 }}{% endif %})
+        </option>
+        {% for cat in category_counts %}
+        <option value="?{% if role_qs %}{{ role_qs }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}category={{ cat.slug }}" {% if category_slug == cat.slug %}selected{% endif %}>
+          {{ cat.name }} ({{ cat.count }})
+        </option>
+        {% endfor %}
+      </select>
+      {% endif %}
 
       <button type="button"
               id="btnInboxAdvancedDrawer"
-              class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5"
+              class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
               style="height: 36px; border-radius: 10px; font-size: 13px; white-space: nowrap;"
               data-bs-toggle="offcanvas"
               data-bs-target="#inboxAdvancedFilterDrawer"

@@ -353,15 +353,13 @@
         // 1. INFORMASI PENGAJUAN
         // ─────────────────────────────────────────────────────────────────────────
         var sec1Card = document.createElement('div');
-        sec1Card.className = 'card border shadow-sm mb-4';
+        sec1Card.className = 'card shadow-sm mb-4';
+        sec1Card.style.cssText = 'background-color:#faf9f7;border:1px solid #e7e4de;border-radius:16px;';
         sec1Card.innerHTML = 
-            '<div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">' +
-                '<h5 class="mb-0 fw-bold text-dark fs-6 d-flex align-items-center gap-2">' +
+            '<div class="card-header py-3 px-3 px-md-4 d-flex align-items-center justify-content-between" style="background:#faf9f7;border-bottom:1px solid #e7e4de;border-radius:16px 16px 0 0;">' +
+                '<h5 class="mb-0 fw-bold fs-6 d-flex align-items-center gap-2" style="color:#1c1917;">' +
                     '<i class="bi bi-file-earmark-text text-primary fs-5"></i> 1. Informasi Pengajuan' +
                 '</h5>' +
-                '<span class="badge bg-light text-secondary border px-2.5 py-1 font-monospace" style="font-size: 11px;">' +
-                    '<i class="bi bi-check-circle me-1 text-success"></i>Form Standar' +
-                '</span>' +
             '</div>' +
             '<div class="card-body p-3 p-md-4" id="sec1_body"></div>';
         mainContainer.appendChild(sec1Card);
@@ -370,34 +368,32 @@
         // 2. INFORMASI LIMIT (4 Card dalam 1 Row)
         // ─────────────────────────────────────────────────────────────────────────
         var sec2Card = document.createElement('div');
-        sec2Card.className = 'card border shadow-sm mb-4';
+        sec2Card.className = 'card shadow-sm mb-4';
+        sec2Card.style.cssText = 'background-color:#faf9f7;border:1px solid #e7e4de;border-radius:16px;';
         sec2Card.innerHTML = 
-            '<div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">' +
-                '<h5 class="mb-0 fw-bold text-dark fs-6 d-flex align-items-center gap-2">' +
+            '<div class="card-header py-3 px-3 px-md-4 d-flex align-items-center justify-content-between" style="background:#faf9f7;border-bottom:1px solid #e7e4de;border-radius:16px 16px 0 0;">' +
+                '<h5 class="mb-0 fw-bold fs-6 d-flex align-items-center gap-2" style="color:#1c1917;">' +
                     '<i class="bi bi-speedometer2 text-primary fs-5"></i> 2. Informasi Limit' +
                 '</h5>' +
-                '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1" style="font-size: 11px;">' +
-                    '<i class="bi bi-info-circle me-1"></i>Informatif' +
-                '</span>' +
             '</div>' +
             '<div class="card-body p-3 p-md-4">' +
                 '<div class="row g-3 row-cols-2 row-cols-md-4">' +
                     '<div class="col">' +
-                        '<div class="p-3 rounded border bg-light h-100">' +
+                        '<div class="p-3 rounded border bg-white h-100">' +
                             '<div class="text-uppercase text-muted fw-bold" style="font-size: 11px; letter-spacing: 0.04em;">Limit</div>' +
                             '<div class="fs-4 fw-bolder text-dark mt-1 font-monospace" id="card_val_limit">' + formatRupiah(valLimit) + '</div>' +
                             '<div class="text-muted small mt-1" id="card_lbl_limit_periode" style="font-size: 11px;">Plafon Operasional Cabang (' + valLimitPeriodeLabel + ')</div>' +
                         '</div>' +
                     '</div>' +
                     '<div class="col">' +
-                        '<div class="p-3 rounded border bg-light h-100">' +
+                        '<div class="p-3 rounded border bg-white h-100">' +
                             '<div class="text-uppercase text-muted fw-bold" style="font-size: 11px; letter-spacing: 0.04em;">Terpakai</div>' +
                             '<div class="fs-4 fw-bolder text-secondary mt-1 font-monospace" id="card_val_terpakai">' + formatRupiah(valTerpakai) + '</div>' +
                             '<div class="text-muted small mt-1" style="font-size: 11px;">Realisasi Berjalan</div>' +
                         '</div>' +
                     '</div>' +
                     '<div class="col">' +
-                        '<div class="p-3 rounded border bg-light h-100">' +
+                        '<div class="p-3 rounded border bg-white h-100">' +
                             '<div class="text-uppercase text-muted fw-bold" style="font-size: 11px; letter-spacing: 0.04em;">Sisa Limit</div>' +
                             '<div class="fs-4 fw-bolder text-success mt-1 font-monospace" id="card_val_sisa">' + formatRupiah(valSisaLimit) + '</div>' +
                             '<div class="text-muted small mt-1" style="font-size: 11px;">Sisa Plafon Anggaran</div>' +
@@ -407,19 +403,19 @@
                         '<div class="p-3 rounded border bg-primary-subtle border-primary-subtle h-100" id="box_val_estimasi">' +
                             '<div class="text-uppercase text-primary fw-bold" style="font-size: 11px; letter-spacing: 0.04em;">Nominal Pengajuan (Estimasi)</div>' +
                             '<div class="fs-4 fw-bolder text-primary mt-1 font-monospace" id="card_val_estimasi">Rp 0</div>' +
-                            '<div class="text-primary-emphasis small mt-1" style="font-size: 11px;">Akumulasi Seluruh Item</div>' +
+                            '<div class="text-primary-emphasis small mt-1" style="font-size: 11px;">Total Seluruh Item</div>' +
                         '</div>' +
                     '</div>' +
                 '</div>' +
-                '<div class="mt-2.5 pt-2 border-top d-flex align-items-center justify-content-between flex-wrap gap-2" id="row_limit_flowchart">' +
+                '<div class="mt-3 pt-2 border-top d-flex align-items-center justify-content-between flex-wrap gap-2" id="row_limit_flowchart">' +
                     '<div class="d-flex align-items-center gap-2">' +
-                        '<span class="fw-semibold text-secondary small">Limit Pengajuan Mencukupi?</span>' +
+                        '<span class="fw-semibold text-secondary small">Status Plafon:</span>' +
                         '<span class="badge bg-success-subtle text-success border border-success-subtle font-monospace px-2 py-1" id="badge_limit_status">' +
-                            '<i class="bi bi-check-circle-fill me-1"></i>Ya (Mencukupi)' +
+                            '<i class="bi bi-check-circle-fill me-1"></i>Mencukupi' +
                         '</span>' +
                     '</div>' +
                     '<div id="limit_warning_text" class="text-danger small fw-semibold" style="display: none;">' +
-                        '<i class="bi bi-exclamation-triangle-fill me-1"></i>Informasi: Limit pengajuan saat ini tidak mencukupi (melebihi sisa plafon anggaran)!' +
+                        '<i class="bi bi-exclamation-triangle-fill me-1"></i>Total melebihi sisa plafon anggaran.' +
                     '</div>' +
                 '</div>' +
             '</div>';
@@ -460,8 +456,7 @@
             '<div class="card-header py-3 px-3 px-md-4 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background:#faf9f7;border-bottom:1px solid #e7e4de;border-radius:16px 16px 0 0;">' +
                 '<h5 class="mb-0 fw-bold fs-6" style="color:#1c1917;">3. Detail Item Pengajuan</h5>' +
                 '<div class="d-flex align-items-center gap-2">' +
-                    '<span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 fw-semibold" id="pb_badge_pic" style="font-size:11.5px;">PIC: -</span>' +
-                    '<span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1 fw-semibold font-monospace" id="table_badge_item_count" style="font-size:11.5px;">0 Item</span>' +
+                    '<span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 fw-semibold font-monospace" id="table_badge_item_count" style="font-size:11.5px;">0 Item</span>' +
                 '</div>' +
             '</div>' +
             '<div class="card-body p-3 p-md-4">' +
@@ -567,17 +562,18 @@
         // 4. INFORMASI PENCAIRAN DANA
         // ─────────────────────────────────────────────────────────────────────────
         var sec4Card = document.createElement('div');
-        sec4Card.className = 'card border shadow-sm mb-4';
+        sec4Card.className = 'card shadow-sm mb-4';
+        sec4Card.style.cssText = 'background-color:#faf9f7;border:1px solid #e7e4de;border-radius:16px;';
         sec4Card.innerHTML = 
-            '<div class="card-header bg-white py-3 border-bottom">' +
-                '<h5 class="mb-0 fw-bold text-dark fs-6 d-flex align-items-center gap-2">' +
+            '<div class="card-header py-3 px-3 px-md-4 border-bottom" style="background:#faf9f7;border-bottom:1px solid #e7e4de !important;border-radius:16px 16px 0 0;">' +
+                '<h5 class="mb-0 fw-bold fs-6 d-flex align-items-center gap-2" style="color:#1c1917;">' +
                     '<i class="bi bi-bank text-primary fs-5"></i> 4. Informasi Pencairan Dana' +
                 '</h5>' +
             '</div>' +
             '<div class="card-body p-3 p-md-4" id="sec4_body">' +
                 '<div class="row g-3" id="sec4_row"></div>' +
                 '<div class="small text-muted mt-2 pt-1" style="font-size: 12px;">' +
-                    '<i class="bi bi-info-circle me-1 text-primary"></i>Informasi rekening digunakan sebagai tujuan transfer pengajuan biaya. Nomor Rekening bersifat opsional.' +
+                    '<i class="bi bi-info-circle me-1 text-primary"></i>Tujuan transfer dana (Nomor Rekening opsional).' +
                 '</div>' +
             '</div>';
         mainContainer.appendChild(sec4Card);
@@ -586,24 +582,22 @@
         // 5. LAMPIRAN
         // ─────────────────────────────────────────────────────────────────────────
         var sec5Card = document.createElement('div');
-        sec5Card.className = 'card border shadow-sm mb-4';
+        sec5Card.className = 'card shadow-sm mb-4';
+        sec5Card.style.cssText = 'background-color:#faf9f7;border:1px solid #e7e4de;border-radius:16px;';
         sec5Card.innerHTML = 
-            '<div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">' +
-                '<h5 class="mb-0 fw-bold text-dark fs-6 d-flex align-items-center gap-2">' +
+            '<div class="card-header py-3 px-3 px-md-4 d-flex align-items-center justify-content-between" style="background:#faf9f7;border-bottom:1px solid #e7e4de;border-radius:16px 16px 0 0;">' +
+                '<h5 class="mb-0 fw-bold fs-6 d-flex align-items-center gap-2" style="color:#1c1917;">' +
                     '<i class="bi bi-paperclip text-primary fs-5"></i> 5. Lampiran' +
                 '</h5>' +
-                '<span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 11px;">' +
-                    '<i class="bi bi-files me-1"></i>Multi-Lampiran' +
-                '</span>' +
             '</div>' +
             '<div class="card-body p-3 p-md-4">' +
                 '<div class="lampiran-rows-container" id="lampiran_rows_container"></div>' +
                 '<div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">' +
-                    '<button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1.5 fw-semibold" id="btn_add_lampiran_row">' +
+                    '<button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 fw-semibold" id="btn_add_lampiran_row">' +
                         '<i class="bi bi-plus-circle"></i><span>Tambah Lampiran</span>' +
                     '</button>' +
                     '<span class="text-muted small">' +
-                        '<i class="bi bi-file-earmark-arrow-up me-1"></i>Format yang didukung: PDF, JPG, PNG, DOCX' +
+                        '<i class="bi bi-file-earmark-arrow-up me-1"></i>Format: PDF, JPG, PNG, DOCX' +
                     '</span>' +
                 '</div>' +
             '</div>';
@@ -1222,8 +1216,7 @@
                     return (
                         String(it.nama_item || '').toLowerCase().indexOf(qLow) !== -1 ||
                         String(it.kategori || '').toLowerCase().indexOf(qLow) !== -1 ||
-                        String(it.pic_pusat || '').toLowerCase().indexOf(qLow) !== -1 ||
-                        String(it.kode_coa || '').toLowerCase().indexOf(qLow) !== -1
+                        String(it.pic_pusat || '').toLowerCase().indexOf(qLow) !== -1
                     );
                 }).slice(0, 20);
                 renderSearchResults(localMatches);
@@ -1252,7 +1245,6 @@
         function selectMasterItem(master) {
             var katInfo = getActiveKatInfo(master.kategori);
             var itemPic = master.pic_pusat || (katInfo && katInfo.pic) || 'Rina Kartika';
-            var itemCoa = master.kode_coa || (katInfo && katInfo.kode_coa) || '';
             var existingRows = document.querySelectorAll('#tbody_daftar_barang tr.pb-data-row, #tbody_daftar_jasa tr.pb-data-row');
             if (existingRows.length > 0) {
                 var lockedPic = existingRows[0].dataset.pic || '';
@@ -1273,7 +1265,6 @@
                 nama: master.nama_item || '',
                 kategori: master.kategori || 'ATK',
                 pic: itemPic,
-                kode_coa: itemCoa,
                 deskripsi: '',
                 qty: 1,
                 satuan: master.default_satuan || (master.tipe === 'Jasa' ? 'Kegiatan' : 'Unit'),
@@ -1562,12 +1553,12 @@
             if (valLimit > 0 && totalSum > valSisaLimit) {
                 if (badgeLimit) {
                     badgeLimit.className = 'badge bg-danger-subtle text-danger border border-danger-subtle font-monospace px-2 py-1';
-                    badgeLimit.innerHTML = '<i class="bi bi-x-circle-fill me-1"></i>Tidak (Melebihi Limit)';
+                    badgeLimit.innerHTML = '<i class="bi bi-x-circle-fill me-1"></i>Melebihi Limit';
                 }
                 if (warnLimit) {
                     var selisih = totalSum - valSisaLimit;
                     warnLimit.style.display = 'block';
-                    warnLimit.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>Batas limit ' + valLimitPeriodeLabel.toLowerCase() + ' tidak mencukupi: Total nominal melebihi sisa plafon sebesar ' + formatRupiah(selisih) + '.';
+                    warnLimit.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>Melebihi sisa plafon ' + valLimitPeriodeLabel.toLowerCase() + ' sebesar ' + formatRupiah(selisih) + '.';
                 }
                 if (boxEstimasi) {
                     boxEstimasi.className = 'p-3 rounded border bg-danger-subtle border-danger-subtle h-100';
@@ -1575,7 +1566,7 @@
             } else {
                 if (badgeLimit) {
                     badgeLimit.className = 'badge bg-success-subtle text-success border border-success-subtle font-monospace px-2 py-1';
-                    badgeLimit.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Ya (Mencukupi)';
+                    badgeLimit.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Mencukupi';
                 }
                 if (warnLimit) warnLimit.style.display = 'none';
                 if (boxEstimasi) {

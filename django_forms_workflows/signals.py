@@ -335,9 +335,7 @@ def sync_master_items_to_shared_option_list():
                 "sub_kategori",
                 "pic_pusat",
                 "default_satuan",
-                "kode_coa",
                 "kode_jde",
-                "nama_coa",
             )
         )
         payload = [
@@ -351,9 +349,7 @@ def sync_master_items_to_shared_option_list():
                 "sub_kategori": r["sub_kategori"],
                 "pic_pusat": r["pic_pusat"],
                 "default_satuan": r["default_satuan"],
-                "kode_coa": r["kode_coa"],
                 "kode_jde": r["kode_jde"],
-                "nama_coa": r["nama_coa"],
                 "is_active": True,
             }
             for r in rows
@@ -391,7 +387,6 @@ def sync_kategori_pic_to_master_items(sol_instance):
                 continue
             kat = str(it.get("value") or it.get("label") or "").strip()
             pic = str(it.get("pic") or "").strip()
-            coa = str(it.get("kode_coa") or "").strip()
             if kat and pic:
                 updated = (
                     MasterItemBiaya.objects.filter(kategori=kat)
@@ -399,12 +394,6 @@ def sync_kategori_pic_to_master_items(sol_instance):
                     .update(pic_pusat=pic)
                 )
                 total_updated += updated
-            if kat and coa:
-                updated_coa = (
-                    MasterItemBiaya.objects.filter(kategori=kat, kode_coa="")
-                    .update(kode_coa=coa)
-                )
-                total_updated += updated_coa
     except Exception as exc:
         logger.warning(f"Failed to sync kategori-barang-pic -> MasterItemBiaya: {exc}")
     finally:

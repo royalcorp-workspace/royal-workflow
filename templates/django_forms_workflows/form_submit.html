@@ -384,7 +384,7 @@
 
             {% if pengajuan_biaya_missing_branch %}
             <div class="alert alert-danger d-flex align-items-start gap-2 mb-4" role="alert" id="missingBranchAlert">
-                <i class="bi bi-exclamation-octagon-fill fs-5 flex-shrink-0 mt-0.5"></i>
+                <i class="bi bi-exclamation-octagon-fill fs-5 flex-shrink-0 mt-1"></i>
                 <div>
                     <strong>Mapping Cabang Belum Tersedia:</strong> Akun Anda belum memiliki mapping Cabang / Unit Kerja pada profil karyawan. Silakan hubungi Administrator untuk mengatur cabang Anda sebelum mengajukan biaya.
                 </div>
@@ -394,7 +394,7 @@
             {# ── Non-field errors only (field-level errors are embedded directly on each field by crispy) ── #}
             {% if form.non_field_errors %}
             <div class="alert alert-danger d-flex align-items-start gap-2 mb-4" role="alert" id="form-error-summary">
-                <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0 mt-0.5"></i>
+                <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0 mt-1"></i>
                 <div>{{ form.non_field_errors }}</div>
             </div>
             {% endif %}

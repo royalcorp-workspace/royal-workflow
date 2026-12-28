@@ -2892,7 +2892,6 @@ class SharedOptionListItemsWidget(forms.Widget):
                   <th style="padding:9px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db); width:84px; color:var(--body-fg, #111827);">Jenis</th>
                   <th style="padding:9px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db); color:var(--body-fg, #111827);">Kategori &amp; SubKategori</th>
                   <th style="padding:9px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db); width:145px; color:var(--body-fg, #111827);">PIC Pusat</th>
-                  <th style="padding:9px 10px; border-bottom:1px solid var(--hairline-color, #d1d5db); width:100px; color:var(--body-fg, #111827);">Kode COA</th>
                 </tr>
               </thead>
               <tbody class="sol-mv-tbody" style="color:var(--body-fg, #111827);"></tbody>
@@ -2942,8 +2941,7 @@ class SharedOptionListItemsWidget(forms.Widget):
                 String(it.nama_item || it.label || "").toLowerCase().indexOf(q) !== -1 ||
                 String(it.kategori || "").toLowerCase().indexOf(q) !== -1 ||
                 String(it.sub_kategori || "").toLowerCase().indexOf(q) !== -1 ||
-                String(it.pic_pusat || "").toLowerCase().indexOf(q) !== -1 ||
-                String(it.kode_coa || "").toLowerCase().indexOf(q) !== -1
+                String(it.pic_pusat || "").toLowerCase().indexOf(q) !== -1
               );
             }});
           }}
@@ -2960,7 +2958,7 @@ class SharedOptionListItemsWidget(forms.Widget):
             nextBtn.disabled = page >= totalPages;
 
             if (slice.length === 0) {{
-              tbody.innerHTML = '<tr><td colspan="6" style="padding:16px; text-align:center; color:#6b7280;">Tidak ada item yang cocok.</td></tr>';
+              tbody.innerHTML = '<tr><td colspan="5" style="padding:16px; text-align:center; color:#6b7280;">Tidak ada item yang cocok.</td></tr>';
               return;
             }}
             var html = "";
@@ -2974,7 +2972,6 @@ class SharedOptionListItemsWidget(forms.Widget):
                 + '<td style="' + tdStyle + '"><span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; background:' + badgeBg + '; color:' + badgeCol + ';">' + esc(it.tipe || "Barang") + '</span></td>'
                 + '<td style="' + tdStyle + '">' + esc(it.kategori || "-") + (it.sub_kategori ? '<div style="font-size:11px; color:var(--body-quiet-color, #9ca3af);">' + esc(it.sub_kategori) + '</div>' : '') + '</td>'
                 + '<td style="' + tdStyle + '">' + esc(it.pic_pusat || "-") + '</td>'
-                + '<td style="' + tdStyle + ' font-family:monospace;">' + esc(it.kode_coa || "-") + '</td>'
                 + '</tr>';
             }});
             tbody.innerHTML = html;
@@ -3962,9 +3959,7 @@ class MasterItemBiayaForm(forms.ModelForm):
             "pic_pusat",
             "default_satuan",
             "sub_kategori",
-            "kode_coa",
             "kode_jde",
-            "nama_coa",
             "is_active",
         )
 
@@ -3972,20 +3967,16 @@ class MasterItemBiayaForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         choices = []
         pic_map = {}
-        coa_map = {}
         sol_kat = SharedOptionList.objects.filter(slug="kategori-barang-pic", is_active=True).first()
         if sol_kat and isinstance(sol_kat.items, list):
             for it in sol_kat.items:
                 if isinstance(it, dict):
                     val = str(it.get("value") or it.get("label") or "").strip()
                     pic = str(it.get("pic") or "").strip()
-                    coa = str(it.get("kode_coa") or "").strip()
                     if val:
                         choices.append((val, val))
                         if pic:
                             pic_map[val] = pic
-                        if coa:
-                            coa_map[val] = coa
         cur_kat = getattr(self.instance, "kategori", "") or ""
         if cur_kat and all(c[0] != cur_kat for c in choices):
             choices.append((cur_kat, cur_kat))
@@ -3997,37 +3988,23 @@ class MasterItemBiayaForm(forms.ModelForm):
             )
         else:
             self.fields["kategori"].widget.attrs["data-pic-map"] = json.dumps(pic_map)
-            self.fields["kategori"].widget.attrs["data-coa-map"] = json.dumps(coa_map)
         self.fields["pic_pusat"].required = False
         self.fields["pic_pusat"].help_text = (
             "Jika dikosongkan, otomatis diisi sesuai mapping Kategori Barang & PIC."
-        )
-        self.fields["kode_coa"].help_text = (
-            "Jika dikosongkan, otomatis diisi sesuai Kode COA Kategori."
         )
 
     def clean(self):
         cleaned = super().clean()
         pic = str(cleaned.get("pic_pusat") or "").strip()
-        coa = str(cleaned.get("kode_coa") or "").strip()
         kat = str(cleaned.get("kategori") or "").strip()
-        if (not pic or not coa) and kat:
+        if not pic and kat:
             sol_kat = SharedOptionList.objects.filter(slug="kategori-barang-pic", is_active=True).first()
             if sol_kat and isinstance(sol_kat.items, list):
                 for it in sol_kat.items:
                     if isinstance(it, dict) and str(it.get("value") or it.get("label") or "").strip() == kat:
-                        if not pic:
-                            pic = str(it.get("pic") or "").strip()
-                        if not coa:
-                            coa = str(it.get("kode_coa") or "").strip()
+                        pic = str(it.get("pic") or "").strip()
                         break
-            if not pic:
-                cleaned["pic_pusat"] = "Rina Kartika"
-            else:
-                cleaned["pic_pusat"] = pic
-            if coa:
-                cleaned["kode_coa"] = coa
-        return cleaned
+            cleaned["pic_pusat"] = pic or "Rina Kartika"
         return cleaned
 
 
@@ -4040,14 +4017,13 @@ class MasterItemBiayaAdmin(admin.ModelAdmin):
         "kategori",
         "sub_kategori",
         "pic_pusat",
-        "kode_coa",
         "kode_jde",
         "is_active",
         "updated_at",
     )
     list_editable = ("is_active",)
-    list_filter = ("tipe", "kategori", "sub_kategori", "pic_pusat", "kode_coa", "is_active")
-    search_fields = ("nama_item", "kategori", "sub_kategori", "pic_pusat", "kode_coa", "kode_jde", "nama_coa")
+    list_filter = ("tipe", "kategori", "sub_kategori", "pic_pusat", "is_active")
+    search_fields = ("nama_item", "kategori", "sub_kategori", "pic_pusat", "kode_jde")
     ordering = ("tipe", "kategori", "nama_item")
     actions = ["activate_items", "deactivate_items"]
 

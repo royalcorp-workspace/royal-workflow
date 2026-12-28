@@ -817,7 +817,7 @@ def _get_pengajuan_biaya_master_config(cabang=None, exclude_submission_id=None):
     from .models import MasterItemBiaya
     master_items = list(
         MasterItemBiaya.objects.filter(is_active=True)
-        .values("id", "nama_item", "tipe", "kategori", "sub_kategori", "pic_pusat", "default_satuan", "kode_coa")
+        .values("id", "nama_item", "tipe", "kategori", "sub_kategori", "pic_pusat", "default_satuan")
         .order_by("tipe", "nama_item")
     )
 
@@ -871,6 +871,8 @@ def _validate_pengajuan_biaya_single_pic_data(form_data):
 
     master_cfg = _get_pengajuan_biaya_master_config(cabang=fd.get("cabang"))
     kat_map = master_cfg.get("kategori_mapping", {})
+    selected_kat = str(fd.get("kategori_barang") or fd.get("kategori_biaya") or "").strip()
+    expected_pic = str((kat_map.get(selected_kat) or {}).get("pic") or "").strip()
 
     pics = []
     for it in items_list:
@@ -895,6 +897,10 @@ def _validate_pengajuan_biaya_single_pic_data(form_data):
         return False, (
             f"Satu pengajuan hanya dapat ditujukan ke 1 PIC Pusat (ditemukan: {', '.join(pics)}). "
             "Silakan pisahkan ke pengajuan berbeda untuk PIC lain."
+        )
+    if expected_pic and pics and pics[0].lower() != expected_pic.lower():
+        return False, (
+            f"Item yang dipilih milik PIC {pics[0]}, tidak sesuai dengan kategori {selected_kat} (PIC: {expected_pic})."
         )
     return True, ""
 
@@ -977,10 +983,9 @@ def pengajuan_biaya_items_search(request):
             | Q(kategori__icontains=q)
             | Q(sub_kategori__icontains=q)
             | Q(pic_pusat__icontains=q)
-            | Q(kode_coa__icontains=q)
         )
     results = list(
-        qs.values("id", "nama_item", "tipe", "kategori", "sub_kategori", "pic_pusat", "default_satuan", "kode_coa")
+        qs.values("id", "nama_item", "tipe", "kategori", "sub_kategori", "pic_pusat", "default_satuan")
         .order_by("nama_item")[:20]
     )
     return JsonResponse({"results": results})
@@ -1169,7 +1174,6 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
             else:
                 it_tipe = "Barang"
             it_pic = str(it.get("pic") or kat_info.get("pic") or pic).strip()
-            it_coa = str(it.get("kode_coa") or kat_info.get("kode_coa") or "").strip()
             if it_kat and it_kat not in unique_kats:
                 unique_kats.append(it_kat)
             if it_pic and it_pic not in unique_pics:
@@ -1200,7 +1204,6 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
                 "tipe": it_tipe,
                 "kategori": it_kat,
                 "pic": it_pic,
-                "kode_coa": it_coa,
                 "nama_item": nama_item,
                 "nama": nama_item,
                 "deskripsi": desc,
