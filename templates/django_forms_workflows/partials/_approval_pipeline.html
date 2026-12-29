@@ -112,6 +112,15 @@
   .rw-pipe-step.is-stopped {
     opacity: 0.65;
   }
+  .rw-pipe-step.is-pending-hierarchy .rw-pipe-node {
+    background-color: #faf9f7;
+    border: 2px dashed #c7c2bc;
+    color: #78716c;
+  }
+  .rw-pipe-step.is-pending-hierarchy .rw-pipe-name {
+    font-weight: 600;
+    color: #57534e;
+  }
 
   .rw-pipe-content {
     margin-top: 0.65rem;
@@ -179,10 +188,10 @@
   }
 </style>
 
-<div class="rw-pipe-card mb-3">
+<div class="rw-pipe-card mb-3" id="rwApprovalPipelineCard">
   <div class="rw-pipe-head">
     <h2 class="rw-pipe-title">Alur Persetujuan</h2>
-    <span class="rw-pipe-progress">
+    <span class="rw-pipe-progress" id="rwPipeProgressLabel">
       {% if rcl_ctx.progress_header_label %}
         {{ rcl_ctx.progress_header_label }}
       {% else %}
@@ -192,9 +201,9 @@
   </div>
 
   <div class="rw-pipe-body">
-    <div class="rw-pipe-track">
+    <div class="rw-pipe-track" id="rwPipeTrack">
       {# ── Step 0: Pemohon ── #}
-      <div class="rw-pipe-step {% if submission.status == 'needs_revision' %}is-returned{% elif submission.status == 'draft' %}is-active{% else %}is-done{% endif %}">
+      <div class="rw-pipe-step {% if submission.status == 'needs_revision' %}is-returned{% elif submission.status == 'draft' %}is-active{% else %}is-done{% endif %}" data-pipe-role="submitter">
         <div class="rw-pipe-node">
           {% if submission.status == 'needs_revision' %}
             <i class="bi bi-arrow-counterclockwise"></i>
@@ -226,8 +235,19 @@
 
       {# ── Approval Stages ── #}
       {% for stage in approval_stages %}
-        <div class="rw-pipe-step {% if stage.is_rejected %}is-rejected{% elif stage.is_returned %}is-returned{% elif stage.is_skipped_by_matrix %}is-skipped{% elif stage.is_stopped %}is-stopped{% elif stage.is_completed %}is-done{% elif stage.is_current %}is-active{% else %}is-upcoming{% endif %}"
-             {% if stage.is_skipped_by_matrix %}title="Dilewati sesuai matriks"{% elif stage.is_stopped %}title="Dihentikan"{% endif %}>
+        {% if stage.is_pending_hierarchy %}
+          <div class="rw-pipe-step is-pending-hierarchy" data-pipe-dynamic="1">
+            <div class="rw-pipe-node">
+              <i class="bi bi-three-dots"></i>
+            </div>
+            <div class="rw-pipe-content">
+              <div class="rw-pipe-name">{{ stage.name }}</div>
+            </div>
+          </div>
+        {% else %}
+          <div class="rw-pipe-step {% if stage.is_rejected %}is-rejected{% elif stage.is_returned %}is-returned{% elif stage.is_skipped_by_matrix %}is-skipped{% elif stage.is_stopped %}is-stopped{% elif stage.is_completed %}is-done{% elif stage.is_current %}is-active{% else %}is-upcoming{% endif %}"
+               {% if stage.number == 1 %}data-pipe-role="stage-1"{% else %}data-pipe-dynamic="1"{% endif %}
+               {% if stage.is_skipped_by_matrix %}title="Dilewati sesuai matriks"{% elif stage.is_stopped %}title="Dihentikan"{% endif %}>
           <div class="rw-pipe-node">
             {% if stage.is_rejected %}
               <i class="bi bi-x-lg"></i>
@@ -306,7 +326,7 @@
               {% endif %}
             </div>
           </div>
-        </div>
+        {% endif %}
       {% endfor %}
     </div>
   </div>
