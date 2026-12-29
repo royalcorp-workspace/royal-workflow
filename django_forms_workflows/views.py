@@ -666,9 +666,10 @@ def _process_release_credit_limit_data(form_data, submission_pk, request, is_sub
     if is_submit:
         # === SYNC total_so from nested so_items ===
         form_data = sync_rcl_total_so_from_nested(form_data)
-        
+        form_data["rcl_hierarchy_locked"] = False
+
         matrix = evaluate_rcl_approval_matrix(form_data)
-        form_data["rcl_target_final_level"] = matrix["target_final_level"]
+        form_data["rcl_target_final_level"] = "" if matrix.get("hierarchy_pending") else matrix["target_final_level"]
         form_data["rcl_target_final_label"] = matrix["target_final_label"]
         form_data["rcl_product_category"] = matrix["product_category_label"]
         form_data["rcl_matrix_reason"] = matrix["matrix_reason"]
@@ -3910,17 +3911,25 @@ def submission_detail(request, submission_id):
             if form_def and form_def.slug == "release-credit-limit":
                 from .services.release_credit_limit_workflow import build_rcl_approval_stages
 
-                rcl_target_level = str(
-                    (rcl_ctx or {}).get("matrix", {}).get("target_final_level")
-                    or form_data.get("rcl_target_final_level")
-                    or ""
-                ).strip().upper()
+                is_rcl_hierarchy_pending = bool(
+                    (rcl_ctx or {}).get("matrix", {}).get("hierarchy_pending")
+                )
+                rcl_target_level = (
+                    ""
+                    if is_rcl_hierarchy_pending
+                    else str(
+                        (rcl_ctx or {}).get("matrix", {}).get("target_final_level")
+                        or form_data.get("rcl_target_final_level")
+                        or ""
+                    ).strip().upper()
+                )
                 approval_stages, current_stage_number = build_rcl_approval_stages(
                     submission,
                     stages,
                     all_sub_tasks,
                     rcl_target_level,
                     exclude_skipped=True,
+                    hierarchy_pending=is_rcl_hierarchy_pending,
                 )
             elif form_def and form_def.slug == "permohonan-kontrak":
                 approval_stages, current_stage_number = _build_kontrak_approval_stages(
@@ -4052,7 +4061,11 @@ def submission_detail(request, submission_id):
 @login_required
 def release_credit_limit_evaluate_matrix(request):
     """Return real-time target final approver preview for Release Credit Limit."""
-    from .services.release_credit_limit_workflow import evaluate_rcl_approval_matrix
+    from .services.release_credit_limit_workflow import (
+        PENDING_HIERARCHY_TEXT,
+        STAGE_ACCOUNTING,
+        evaluate_rcl_approval_matrix,
+    )
 
     result = evaluate_rcl_approval_matrix(
         {
@@ -4062,10 +4075,58 @@ def release_credit_limit_evaluate_matrix(request):
             "jenis_produk": request.GET.get("jenis_produk", ""),
             "acc_jenis_produk": request.GET.get("acc_jenis_produk", ""),
             "total_so": request.GET.get("total_so", 0),
-            "acc_rata_rata_omzet": request.GET.get("rata_rata_omzet", 0),
+            "acc_rata_rata_omzet": request.GET.get("rata_rata_omzet", ""),
         }
     )
-    return JsonResponse({"success": True, **result})
+
+    if result.get("hierarchy_pending"):
+        upcoming_stages = [
+            {
+                "number": 2,
+                "name": PENDING_HIERARCHY_TEXT,
+                "is_pending_hierarchy": True,
+            }
+        ]
+        progress_total = 2
+        progress_header_label = PENDING_HIERARCHY_TEXT
+        next_stage_preview_label = PENDING_HIERARCHY_TEXT
+    else:
+        target_upper = str(result.get("target_final_level") or "GM").strip().upper()
+        max_order = 2 if target_upper == "ASM" else (3 if target_upper == "NSM" else 4)
+        stage_name_map = {
+            2: "Approval ASM / BM",
+            3: "Approval NSM",
+            4: "Approval GM",
+        }
+        from .models import WorkflowStage
+
+        for st in WorkflowStage.objects.filter(
+            workflow__form_definition__slug="release-credit-limit",
+            order__gt=STAGE_ACCOUNTING,
+        ).order_by("order"):
+            stage_name_map[st.order] = st.name
+        upcoming_stages = [
+            {
+                "number": ord_num,
+                "name": stage_name_map.get(ord_num, f"Stage {ord_num}"),
+                "is_pending_hierarchy": False,
+            }
+            for ord_num in range(2, max_order + 1)
+        ]
+        progress_total = 1 + max_order
+        progress_header_label = f"Tahap 2 dari {progress_total}"
+        next_stage_preview_label = stage_name_map.get(2, "Approval ASM / BM")
+
+    return JsonResponse(
+        {
+            "success": True,
+            **result,
+            "upcoming_stages": upcoming_stages,
+            "progress_total": progress_total,
+            "progress_header_label": progress_header_label,
+            "next_stage_preview_label": next_stage_preview_label,
+        }
+    )
 
 
 @login_required
@@ -4154,9 +4215,10 @@ def release_credit_limit_review_action(request, submission_id):
 
         # === SYNC total_so from nested so_items before re-evaluating matrix ===
         fd = sync_rcl_total_so_from_nested(fd)
+        fd["rcl_hierarchy_locked"] = False
 
         matrix = evaluate_rcl_approval_matrix(fd)
-        fd["rcl_target_final_level"] = matrix["target_final_level"]
+        fd["rcl_target_final_level"] = "" if matrix.get("hierarchy_pending") else matrix["target_final_level"]
         fd["rcl_target_final_label"] = matrix["target_final_label"]
         fd["rcl_product_category"] = matrix["product_category_label"]
         fd["rcl_matrix_reason"] = matrix["matrix_reason"]
@@ -4260,7 +4322,7 @@ def release_credit_limit_review_action(request, submission_id):
         missing_labels = []
         invalid_numeric_errors = []
         mandatory_acc_keys = {"acc_total_over_credit", "acc_rata_rata_omzet"}
-        positive_acc_keys = {"acc_total_over_credit"}
+        positive_acc_keys = {"acc_total_over_credit", "acc_rata_rata_omzet"}
         for key, lbl in acc_field_map:
             raw_val = (request.POST.get(key) or "").strip()
             if raw_val == "":
@@ -4297,10 +4359,18 @@ def release_credit_limit_review_action(request, submission_id):
         fd = sync_rcl_total_so_from_nested(fd)
 
         matrix = evaluate_rcl_approval_matrix(fd)
+        if matrix.get("hierarchy_pending") or not matrix.get("target_final_level"):
+            messages.error(
+                request,
+                "Rata-rata Omzet Toko wajib diisi lebih dari Rp 0 sebelum menentukan alur persetujuan.",
+            )
+            return redirect("forms_workflows:submission_detail", submission_id=submission.id)
+
         fd["rcl_target_final_level"] = matrix["target_final_level"]
         fd["rcl_target_final_label"] = matrix["target_final_label"]
         fd["rcl_product_category"] = matrix["product_category_label"]
         fd["rcl_matrix_reason"] = matrix["matrix_reason"]
+        fd["rcl_hierarchy_locked"] = True
 
         submission.form_data = fd
         submission.save(update_fields=["form_data"])
@@ -4340,19 +4410,28 @@ def release_credit_limit_review_action(request, submission_id):
             messages.error(request, "Keputusan ini hanya untuk tahap ASM / NSM / GM.")
             return redirect("forms_workflows:submission_detail", submission_id=submission.id)
 
-        fd = sync_rcl_total_so_from_nested(submission.form_data)
-        matrix = evaluate_rcl_approval_matrix(fd)
-        desired_meta = {
-            "rcl_target_final_level": matrix["target_final_level"],
-            "rcl_target_final_label": matrix["target_final_label"],
-            "rcl_product_category": matrix["product_category_label"],
-            "rcl_matrix_reason": matrix["matrix_reason"],
-        }
         orig_fd = submission.form_data or {}
-        if any(fd.get(k) != v for k, v in desired_meta.items()) or fd.get("total_so") != orig_fd.get("total_so"):
-            fd.update(desired_meta)
-            submission.form_data = fd
-            submission.save(update_fields=["form_data"])
+        fd = sync_rcl_total_so_from_nested(orig_fd)
+        is_locked = bool(orig_fd.get("rcl_hierarchy_locked")) and str(
+            orig_fd.get("rcl_target_final_level") or ""
+        ).strip().upper() in ("ASM", "NSM", "GM")
+        if is_locked:
+            if fd.get("total_so") != orig_fd.get("total_so"):
+                submission.form_data = fd
+                submission.save(update_fields=["form_data"])
+        else:
+            matrix = evaluate_rcl_approval_matrix(fd)
+            if not matrix.get("hierarchy_pending") and matrix.get("target_final_level"):
+                desired_meta = {
+                    "rcl_target_final_level": matrix["target_final_level"],
+                    "rcl_target_final_label": matrix["target_final_label"],
+                    "rcl_product_category": matrix["product_category_label"],
+                    "rcl_matrix_reason": matrix["matrix_reason"],
+                }
+                if any(fd.get(k) != v for k, v in desired_meta.items()) or fd.get("total_so") != orig_fd.get("total_so"):
+                    fd.update(desired_meta)
+                    submission.form_data = fd
+                    submission.save(update_fields=["form_data"])
 
         pending_task.status = "approved"
         pending_task.completed_by = request.user
@@ -6546,17 +6625,25 @@ def approve_submission(request, task_id):
             if form_def and form_def.slug == "release-credit-limit":
                 from .services.release_credit_limit_workflow import build_rcl_approval_stages
 
-                rcl_target_level = str(
-                    (rcl_ctx or {}).get("matrix", {}).get("target_final_level")
-                    or (submission.form_data or {}).get("rcl_target_final_level")
-                    or ""
-                ).strip().upper()
+                is_rcl_hierarchy_pending = bool(
+                    (rcl_ctx or {}).get("matrix", {}).get("hierarchy_pending")
+                )
+                rcl_target_level = (
+                    ""
+                    if is_rcl_hierarchy_pending
+                    else str(
+                        (rcl_ctx or {}).get("matrix", {}).get("target_final_level")
+                        or (submission.form_data or {}).get("rcl_target_final_level")
+                        or ""
+                    ).strip().upper()
+                )
                 approval_stages, current_stage_number = build_rcl_approval_stages(
                     submission,
                     stages,
                     all_sub_tasks,
                     rcl_target_level,
                     exclude_skipped=True,
+                    hierarchy_pending=is_rcl_hierarchy_pending,
                 )
             elif form_def and form_def.slug == "permohonan-kontrak":
                 approval_stages, current_stage_number = _build_kontrak_approval_stages(

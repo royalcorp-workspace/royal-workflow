@@ -55,6 +55,25 @@ LEVEL_LABELS = {
     "GM": "GM",
 }
 
+PENDING_HIERARCHY_TEXT = "Menunggu penentuan alur persetujuan."
+
+
+def has_valid_rata_rata_omzet(val: Any) -> bool:
+    """Return True strictly when Rata-rata Omzet Toko is a valid numeric Rupiah amount > 0 (Option A)."""
+    if val is None or isinstance(val, bool):
+        return False
+    if isinstance(val, (int, float)):
+        return int(val) > 0
+    s = str(val).strip()
+    if not s or s == "—":
+        return False
+    s_clean = re.sub(r"(?i)^\s*rp\.?\s*", "", s).strip()
+    if not s_clean:
+        return False
+    if not re.fullmatch(r"[0-9][0-9.]*(?:,[0-9]{1,2})?", s_clean):
+        return False
+    return parse_rupiah_amount(s_clean) > 0
+
 
 def parse_rupiah_amount(val: Any) -> int:
     """Parse an integer/float/Rupiah-formatted string (e.g. 'Rp 30.000.000') into int."""
@@ -288,7 +307,10 @@ def evaluate_rcl_approval_matrix(form_data: Optional[dict]) -> dict:
         effective_jenis_produk, brand, jenis_so=jenis_so
     )
     total_so = parse_rupiah_amount(fd.get("total_so"))
-    omzet = parse_rupiah_amount(fd.get("acc_rata_rata_omzet"))
+    raw_omzet = fd.get("acc_rata_rata_omzet")
+    omzet_is_valid = has_valid_rata_rata_omzet(raw_omzet)
+    omzet = parse_rupiah_amount(raw_omzet) if omzet_is_valid else 0
+    hierarchy_pending = False
 
     if jenis_hold in ("C2", "C1 + C2"):
         target_level = "GM"
@@ -307,8 +329,12 @@ def evaluate_rcl_approval_matrix(form_data: Optional[dict]) -> dict:
             target_level = "GM"
             reason = "C1 Foam / Non Woven dengan Total SO > Rp 100.000.000 wajib hingga GM."
     else:
-        # NON_FOAM_SPRINGBED
-        if omzet <= 30_000_000:
+        # NON_FOAM_SPRINGBED (Mattress C1): requires valid Rata-rata Omzet Toko (> 0) from Accounting Cabang
+        if not omzet_is_valid:
+            hierarchy_pending = True
+            target_level = ""
+            reason = PENDING_HIERARCHY_TEXT
+        elif omzet <= 30_000_000:
             if total_so <= 5_000_000:
                 target_level = "ASM"
                 reason = "C1 Non-Foam (Omzet <= Rp 30 Jt, Total SO <= Rp 5 Jt) berhenti di ASM / BM."
@@ -340,12 +366,18 @@ def evaluate_rcl_approval_matrix(form_data: Optional[dict]) -> dict:
                 target_level = "GM"
                 reason = "C1 Non-Foam (Omzet >= Rp 50 Jt, Total SO >= Rp 75 Jt) wajib hingga GM."
 
-    if target_level == "ASM":
+    if hierarchy_pending:
+        required_levels = ["ACCOUNTING"]
+        target_final_label = PENDING_HIERARCHY_TEXT
+    elif target_level == "ASM":
         required_levels = ["ACCOUNTING", "ASM"]
+        target_final_label = LEVEL_LABELS[target_level]
     elif target_level == "NSM":
         required_levels = ["ACCOUNTING", "ASM", "NSM"]
+        target_final_label = LEVEL_LABELS[target_level]
     else:
         required_levels = ["ACCOUNTING", "ASM", "NSM", "GM"]
+        target_final_label = LEVEL_LABELS[target_level]
 
     return {
         "jenis_hold_norm": jenis_hold,
@@ -354,8 +386,10 @@ def evaluate_rcl_approval_matrix(form_data: Optional[dict]) -> dict:
         "product_category_label": cat_label,
         "total_so": total_so,
         "rata_rata_omzet": omzet,
+        "omzet_is_valid": omzet_is_valid,
+        "hierarchy_pending": hierarchy_pending,
         "target_final_level": target_level,
-        "target_final_label": LEVEL_LABELS[target_level],
+        "target_final_label": target_final_label,
         "required_levels": required_levels,
         "matrix_reason": reason,
     }
@@ -461,11 +495,22 @@ def get_rcl_review_context(user, submission, form_data: Optional[dict] = None) -
         )
     )
 
-    # Evaluate matrix live for active submissions; preserve stored snapshot only for finalized submissions
+    # Evaluate matrix live before Accounting locks it; preserve locked snapshot once Accounting has approved or finalized
     fd_synced = sync_rcl_total_so_from_nested(fd)
     stored_target = str(fd.get("rcl_target_final_level") or "").strip().upper()
     matrix = evaluate_rcl_approval_matrix(fd_synced)
-    if submission.status in ("approved", "rejected", "withdrawn") and stored_target in LEVEL_LABELS:
+    is_locked_by_accounting = bool(
+        stored_target in LEVEL_LABELS
+        and (
+            submission.status in ("approved", "rejected", "withdrawn")
+            or (
+                bool(fd.get("rcl_hierarchy_locked"))
+                and stage_order in (STAGE_ASM, STAGE_NSM, STAGE_GM)
+            )
+        )
+    )
+    if is_locked_by_accounting:
+        matrix["hierarchy_pending"] = False
         matrix["target_final_level"] = stored_target
         matrix["target_final_label"] = fd.get("rcl_target_final_label") or LEVEL_LABELS[stored_target]
         if stored_target == "ASM":
@@ -539,9 +584,12 @@ def get_rcl_review_context(user, submission, form_data: Optional[dict] = None) -
         "has_values": acc_fields_present,
     }
 
+    is_hierarchy_pending = bool(matrix.get("hierarchy_pending"))
     target_lvl = matrix.get("target_final_level", "GM")
     if stage_order == STAGE_ACCOUNTING:
-        next_stage_preview_label = "Approval ASM / BM"
+        next_stage_preview_label = (
+            PENDING_HIERARCHY_TEXT if is_hierarchy_pending else "Approval ASM / BM"
+        )
     elif stage_order == STAGE_ASM:
         next_stage_preview_label = (
             "Disetujui Penuh (Siap Release JDE)"
@@ -633,52 +681,62 @@ def get_rcl_review_context(user, submission, form_data: Optional[dict] = None) -
                 "is_multi_group": False,
             })
 
-    required_levels = matrix.get("required_levels") or ["ACCOUNTING", "ASM"]
-    progress_total = max(3, 1 + len(required_levels))
-
-    if submission.status in ("draft", "needs_revision", "withdrawn"):
-        progress_step = 1
-    elif submission.status == "approved":
-        progress_step = progress_total
-    elif submission.status == "rejected":
-        rejected_tasks = [t for t in all_tasks if t.status == "rejected"]
-        if rejected_tasks:
-            rej_task = max(
-                rejected_tasks,
-                key=lambda t: (t.stage_number or 0, t.id or 0),
-            )
-            rej_stage = (
-                rej_task.workflow_stage.order
-                if rej_task.workflow_stage_id and rej_task.workflow_stage
-                else (rej_task.stage_number or 1)
-            )
-            progress_step = 1 + int(rej_stage)
+    if is_hierarchy_pending:
+        progress_total = 2
+        progress_step = 1 if submission.status in ("draft", "needs_revision", "withdrawn") else 2
+        if submission.status == "rejected":
+            progress_header_label = "Ditolak pada Tahap 2"
+        elif submission.status == "needs_revision":
+            progress_header_label = "Dikembalikan untuk Revisi"
         else:
-            max_approved_stage = 0
-            for t in all_tasks:
-                if t.status == "approved":
-                    st = (
-                        t.workflow_stage.order
-                        if t.workflow_stage_id and t.workflow_stage
-                        else (t.stage_number or 0)
-                    )
-                    max_approved_stage = max(max_approved_stage, int(st))
-            progress_step = 1 + max_approved_stage
-    elif pending_task and stage_order:
-        progress_step = 1 + int(stage_order)
+            progress_header_label = PENDING_HIERARCHY_TEXT
     else:
-        progress_step = 1
+        required_levels = matrix.get("required_levels") or ["ACCOUNTING", "ASM"]
+        progress_total = max(3, 1 + len(required_levels))
 
-    progress_step = max(1, min(int(progress_step), progress_total))
+        if submission.status in ("draft", "needs_revision", "withdrawn"):
+            progress_step = 1
+        elif submission.status == "approved":
+            progress_step = progress_total
+        elif submission.status == "rejected":
+            rejected_tasks = [t for t in all_tasks if t.status == "rejected"]
+            if rejected_tasks:
+                rej_task = max(
+                    rejected_tasks,
+                    key=lambda t: (t.stage_number or 0, t.id or 0),
+                )
+                rej_stage = (
+                    rej_task.workflow_stage.order
+                    if rej_task.workflow_stage_id and rej_task.workflow_stage
+                    else (rej_task.stage_number or 1)
+                )
+                progress_step = 1 + int(rej_stage)
+            else:
+                max_approved_stage = 0
+                for t in all_tasks:
+                    if t.status == "approved":
+                        st = (
+                            t.workflow_stage.order
+                            if t.workflow_stage_id and t.workflow_stage
+                            else (t.stage_number or 0)
+                        )
+                        max_approved_stage = max(max_approved_stage, int(st))
+                progress_step = 1 + max_approved_stage
+        elif pending_task and stage_order:
+            progress_step = 1 + int(stage_order)
+        else:
+            progress_step = 1
 
-    if submission.status == "rejected":
-        progress_header_label = f"Ditolak pada Tahap {progress_step} dari {progress_total}"
-    elif submission.status == "needs_revision":
-        progress_header_label = f"Dikembalikan untuk Revisi (Tahap 1 dari {progress_total})"
-    elif submission.status == "approved":
-        progress_header_label = f"Selesai ({progress_total} dari {progress_total} Tahap)"
-    else:
-        progress_header_label = f"Tahap {progress_step} dari {progress_total}"
+        progress_step = max(1, min(int(progress_step), progress_total))
+
+        if submission.status == "rejected":
+            progress_header_label = f"Ditolak pada Tahap {progress_step} dari {progress_total}"
+        elif submission.status == "needs_revision":
+            progress_header_label = f"Dikembalikan untuk Revisi (Tahap 1 dari {progress_total})"
+        elif submission.status == "approved":
+            progress_header_label = f"Selesai ({progress_total} dari {progress_total} Tahap)"
+        else:
+            progress_header_label = f"Tahap {progress_step} dari {progress_total}"
 
     # ═══ Build nested SO items for display (new format) or fallback to legacy ═══
     so_items = fd.get("so_items", [])
@@ -761,6 +819,7 @@ def build_rcl_approval_stages(
     all_sub_tasks: list,
     rcl_target_level: str = "",
     exclude_skipped: bool = False,
+    hierarchy_pending: bool = False,
 ) -> tuple[list[dict], int]:
     """Build mutually exclusive wizard stage items for Release Credit Limit.
 
@@ -803,16 +862,21 @@ def build_rcl_approval_stages(
         current_stage_number = 1
 
     target_upper = str(rcl_target_level or "").strip().upper()
+    is_undetermined = bool(hierarchy_pending or (not target_upper and sub_status not in ("approved",)))
     approval_stages = []
     for i, stage in enumerate(stages, start=1):
+        if is_undetermined and stage.order > STAGE_ACCOUNTING:
+            continue
+
         stage_tasks = tasks_by_stage.get(stage.id, [])
         approved_count = sum(1 for t in stage_tasks if t.status == "approved")
 
         is_skipped_by_matrix = False
-        if target_upper == "ASM" and stage.order in (3, 4):
-            is_skipped_by_matrix = True
-        elif target_upper == "NSM" and stage.order == 4:
-            is_skipped_by_matrix = True
+        if not is_undetermined:
+            if target_upper == "ASM" and stage.order in (3, 4):
+                is_skipped_by_matrix = True
+            elif target_upper == "NSM" and stage.order == 4:
+                is_skipped_by_matrix = True
 
         is_rejected = False
         is_returned = False
@@ -879,11 +943,34 @@ def build_rcl_approval_stages(
                 "is_stopped": is_stopped,
                 "is_pending": is_pending,
                 "is_skipped_by_matrix": is_skipped_by_matrix,
+                "is_pending_hierarchy": False,
                 "tasks": stage_tasks,
                 "approved_count": approved_count,
                 "total_count": len(stage_tasks),
             }
         )
+
+    if is_undetermined and sub_status != "rejected":
+        approval_stages.append(
+            {
+                "number": 2,
+                "name": PENDING_HIERARCHY_TEXT,
+                "approval_logic": "any",
+                "total_stages": 2,
+                "is_current": False,
+                "is_completed": False,
+                "is_rejected": False,
+                "is_returned": False,
+                "is_stopped": False,
+                "is_pending": False,
+                "is_skipped_by_matrix": False,
+                "is_pending_hierarchy": True,
+                "tasks": [],
+                "approved_count": 0,
+                "total_count": 0,
+            }
+        )
+        current_stage_number = 1
 
     return approval_stages, current_stage_number
 

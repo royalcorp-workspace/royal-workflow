@@ -902,26 +902,94 @@
   const approveModalEl = document.getElementById('rclApproveConfirmModal');
   const omzetInput = document.getElementById('id_acc_rata_rata_omzet');
   const nextStageLabelEl = document.getElementById('rclConfirmNextStageLabel');
+  const pipeProgressLabelEl = document.getElementById('rwPipeProgressLabel');
+  const pipeTrackEl = document.getElementById('rwPipeTrack');
+  let matrixDebounceTimer = null;
+  let matrixReqSeq = 0;
+
+  function renderDynamicPipelineStages(upcomingStages) {
+    if (!pipeTrackEl || !Array.isArray(upcomingStages)) return;
+    pipeTrackEl.querySelectorAll('[data-pipe-dynamic="1"]').forEach(function (node) {
+      node.remove();
+    });
+    upcomingStages.forEach(function (st) {
+      const stepEl = document.createElement('div');
+      stepEl.setAttribute('data-pipe-dynamic', '1');
+      if (st.is_pending_hierarchy) {
+        stepEl.className = 'rw-pipe-step is-pending-hierarchy';
+        const nodeEl = document.createElement('div');
+        nodeEl.className = 'rw-pipe-node';
+        nodeEl.innerHTML = '<i class="bi bi-three-dots"></i>';
+        const contentEl = document.createElement('div');
+        contentEl.className = 'rw-pipe-content';
+        const nameEl = document.createElement('div');
+        nameEl.className = 'rw-pipe-name';
+        nameEl.textContent = st.name || 'Menunggu penentuan alur persetujuan.';
+        contentEl.appendChild(nameEl);
+        stepEl.appendChild(nodeEl);
+        stepEl.appendChild(contentEl);
+      } else {
+        stepEl.className = 'rw-pipe-step is-upcoming';
+        const nodeEl = document.createElement('div');
+        nodeEl.className = 'rw-pipe-node';
+        nodeEl.textContent = String(st.number || '');
+        const contentEl = document.createElement('div');
+        contentEl.className = 'rw-pipe-content';
+        const nameEl = document.createElement('div');
+        nameEl.className = 'rw-pipe-name';
+        nameEl.textContent = st.name || '';
+        const statusEl = document.createElement('div');
+        statusEl.className = 'rw-pipe-status';
+        statusEl.textContent = 'Berikutnya';
+        const metaEl = document.createElement('div');
+        metaEl.className = 'rw-pipe-meta';
+        contentEl.appendChild(nameEl);
+        contentEl.appendChild(statusEl);
+        contentEl.appendChild(metaEl);
+        stepEl.appendChild(nodeEl);
+        stepEl.appendChild(contentEl);
+      }
+      pipeTrackEl.appendChild(stepEl);
+    });
+  }
+
   async function refreshAccMatrixPreview() {
-    if (!nextStageLabelEl) return;
+    if (!omzetInput) return;
+    const reqId = ++matrixReqSeq;
+    const rawDigits = String(omzetInput.value || '').replace(/[^\d]/g, '');
     const params = new URLSearchParams({
       jenis_hold: '{{ form_data.jenis_hold|default:"C1"|escapejs }}',
       jenis_so: '{{ form_data.jenis_so|default:""|escapejs }}',
       jenis_produk: '{{ form_data.jenis_produk|default:""|escapejs }}',
-      total_so: '{{ form_data.total_so|default:"0"|escapejs }}',
-      rata_rata_omzet: omzetInput ? String(omzetInput.value || '').replace(/[^\d]/g, '') : '0',
+      acc_jenis_produk: '{{ form_data.acc_jenis_produk|default:""|escapejs }}',
+      total_so: '{{ rcl_ctx.so_grand_total|default:form_data.total_so|default:"0"|escapejs }}',
+      rata_rata_omzet: rawDigits,
     });
     try {
       const resp = await fetch(`/forms/release-credit-limit/evaluate-matrix/?${params.toString()}`);
-      if (!resp.ok) return;
+      if (!resp.ok || reqId !== matrixReqSeq) return;
       const data = await resp.json();
-      if (data && data.success && data.target_final_label) {
-        nextStageLabelEl.textContent = 'Approval ASM / BM';
+      if (!data || !data.success || reqId !== matrixReqSeq) return;
+      if (pipeProgressLabelEl && data.progress_header_label) {
+        pipeProgressLabelEl.textContent = data.progress_header_label;
+      }
+      if (nextStageLabelEl && data.next_stage_preview_label) {
+        nextStageLabelEl.textContent = data.next_stage_preview_label;
+      }
+      if (Array.isArray(data.upcoming_stages)) {
+        renderDynamicPipelineStages(data.upcoming_stages);
       }
     } catch (_) { /* keep server-rendered fallback */ }
   }
   if (omzetInput) {
-    omzetInput.addEventListener('change', refreshAccMatrixPreview);
+    omzetInput.addEventListener('input', function () {
+      if (matrixDebounceTimer) clearTimeout(matrixDebounceTimer);
+      matrixDebounceTimer = setTimeout(refreshAccMatrixPreview, 150);
+    });
+    omzetInput.addEventListener('change', function () {
+      if (matrixDebounceTimer) clearTimeout(matrixDebounceTimer);
+      refreshAccMatrixPreview();
+    });
   }
   if (openAccApproveBtn && approveModalEl) {
     openAccApproveBtn.addEventListener('click', function () {
@@ -931,7 +999,7 @@
         const isRequired = inp.required || inp.hasAttribute('required');
         const digits = String(inp.value || '').replace(/[^\d]/g, '');
         const numVal = digits ? parseInt(digits, 10) : 0;
-        const requiresPositive = inp.id === 'id_acc_total_over_credit';
+        const requiresPositive = inp.id === 'id_acc_total_over_credit' || inp.id === 'id_acc_rata_rata_omzet';
         if (isRequired && (!digits || (requiresPositive && numVal <= 0))) {
           const msg = requiresPositive && digits && numVal <= 0
             ? (inp.getAttribute('data-field-label') || 'Field ini') + ' harus lebih dari 0.'
