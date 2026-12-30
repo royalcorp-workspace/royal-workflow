@@ -389,14 +389,14 @@
                         '<div class="p-3 rounded border bg-white h-100">' +
                             '<div class="text-uppercase text-muted fw-bold" style="font-size: 11px; letter-spacing: 0.04em;">Terpakai</div>' +
                             '<div class="fs-4 fw-bolder text-secondary mt-1 font-monospace" id="card_val_terpakai">' + formatRupiah(valTerpakai) + '</div>' +
-                            '<div class="text-muted small mt-1" style="font-size: 11px;">Realisasi Berjalan</div>' +
+                            '<div class="text-muted small mt-1" id="card_lbl_terpakai_periode" style="font-size: 11px;">Realisasi Periode ' + valLimitPeriodeLabel + '</div>' +
                         '</div>' +
                     '</div>' +
                     '<div class="col">' +
                         '<div class="p-3 rounded border bg-white h-100">' +
                             '<div class="text-uppercase text-muted fw-bold" style="font-size: 11px; letter-spacing: 0.04em;">Sisa Limit</div>' +
                             '<div class="fs-4 fw-bolder text-success mt-1 font-monospace" id="card_val_sisa">' + formatRupiah(valSisaLimit) + '</div>' +
-                            '<div class="text-muted small mt-1" style="font-size: 11px;">Sisa Plafon Anggaran</div>' +
+                            '<div class="text-muted small mt-1" id="card_lbl_sisa_periode" style="font-size: 11px;">Sisa Plafon ' + valLimitPeriodeLabel + '</div>' +
                         '</div>' +
                     '</div>' +
                     '<div class="col">' +
@@ -452,6 +452,11 @@
                 '.pb-readonly-name{font-weight:600;color:#1c1917;background:#f4f3f0;border:1px solid #e7e4de;border-radius:8px;padding:5px 10px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;}' +
                 '.pb-nowrap{white-space:nowrap;font-variant-numeric:tabular-nums;}' +
                 '.pb-summary-box{background:#fff;border:1px solid #e7e4de;border-radius:12px;padding:14px 18px;}' +
+                '.pb-item-table .input-group{border-radius:10px;transition:box-shadow .16s ease;}' +
+                '.pb-item-table .input-group .input-group-text{border-color:#ded9d0 !important;border-right:none !important;border-top-left-radius:10px !important;border-bottom-left-radius:10px !important;border-top-right-radius:0 !important;border-bottom-right-radius:0 !important;transition:border-color .16s ease;}' +
+                '.pb-item-table .input-group .form-control{border-color:#ded9d0 !important;border-left:none !important;border-top-left-radius:0 !important;border-bottom-left-radius:0 !important;border-top-right-radius:10px !important;border-bottom-right-radius:10px !important;box-shadow:none !important;}' +
+                '.pb-item-table .input-group:focus-within{box-shadow:0 0 0 3px rgba(63,162,246,.16) !important;border-radius:10px;}' +
+                '.pb-item-table .input-group:focus-within .input-group-text,.pb-item-table .input-group:focus-within .form-control{border-color:#3FA2F6 !important;}' +
             '</style>' +
             '<div class="card-header py-3 px-3 px-md-4 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background:#faf9f7;border-bottom:1px solid #e7e4de;border-radius:16px 16px 0 0;">' +
                 '<h5 class="mb-0 fw-bold fs-6" style="color:#1c1917;">3. Detail Item Pengajuan</h5>' +
@@ -799,6 +804,10 @@
                         valLimitPeriodeLabel = cfg.limit_periode_label;
                         var elPerLbl = document.getElementById('card_lbl_limit_periode');
                         if (elPerLbl) elPerLbl.textContent = 'Plafon Operasional Cabang (' + valLimitPeriodeLabel + ')';
+                        var elTerpLbl = document.getElementById('card_lbl_terpakai_periode');
+                        if (elTerpLbl) elTerpLbl.textContent = 'Realisasi Periode ' + valLimitPeriodeLabel;
+                        var elSisaLbl = document.getElementById('card_lbl_sisa_periode');
+                        if (elSisaLbl) elSisaLbl.textContent = 'Sisa Plafon ' + valLimitPeriodeLabel;
                     }
                     updateBudgetCardsUI();
                     if (typeof recalculateItemTable === 'function') {
@@ -1423,10 +1432,22 @@
                 });
             }
             if (inputQty) {
+                inputQty.addEventListener('focus', function () {
+                    inputQty.select();
+                });
                 inputQty.addEventListener('input', function () {
-                    var v = parseInt(inputQty.value, 10);
-                    if (isNaN(v) || v < 1) inputQty.value = 1;
+                    if (inputQty.value !== '') {
+                        var v = parseInt(inputQty.value, 10);
+                        if (!isNaN(v) && v < 1) inputQty.value = 1;
+                    }
                     recalculateItemTable();
+                });
+                inputQty.addEventListener('blur', function () {
+                    var v = parseInt(inputQty.value, 10);
+                    if (isNaN(v) || v < 1) {
+                        inputQty.value = 1;
+                        recalculateItemTable();
+                    }
                 });
             }
             if (inputHarga) {
@@ -1610,6 +1631,62 @@
         var containerLampiran = document.getElementById('lampiran_rows_container');
         var btnAddLampiran = document.getElementById('btn_add_lampiran_row');
 
+        var existingLampiranItems = [];
+        if (inputLampiranData && inputLampiranData.value) {
+            try {
+                var parsedInitLamp = JSON.parse(inputLampiranData.value);
+                if (Array.isArray(parsedInitLamp)) {
+                    existingLampiranItems = parsedInitLamp.filter(function (it) {
+                        return it && typeof it === 'object' && (it.path || it.filename || it.url);
+                    });
+                }
+            } catch (e) {
+                existingLampiranItems = [];
+            }
+        }
+
+        function renderExistingLampiranList() {
+            var existingWrap = document.getElementById('lampiran_existing_list');
+            if (!existingWrap) {
+                existingWrap = document.createElement('div');
+                existingWrap.id = 'lampiran_existing_list';
+                containerLampiran.parentNode.insertBefore(existingWrap, containerLampiran);
+            }
+            if (existingLampiranItems.length === 0) {
+                existingWrap.innerHTML = '';
+                return;
+            }
+            var html = '<div class="mb-3"><div class="small fw-semibold text-secondary mb-2">Lampiran Tersimpan Sebelumnya (' + existingLampiranItems.length + ')</div>';
+            existingLampiranItems.forEach(function (item, idx) {
+                var fileHref = item.path ? ('/forms/files/view/?path=' + encodeURIComponent(item.path)) : (item.url || '#');
+                html += '<div class="d-flex align-items-center justify-content-between gap-2 p-2 mb-2 rounded border bg-white">' +
+                    '<div class="d-flex align-items-center gap-2 text-truncate">' +
+                        '<i class="bi bi-file-earmark-check text-success"></i>' +
+                        '<div class="text-truncate">' +
+                            '<div class="small fw-semibold text-dark text-truncate">' + escapeHtml(item.nama || item.filename || 'Dokumen Lampiran') + '</div>' +
+                            '<div class="text-muted text-truncate" style="font-size:11px;">' + escapeHtml(item.filename || item.path || '') + '</div>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="d-flex align-items-center gap-1 flex-shrink-0">' +
+                        '<a href="' + escapeHtml(fileHref) + '" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm py-1 px-2" style="font-size:11px;">Lihat</a>' +
+                        '<button type="button" class="btn btn-outline-danger btn-sm py-1 px-2 btn-remove-existing-lampiran" data-idx="' + idx + '" title="Hapus lampiran ini" style="font-size:11px;"><i class="bi bi-trash"></i></button>' +
+                    '</div>' +
+                '</div>';
+            });
+            html += '</div>';
+            existingWrap.innerHTML = html;
+            existingWrap.querySelectorAll('.btn-remove-existing-lampiran').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var rmIdx = parseInt(btn.getAttribute('data-idx'), 10);
+                    if (!isNaN(rmIdx)) {
+                        existingLampiranItems.splice(rmIdx, 1);
+                        renderExistingLampiranList();
+                        syncLampiranData();
+                    }
+                });
+            });
+        }
+
         function createLampiranRow(docName) {
             var row = document.createElement('div');
             row.className = 'row g-2 align-items-center lampiran-input-row mb-2';
@@ -1650,7 +1727,7 @@
 
         function syncLampiranData() {
             var rows = containerLampiran.querySelectorAll('.lampiran-input-row');
-            var lampiranMeta = [];
+            var lampiranMeta = existingLampiranItems.slice();
             rows.forEach(function (r, idx) {
                 var nameInput = r.querySelector('.lampiran-name-input');
                 var fileInput = r.querySelector('.lampiran-file-input');
@@ -1667,7 +1744,8 @@
             }
         }
 
-        // Initialize lampiran rows (empty by default, user fills document name freely)
+        // Initialize existing saved lampiran (for draft/revision) + 1 blank upload row
+        renderExistingLampiranList();
         containerLampiran.innerHTML = '';
         containerLampiran.appendChild(createLampiranRow(''));
         syncLampiranData();

@@ -1271,10 +1271,11 @@ def _process_pengajuan_biaya_data(form_data, submission_pk, request):
 
     # Align lampiran_names with rows that actually selected a file when metadata is provided
     selected_names = []
-    if existing_lampiran and all(isinstance(m, dict) and "file_selected" in m for m in existing_lampiran):
+    new_meta_rows = [m for m in existing_lampiran if isinstance(m, dict) and "file_selected" in m]
+    if new_meta_rows:
         selected_names = [
             str(m.get("nama") or "").strip()
-            for m in existing_lampiran
+            for m in new_meta_rows
             if m.get("file_selected")
         ]
     for idx_f, f_obj in enumerate(lampiran_files):
@@ -4053,6 +4054,7 @@ def submission_detail(request, submission_id):
             "push_cooldown_remaining": push_cooldown_remaining,
             "push_cooldown_until": push_cooldown_until,
             "can_view_pwvm_section": can_view_pwvm_section,
+            "can_view_biaya_coa": _user_can_view_biaya_coa(request.user),
             "rcl_ctx": rcl_ctx,
         },
     )
@@ -4934,6 +4936,24 @@ def _user_can_view_pwvm_section(user) -> bool:
             "Kasir Cabang (Pemohon)",
             "Finance (Transfer & Pencairan)",
             "Finance (Verifikasi Realisasi Closing)",
+        ]
+    ).exists()
+
+
+def _user_can_view_biaya_coa(user) -> bool:
+    """Return True only for Finance roles or Admin (Superuser)."""
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    return user.groups.filter(
+        name__in=[
+            "Finance (Transfer & Pencairan)",
+            "Finance (Verifikasi Realisasi Closing)",
+            "Finance Team",
+            "Finance",
+            "Finance Accounting Tax",
+            "Finance And Accounting",
         ]
     ).exists()
 
@@ -6896,6 +6916,7 @@ def approve_submission(request, task_id):
             "completed_delegation": completed_delegation,
             "delegation_candidates": delegation_candidates,
             "can_view_pwvm_section": can_view_pwvm_section,
+            "can_view_biaya_coa": _user_can_view_biaya_coa(request.user),
         },
     )
 
@@ -9907,6 +9928,13 @@ def _resolve_form_data_urls(form_data):
     resolved.setdefault("e_signatures", resolved.get("e_signatures") or {})
     resolved.setdefault("kategori_barang", resolved.get("kategori_biaya") or "ATK")
     resolved.setdefault("kategori_biaya", resolved.get("kategori_barang") or "ATK")
+    if not resolved.get("kode_coa"):
+        try:
+            kat_name = str(resolved.get("kategori_barang") or "").strip()
+            kat_cfg = _get_pengajuan_biaya_master_config().get("kategori_mapping", {})
+            resolved["kode_coa"] = (kat_cfg.get(kat_name) or {}).get("kode_coa", "")
+        except Exception:
+            resolved.setdefault("kode_coa", "")
     resolved.setdefault("pic", resolved.get("nama_pic") or "Rina Kartika")
     resolved.setdefault("nama_pic", resolved.get("pic") or "Rina Kartika")
     resolved.setdefault("catatan_pengajuan", resolved.get("catatan_justifikasi") or "")

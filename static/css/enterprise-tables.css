@@ -324,24 +324,27 @@ table.dataTable.no-footer,
 }
 
 #approvalsTable th:last-child,
-#approvalsTable th:last-child,
-#approvalsTable td:not(.dataTables_empty):last-child,
+#approvalsTable td:not(.dataTables_empty):not(.dt-empty):not([colspan]):last-child,
 #completedTable th:last-child,
-#completedTable td:not(.dataTables_empty):last-child,
+#completedTable td:not(.dataTables_empty):not(.dt-empty):not([colspan]):last-child,
 #submissionsTable th:last-child,
-#submissionsTable td:not(.dataTables_empty):last-child {
+#submissionsTable td:not(.dataTables_empty):not(.dt-empty):not([colspan]):last-child {
   white-space: nowrap;
   min-width: 165px;
   text-align: center;
 }
 
 table.dataTable td.dataTables_empty,
-.enterprise-table td.dataTables_empty {
+table.dataTable td.dt-empty,
+.enterprise-table td.dataTables_empty,
+.enterprise-table td.dt-empty,
+#approvalsTable tbody td[colspan],
+#completedTable tbody td[colspan],
+#submissionsTable tbody td[colspan] {
   text-align: center !important;
   padding: 2.5rem 1rem !important;
   color: #64748b !important;
   white-space: normal !important;
-  width: 100% !important;
 }
 
 #approvalsTable tbody tr:hover td,
