@@ -244,8 +244,15 @@
           <div class="biaya-nominal-text mt-1" style="color: #1c1917;">
             {{ form_data.total_nominal|default:0|rupiah_format }}
           </div>
-          <div class="text-secondary small mt-1">
-            Kegiatan: <strong class="text-dark">{{ form_data.nama_kegiatan|default:"Pengajuan Biaya Operasional" }}</strong>
+          <div class="text-secondary small mt-2" style="display: grid; grid-template-columns: 72px auto 1fr; gap: 3px 6px; align-items: baseline;">
+            <span>Kegiatan</span>
+            <span>:</span>
+            <strong class="text-dark">{{ form_data.nama_kegiatan|default:"Pengajuan Biaya Operasional" }}</strong>
+            {% if can_view_biaya_coa %}
+            <span>COA</span>
+            <span>:</span>
+            <strong class="text-dark font-monospace">{{ form_data.kode_coa|default:"-" }}</strong>
+            {% endif %}
           </div>
         </div>
         <div class="col-12 col-md-5 text-md-end">
@@ -271,7 +278,7 @@
           <div class="d-flex align-items-center justify-content-between w-100 pe-3 flex-wrap gap-2">
             <div class="d-flex align-items-center gap-2">
               <i class="bi bi-file-earmark-text text-primary" style="font-size: 15px;"></i>
-              <span>1. Informasi Pengajuan &amp; Pemohon</span>
+              <span>1. Informasi Pengajuan</span>
             </div>
           </div>
         </button>
@@ -291,7 +298,7 @@
               <div class="biaya-kv-item">
                 <span class="biaya-kv-label">Tanggal Pengajuan</span>
                 <div class="biaya-kv-value font-monospace fw-semibold text-dark">
-                  {{ form_data.tanggal_pengajuan|default:submission.created_at|date:"Y-m-d" }}
+                  {% if form_data.tanggal_pengajuan %}{{ form_data.tanggal_pengajuan }}{% else %}{{ submission.created_at|date:"Y-m-d" }}{% endif %}
                 </div>
               </div>
             </div>
@@ -322,18 +329,20 @@
                 </div>
               </div>
             </div>
+            {% if can_view_biaya_coa %}
             <div class="col-sm-6 col-lg-4">
               <div class="biaya-kv-item">
-                <span class="biaya-kv-label">Pemohon (Kasir Cabang)</span>
-                <div class="biaya-kv-value fw-semibold text-dark">
-                  <i class="bi bi-person-fill text-primary me-1"></i>{% if form_data.inisiator_nama %}{{ form_data.inisiator_nama }}{% elif submission and submission.submitter %}{{ submission.submitter.get_full_name|default:submission.submitter.username }}{% else %}-{% endif %}
+                <span class="biaya-kv-label">COA</span>
+                <div class="biaya-kv-value font-monospace fw-semibold text-dark">
+                  {{ form_data.kode_coa|default:"-" }}
                 </div>
               </div>
             </div>
+            {% endif %}
             <div class="col-12">
               <div class="biaya-kv-item">
                 <span class="biaya-kv-label">Catatan Pengajuan</span>
-                <div class="p-2.5 bg-light border rounded text-secondary small" style="white-space: pre-wrap; font-size: 13px;">
+                <div class="p-3 bg-light border rounded text-secondary small" style="white-space: pre-wrap; font-size: 13px;">
                   {{ form_data.catatan_pengajuan|default:"(Tidak ada catatan pengajuan tambahan)" }}
                 </div>
               </div>
@@ -361,22 +370,22 @@
             <div class="col">
               <div class="p-3 rounded border bg-light h-100">
                 <div class="text-uppercase text-muted fw-bold" style="font-size: 11px;">Limit</div>
-                <div class="fs-5 fw-bolder text-dark mt-1 font-monospace">{{ form_data.limit_anggaran|default:10000000|rupiah_format }}</div>
-                <div class="text-muted small" style="font-size: 11px;">Plafon Operasional</div>
+                <div class="fs-5 fw-bolder text-dark mt-1 font-monospace">{{ form_data.limit_anggaran|default:0|rupiah_format }}</div>
+                <div class="text-muted small" style="font-size: 11px;">Plafon Operasional ({{ form_data.limit_periode_label|default:"Mingguan" }})</div>
               </div>
             </div>
             <div class="col">
               <div class="p-3 rounded border bg-light h-100">
                 <div class="text-uppercase text-muted fw-bold" style="font-size: 11px;">Terpakai</div>
-                <div class="fs-5 fw-bolder text-secondary mt-1 font-monospace">{{ form_data.limit_terpakai|default:4500000|rupiah_format }}</div>
-                <div class="text-muted small" style="font-size: 11px;">Realisasi Berjalan</div>
+                <div class="fs-5 fw-bolder text-secondary mt-1 font-monospace">{{ form_data.limit_terpakai|default:0|rupiah_format }}</div>
+                <div class="text-muted small" style="font-size: 11px;">Realisasi Periode {{ form_data.limit_periode_label|default:"Mingguan" }}</div>
               </div>
             </div>
             <div class="col">
               <div class="p-3 rounded border bg-light h-100">
                 <div class="text-uppercase text-muted fw-bold" style="font-size: 11px;">Sisa Limit</div>
-                <div class="fs-5 fw-bolder text-success mt-1 font-monospace">{{ form_data.sisa_limit|default:5500000|rupiah_format }}</div>
-                <div class="text-muted small" style="font-size: 11px;">Sisa Plafon Anggaran</div>
+                <div class="fs-5 fw-bolder text-success mt-1 font-monospace">{{ form_data.sisa_limit|default:0|rupiah_format }}</div>
+                <div class="text-muted small" style="font-size: 11px;">Sisa Plafon {{ form_data.limit_periode_label|default:"Mingguan" }}</div>
               </div>
             </div>
             <div class="col">

@@ -728,10 +728,13 @@
                 inp.required = true;
                 if (!inp.closest('.input-group')) {
                   var grp = document.createElement('div');
-                  grp.className = 'input-group';
+                  grp.className = 'input-group flex-nowrap';
+                  grp.style.borderRadius = '10px';
                   var prefix = document.createElement('span');
-                  prefix.className = 'input-group-text bg-light fw-semibold';
+                  prefix.className = 'input-group-text bg-light fw-semibold flex-shrink-0';
                   prefix.textContent = 'Rp';
+                  prefix.style.cssText = 'border-color:#ded9d0 !important;border-right:none !important;border-top-left-radius:10px !important;border-bottom-left-radius:10px !important;border-top-right-radius:0 !important;border-bottom-right-radius:0 !important;';
+                  inp.style.cssText += ';flex:1 1 auto;width:1%;min-width:0;border-left:none !important;border-top-left-radius:0 !important;border-bottom-left-radius:0 !important;border-top-right-radius:10px !important;border-bottom-right-radius:10px !important;';
                   inp.parentNode.insertBefore(grp, inp);
                   grp.appendChild(prefix);
                   grp.appendChild(inp);
@@ -1183,15 +1186,7 @@
               </div>
 
               <div class="decision-actions-right d-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0 justify-content-end flex-wrap">
-                {% if not active_delegation and can_act and not read_only %}
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-outline-primary rw-btn flex-fill flex-md-grow-0"
-                    data-bs-toggle="modal"
-                    data-bs-target="#delegateModal">
-                    <i class="bi bi-person-gear"></i> Delegasikan ke Staf
-                  </button>
-                {% endif %}
+                {% comment %}Tombol Delegasikan ke Staf disembunyikan sesuai permintaan{% endcomment %}
 
                 {% if submission.form_definition.slug == 'pengajuan-biaya' %}
                   <button
