@@ -10,6 +10,7 @@ import re
 from typing import Any, Optional
 
 from django.db import models
+from django.utils import timezone
 
 from django_forms_workflows.services.branch_resolver import (
     branch_matches,
@@ -56,6 +57,30 @@ LEVEL_LABELS = {
 }
 
 PENDING_HIERARCHY_TEXT = "Menunggu penentuan alur persetujuan."
+
+_ID_MONTHS_SHORT = {
+    1: "Jan",
+    2: "Feb",
+    3: "Mar",
+    4: "Apr",
+    5: "Mei",
+    6: "Jun",
+    7: "Jul",
+    8: "Agu",
+    9: "Sep",
+    10: "Okt",
+    11: "Nov",
+    12: "Des",
+}
+
+
+def format_wib_timestamp(dt: Any) -> str:
+    """Format an aware datetime in active local timezone (Asia/Jakarta / WIB) with Indonesian short month."""
+    if not dt:
+        return ""
+    local_dt = timezone.localtime(dt) if timezone.is_aware(dt) else dt
+    month_name = _ID_MONTHS_SHORT.get(local_dt.month, local_dt.strftime("%b"))
+    return f"{local_dt.day:02d} {month_name} {local_dt.year}, {local_dt:%H:%M} WIB"
 
 
 def has_valid_rata_rata_omzet(val: Any) -> bool:
@@ -642,6 +667,20 @@ def get_rcl_review_context(user, submission, form_data: Optional[dict] = None) -
         .prefetch_related("delegations__delegated_to", "delegations__delegated_by")
         .order_by("created_at", "id")
     )
+    # Prefer Stage 1 ApprovalTask.completed_at in WIB so legacy UTC strings in form_data display accurately
+    acc_approved_tasks = [
+        t
+        for t in all_tasks
+        if t.status == "approved"
+        and t.completed_at
+        and (
+            (t.workflow_stage_id and t.workflow_stage and t.workflow_stage.order == STAGE_ACCOUNTING)
+            or t.stage_number == STAGE_ACCOUNTING
+        )
+    ]
+    if acc_approved_tasks:
+        latest_acc_task = max(acc_approved_tasks, key=lambda t: (t.completed_at, t.id or 0))
+        accounting_data["reviewed_at"] = format_wib_timestamp(latest_acc_task.completed_at)
     history_rows = []
     pending_stage_map = {}
     for task in all_tasks:
