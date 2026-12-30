@@ -4151,6 +4151,7 @@ def release_credit_limit_review_action(request, submission_id):
         STAGE_GM,
         STAGE_NSM,
         evaluate_rcl_approval_matrix,
+        format_wib_timestamp,
         get_allowed_jenis_produk_for_jenis_so,
         get_pending_rcl_task,
         normalize_acc_jenis_produk,
@@ -4353,7 +4354,7 @@ def release_credit_limit_review_action(request, submission_id):
             return redirect("forms_workflows:submission_detail", submission_id=submission.id)
 
         fd["acc_reviewed_by"] = request.user.get_full_name() or request.user.username
-        fd["acc_reviewed_at"] = timezone.now().strftime("%d %b %Y, %H:%M WIB")
+        fd["acc_reviewed_at"] = format_wib_timestamp(timezone.now())
 
         # === SYNC total_so from nested so_items before re-evaluating matrix ===
         fd = sync_rcl_total_so_from_nested(fd)
